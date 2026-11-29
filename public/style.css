@@ -36,6 +36,44 @@
   .dm-fab { bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
 
+/* Phone layout fixes: several rows were single-line flex containers that just
+   clipped on a narrow screen — the trade-plan buttons lost their first half
+   ("Copy plan" showed as "plan"), and the chart legend overflowed instead of
+   wrapping. The message button also covered a third of the screen with its
+   label, so on a phone it becomes a round icon. */
+@media (max-width: 700px) {
+  .trade-plan__head {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .trade-plan__head .result-section__title {
+    flex: 1 1 100%;
+    margin-bottom: 2px;
+  }
+  .copy-plan-btn {
+    padding: 8px 11px;
+    font-size: 12.5px;
+  }
+  .chart-wrap__legend {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .dm-fab {
+    width: 56px;
+    min-height: 56px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .dm-fab__label { display: none; }
+
+  /* The entry is the number people act on, so it gets the most weight on the
+     smallest screen. Stop and targets stay one step down. */
+  .keyline__value { font-size: 18px; }
+  .keyline__item--entry .keyline__value { font-size: 22px; font-weight: 800; }
+}
+
 /* Mobile taps: kill the grey flash and the ~300ms delay some mobile browsers
    still apply while they wait to see if a tap is a double-tap-to-zoom. Applied
    to real controls only, so pinch-zoom on the chart image still works. */
