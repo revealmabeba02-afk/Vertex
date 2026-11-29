@@ -1835,9 +1835,15 @@ body.scanning .scan-hud {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Was a single truncated line ("YOUR CHART…"), which hid the only label in
+     the viewer. It wraps now and can shrink, so the zoom buttons keep their
+     space instead of being pushed off the bar. */
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.3;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .chart-lightbox__actions { display: flex; gap: 8px; flex-shrink: 0; }
