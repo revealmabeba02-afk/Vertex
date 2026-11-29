@@ -2647,13 +2647,18 @@
 
   function priceLine(series, value, color, title) {
     if (typeof value !== "number" || Number.isNaN(value)) return;
+    // On a phone the labels for nearby levels overlap into an unreadable smear
+    // across the candles — the chart is drawn on a canvas, so no CSS can wrap
+    // them. The plan below the chart already prints every number, so the lines
+    // stay (they show where the levels sit) and only their labels are dropped.
+    const wideEnough = window.matchMedia("(min-width: 768px)").matches;
     series.createPriceLine({
       price: value,
       color,
       lineWidth: 1,
       lineStyle: window.LightweightCharts.LineStyle.Dashed,
-      axisLabelVisible: true,
-      title
+      axisLabelVisible: wideEnough,
+      title: wideEnough ? title : ""
     });
   }
 
