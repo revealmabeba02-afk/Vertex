@@ -4036,10 +4036,11 @@
       const bundle = btn.dataset.bundle;
       const link = CHECKOUT_LINKS[bundle];
       if (!link) {
-        showCreditsStatus(
-          "Card checkout isn't live yet. Use PayPal or bank transfer below — both are credited by hand, usually the same day.",
-          false
-        );
+        // Card links aren't created yet, so send the click to the PayPal panel
+        // that already exists for this bundle — it carries the exact amount and
+        // the "I've paid" claim. A working payment path beats a dead button or
+        // a fake waitlist.
+        openPaypalPanel(bundle);
         return;
       }
       window.open(link, "_blank", "noopener");
