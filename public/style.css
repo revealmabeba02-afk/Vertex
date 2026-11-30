@@ -3884,6 +3884,17 @@ html.lightbox-open body { overflow: hidden; }
 }
 .watchlist__tile-remove:hover { color: var(--bear); }
 
+.first-scan-hint {
+  margin: 10px 0 2px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-alt));
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .watchlist__scan-all {
   margin-top: 10px;
   min-height: 44px;

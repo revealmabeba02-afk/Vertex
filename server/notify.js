@@ -124,13 +124,25 @@ async function sendEmail(text, title) {
   // account itself is registered under. So the owner's own inbox is the
   // default target — an alert that bounces is worse than no alert, because it
   // looks like the system is working.
-  const to = env("ALERT_EMAIL") || env("ADMIN_EMAIL") || "revealmabeba02@gmail.com";
+  // The owner wants 001's messages in more than one inbox. ALERT_EMAIL may be a
+  // comma-separated list. One catch that is not ours to fix: while the sender
+  // is Resend's sandbox address (onboarding@resend.dev), Resend only delivers
+  // to the address the Resend account is registered under — every other
+  // recipient is rejected and the whole send fails. So extra recipients are
+  // only added once a verified sending domain is configured.
   const from = env("LINK_ALERT_FROM") || "Vertex <onboarding@resend.dev>";
+  const configured = String(env("ALERT_EMAIL") || env("ADMIN_EMAIL") || "revealmabeba02@gmail.com")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const sandboxSender = /onboarding@resend\.dev/i.test(from);
+  const recipients = Array.from(new Set(sandboxSender ? configured.slice(0, 1) : configured.concat(["revealmabeba@icloud.com"])));
+  const to = recipients[0];
   const r = await post(
     "https://api.resend.com/emails",
     {
       from,
-      to: [to],
+      to: recipients,
       subject: (title || "001").slice(0, 120),
       text
     },

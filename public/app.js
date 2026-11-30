@@ -1889,6 +1889,26 @@
   }
   restoreLastScan();
 
+  // First run: nobody should land on an empty box and have to decide what to
+  // type. Prefill the read that looks best on a phone (Gold, 4H) and say so.
+  // It disappears the moment they scan once, because restoreLastScan() then
+  // fills their own last pair instead.
+  (function firstRunNudge() {
+    let hasLast = false;
+    try { hasLast = Boolean(localStorage.getItem("vertex_last_scan")); } catch {}
+    if (hasLast) return;
+    if (!symbolInput.value.trim()) symbolInput.value = "XAUUSD";
+    const h4 = document.querySelector('input[name="tf"][value="H4"]');
+    if (h4 && !document.querySelector('input[name="tf"]:checked')) {
+      h4.checked = true;
+      if (timeframeSelect) timeframeSelect.value = "H4";
+    }
+    const hint = document.getElementById("first-scan-hint");
+    if (hint) hint.hidden = false;
+    syncQuickpickActive();
+    updateScanBtnState();
+  })();
+
   async function runScan(symbol, timeframe, imageFile = null) {
     if (!imageFile) saveLastScan(symbol, timeframe);
     scanInFlight = true;
