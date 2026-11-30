@@ -1908,7 +1908,7 @@ const growth = createGrowthAgent();
 // Supabase's row-level security (not this server) decides who can read or
 // write it. Requires a `scan_history` table with RLS policies scoping each
 // row to its own user_id — see supabase/scan_history.sql in the repo root.
-async function saveHistoryRow(user, analysis, timeframe) {
+async function saveHistoryRow(user, analysis, timeframe, source) {
   if (!SUPABASE_READY || !user?.token) return;
   const firstEntry = Array.isArray(analysis.potential_entries) ? analysis.potential_entries[0] : null;
   const side = (firstEntry?.type || "").toLowerCase();
@@ -1928,7 +1928,11 @@ async function saveHistoryRow(user, analysis, timeframe) {
         pair: analysis.pair_guess || null,
         timeframe,
         bias: analysis.market_bias || null,
-        signal
+        signal,
+        // Which door the scan came through: "image" for an uploaded screenshot,
+        // "pair" for the symbol scanner. Recorded so the admin table can show
+        // how each user actually uses Vertex.
+        source: source || (analysis.source === "image" ? "image" : "pair")
       }),
       signal: AbortSignal.timeout(8000)
     });
@@ -3452,6 +3456,25 @@ app.get("/api/admin/users", requireUser, async (req, res) => {
       };
     });
 
+    // How each user actually scans: pair scanner vs uploaded image. Soft-fails
+    // to null (not 0) when the counting function hasn't been installed yet, so
+    // the table can say "—" instead of claiming nobody has ever scanned.
+    const scanCounts = await supabaseRpc("admin_user_scan_counts", {}, req.user.token).catch((err) => {
+      console.error("Admin scan counts RPC failed:", err.message);
+      return null;
+    });
+    const scansByUser = new Map(
+      (Array.isArray(scanCounts) ? scanCounts : []).map((row) => [String(row.email || "").toLowerCase(), row])
+    );
+    users = users.map((u) => {
+      const s = scansByUser.get(String(u.email || "").toLowerCase());
+      return {
+        ...u,
+        pair_scans: s ? Number(s.pair_scans) : null,
+        image_scans: s ? Number(s.image_scans) : null
+      };
+    });
+
     res.json({ users });
   } catch (err) {
     console.error("Admin users error:", err.message);
@@ -4631,7 +4654,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       }
 
       res.json({ analysis, timeframe });
-      saveHistoryRow(req.user, analysis, timeframe); // fire-and-forget
+      saveHistoryRow(req.user, analysis, timeframe, analysis.source === "image" ? "image" : "pair"); // fire-and-forget
     } catch (err) {
       await refundIfSpent(req.user, scanSource);
       saveScanFailure(req.user, "chart image", timeframe, err.message || "Image analysis failed");
@@ -4760,7 +4783,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
 
     const analysis = mapFxSynapseToAnalysis(fxData);
     res.json({ analysis, timeframe: timeframe || null });
-    saveHistoryRow(req.user, analysis, timeframe || null); // fire-and-forget, never blocks the response
+    saveHistoryRow(req.user, analysis, timeframe || null, "pair"); // fire-and-forget, never blocks the response
     autoPostScanVideo(req.user, analysis); // fire-and-forget, King's own scans only
   } catch (err) {
     console.error("Analysis error:", err);

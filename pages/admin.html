@@ -1625,6 +1625,8 @@
             <th>Email</th>
             <th>Joined</th>
             <th>Last active</th>
+            <th>Pair</th>
+            <th>Image</th>
             <th>Paid</th>
             <th>Status</th>
           </tr>
@@ -1863,6 +1865,8 @@
           <td>${escapeHtml(u.email || "—")}</td>
           <td>${fmtDate(u.created_at)}</td>
           <td>${fmtDate(u.last_sign_in_at)}</td>
+          <td class="users-table__paid">${u.pair_scans === null || u.pair_scans === undefined ? "—" : escapeHtml(String(u.pair_scans))}</td>
+          <td class="users-table__paid">${u.image_scans === null || u.image_scans === undefined ? "—" : escapeHtml(String(u.image_scans))}</td>
           <td class="users-table__paid">${escapeHtml(paidLabel)}</td>
           <td></td>
         `;
