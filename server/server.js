@@ -1026,6 +1026,15 @@ app.get("/api/admin/key-check", async (req, res) => {
   // is set" and "the key works" are different things.
   {
     const rawKey = (process.env.NOTRACK_API_KEY || "").trim();
+    if (/\u2026/.test(rawKey)) {
+      checks.push({
+        provider: "notrack:notrack-uncensored",
+        configured: true,
+        status: null,
+        ok: false,
+        message: "The saved key is truncated — it contains an ellipsis instead of the rest of the key. Paste the full value."
+      });
+    } else {
     // Same cosmetic repair as aiText.js: a key pasted from a phone or a chat
     // window often carries an ellipsis or a curly character that HTTP headers
     // cannot send at all.
@@ -1073,6 +1082,7 @@ app.get("/api/admin/key-check", async (req, res) => {
       } catch (err) {
         checks.push({ provider: "notrack:notrack-uncensored", configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message });
       }
+    }
     }
   }
 

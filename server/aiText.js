@@ -73,6 +73,11 @@ function cleanPastedKey(raw) {
 }
 
 async function callNotrack({ system, messages, maxTokens, temperature, timeoutMs }) {
+  // An ellipsis means the stored value is TRUNCATED, not prettified — stripping
+  // it would produce a valid-looking but wrong key and a silent 401. Refuse it.
+  if (/\u2026/.test(String(NOTRACK_API_KEY || ""))) {
+    throw new Error("NoTrack key is truncated: the saved value contains an ellipsis instead of the rest of the key.");
+  }
   const key = cleanPastedKey(NOTRACK_API_KEY);
   if (/[^\x20-\x7E]/.test(key)) {
     throw new Error("NoTrack key still contains a non-ASCII character after cleanup. Re-paste the full key.");
