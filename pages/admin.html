@@ -2172,35 +2172,45 @@
       handle.addEventListener("pointercancel", end);
     })();
 
-    // Briefing, health and support all load independently of the stats/users
-    // block below — a failure in one never blocks the others from showing.
-    loadBriefing(authHeader);
-    loadHealth(authHeader);
-    wireMaintenanceToggle(authHeader);
-    loadSupport(authHeader);
-    loadFeedback(authHeader);
-    loadAuditLog(authHeader);
-    wireQ2Toggle(authHeader);
-    wireQ3Toggle(authHeader);
-    wireQ2Insight(authHeader);
-    wireQ2YoutubeInsight(authHeader);
-    wireQ2Chat(authHeader);
-    wireWatcher(authHeader);
-    wireGrowth(authHeader);
-    wireReach(authHeader);
-    wireMoney(authHeader);
-    wirePostTemplates(authHeader);
-    loadOrders(authHeader);
-    loadBuyers(authHeader);
-    loadPurchasePatterns(authHeader);
-    loadMonthComparison(authHeader);
-    loadAnalytics(authHeader);
-    loadLinkClicks(authHeader);
-    loadContentPosts(authHeader);
-    wirePlannerForm(authHeader);
-    loadBrokerAccounts(authHeader);
-    wireAdjustCreditsForm(authHeader);
-    wireWeeklyRecapButton(authHeader);
+    // Every loader runs behind safeCall. Before this, one throw — or one element
+    // that no longer exists — stopped the rest of the boot sequence, so panels
+    // after it sat on "Loading…" forever. That was one bug wearing nine masks.
+    const safeCall = (label, fn) => {
+      try {
+        const r = fn();
+        if (r && typeof r.catch === "function") r.catch((err) => console.error(label + " failed:", err));
+      } catch (err) {
+        console.error(label + " failed:", err);
+      }
+    };
+
+    safeCall("briefing", () => loadBriefing(authHeader));
+    safeCall("health", () => loadHealth(authHeader));
+    safeCall("maintenance", () => wireMaintenanceToggle(authHeader));
+    safeCall("support", () => loadSupport(authHeader));
+    safeCall("feedback", () => loadFeedback(authHeader));
+    safeCall("audit", () => loadAuditLog(authHeader));
+    safeCall("q2 toggle", () => wireQ2Toggle(authHeader));
+    safeCall("q3 toggle", () => wireQ3Toggle(authHeader));
+    safeCall("q2 insight", () => wireQ2Insight(authHeader));
+    safeCall("q2 youtube", () => wireQ2YoutubeInsight(authHeader));
+    safeCall("q2 chat", () => wireQ2Chat(authHeader));
+    safeCall("watcher", () => wireWatcher(authHeader));
+    safeCall("growth", () => wireGrowth(authHeader));
+    safeCall("reach", () => wireReach(authHeader));
+    safeCall("money", () => wireMoney(authHeader));
+    safeCall("post templates", () => wirePostTemplates(authHeader));
+    safeCall("orders", () => loadOrders(authHeader));
+    safeCall("buyers", () => loadBuyers(authHeader));
+    safeCall("purchase patterns", () => loadPurchasePatterns(authHeader));
+    safeCall("month comparison", () => loadMonthComparison(authHeader));
+    safeCall("analytics", () => loadAnalytics(authHeader));
+    safeCall("link clicks", () => loadLinkClicks(authHeader));
+    safeCall("content posts", () => loadContentPosts(authHeader));
+    safeCall("planner form", () => wirePlannerForm(authHeader));
+    safeCall("broker accounts", () => loadBrokerAccounts(authHeader));
+    safeCall("credits form", () => wireAdjustCreditsForm(authHeader));
+    safeCall("weekly recap", () => wireWeeklyRecapButton(authHeader));
 
     try {
       // Each request is independently guarded. They used to be one Promise.all,
