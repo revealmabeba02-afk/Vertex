@@ -58,6 +58,12 @@ const ANTHROPIC_MODEL = (
 ).trim();
 
 async function callNotrack({ system, messages, maxTokens, temperature, timeoutMs }) {
+  // A key pasted from a chat message often carries "…" or smart quotes, which
+  // HTTP headers cannot carry at all — the fetch throws a ByteString error that
+  // says nothing useful. Detect it here and say the real problem instead.
+  if (/[^\x20-\x7E]/.test(NOTRACK_API_KEY)) {
+    throw new Error("NoTrack key contains a non-ASCII character (usually a pasted … or curly quote). Re-paste the full key.");
+  }
   const body = JSON.stringify({
     model: NOTRACK_MODEL,
     messages: [

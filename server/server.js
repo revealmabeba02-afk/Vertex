@@ -1030,6 +1030,15 @@ app.get("/api/admin/key-check", async (req, res) => {
       checks.push({ provider: "notrack:notrack-uncensored", configured: false, status: null, ok: false, message: "No key set on this server." });
     } else {
       try {
+        if (/[^\x20-\x7E]/.test(key)) {
+          checks.push({
+            provider: "notrack:notrack-uncensored",
+            configured: true,
+            status: null,
+            ok: false,
+            message: "The key contains a non-ASCII character (usually a pasted ellipsis or curly quote). Re-paste the full key."
+          });
+        } else {
         const r = await fetch("https://api.notrack.ai/v1/chat/completions", {
           method: "POST",
           headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
@@ -1051,6 +1060,7 @@ app.get("/api/admin/key-check", async (req, res) => {
           message: r.ok ? "Answered: " + text.trim().slice(0, 40) : String(data?.error?.message || "").slice(0, 200),
           balanceUsd: r.headers.get("x-notrack-balance-usd") || null
         });
+        }
       } catch (err) {
         checks.push({ provider: "notrack:notrack-uncensored", configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message });
       }
