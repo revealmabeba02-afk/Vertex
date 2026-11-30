@@ -872,7 +872,76 @@
 
   renderWatchlistStrip();
 
-  // ---- Scan all: one tap runs the pair scanner over the starred pairs.
+  // The WhatsApp button can be dragged wherever it's out of the way, and it
+  // remembers the spot per device. A tap still opens WhatsApp; only a real
+  // drag (>4px) counts as moving it, so the button doesn't get stuck.
+  (function makeMessageButtonDraggable() {
+    const fab = document.getElementById("dm-fab");
+    if (!fab) return;
+    const KEY = "vertex_fab_pos_v1";
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
+        fab.style.left = saved.x + "px";
+        fab.style.top = saved.y + "px";
+        fab.style.right = "auto";
+        fab.style.bottom = "auto";
+      }
+    } catch {}
+
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let originX = 0;
+    let originY = 0;
+
+    fab.addEventListener("pointerdown", (e) => {
+      const r = fab.getBoundingClientRect();
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      originX = r.left;
+      originY = r.top;
+      try { fab.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    fab.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      moved = true;
+      const w = fab.offsetWidth;
+      const h = fab.offsetHeight;
+      const x = Math.min(Math.max(4, originX + dx), window.innerWidth - w - 4);
+      const y = Math.min(Math.max(4, originY + dy), window.innerHeight - h - 4);
+      fab.style.left = x + "px";
+      fab.style.top = y + "px";
+      fab.style.right = "auto";
+      fab.style.bottom = "auto";
+    });
+
+    const finish = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) return;
+      const r = fab.getBoundingClientRect();
+      try { localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top })); } catch {}
+      if (e) e.preventDefault();
+    };
+    fab.addEventListener("pointerup", finish);
+    fab.addEventListener("pointercancel", finish);
+
+    fab.addEventListener("click", (e) => {
+      if (moved) {
+        e.preventDefault();
+        moved = false;
+      }
+    });
+  })();
+
   // Deliberately not a new backend — it calls the same /api/analyze the Scan
   // button calls, so credits, refunds, rate limits and history behave exactly
   // as they do for a single scan. Capped at five, and it stops the moment the

@@ -32,6 +32,8 @@
 .dm-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -8px rgba(37, 211, 102, 0.85); }
 .dm-fab:active { transform: translateY(0) scale(0.98); }
 .dm-fab__label { white-space: nowrap; }
+/* touch-action:none so dragging the button doesn't scroll the page underneath. */
+.dm-fab { touch-action: none; }
 @media (max-width: 480px) {
   .dm-fab { bottom: calc(78px + env(safe-area-inset-bottom)); }
 }

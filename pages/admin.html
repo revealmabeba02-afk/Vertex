@@ -1106,6 +1106,7 @@
   <a href="#money" data-panel-link="money" title="Revenue">Money</a>
   <a href="#users" data-panel-link="users" title="Users">Users</a>
   <a href="#orders" data-panel-link="orders" title="Pending payments">Payments</a>
+  <a href="#system" data-panel-link="system" title="System health">System</a>
 
   <details class="command-rail__group">
     <summary>Business</summary>
@@ -1571,6 +1572,30 @@
   </div>
 </div>
 
+<div class="command-panel" data-panel="system">
+  <div class="users-card">
+    <div class="users-card__head">System — works without a login</div>
+    <p class="users-card__sub" style="margin: -8px 0 14px; color: var(--text-faint); font-size: 13px;">These numbers come from the PIN-gated server endpoints, so they load even when your account session has expired. The user table below still needs a login — emails are not readable without one.</p>
+    <div class="admin-stats" id="sys-stats" style="margin-top: 0;">
+      <div class="stat-card"><div class="stat-card__label">Users</div><div class="stat-card__value" id="sys-users">—</div></div>
+      <div class="stat-card"><div class="stat-card__label">Paying</div><div class="stat-card__value" id="sys-paying">—</div></div>
+      <div class="stat-card"><div class="stat-card__label">Revenue</div><div class="stat-card__value" id="sys-revenue">—</div></div>
+      <div class="stat-card"><div class="stat-card__label">Scans (14d)</div><div class="stat-card__value" id="sys-scans">—</div></div>
+      <div class="stat-card"><div class="stat-card__label">Pending orders</div><div class="stat-card__value" id="sys-pending">—</div></div>
+    </div>
+    <div style="margin-top: 18px;">
+      <div class="users-card__head" style="padding: 0 0 8px;">AI providers</div>
+      <div id="sys-providers" class="users-empty" style="padding: 0;">Checking…</div>
+    </div>
+    <div style="margin-top: 16px;">
+      <div class="users-card__head" style="padding: 0 0 8px;">Top pairs</div>
+      <div id="sys-pairs" class="users-empty" style="padding: 0;">—</div>
+    </div>
+    <button type="button" class="btn btn--ghost" id="sys-refresh" style="margin-top: 16px;">Refresh</button>
+    <p id="sys-status" class="admin-status" style="margin-top: 10px;"></p>
+  </div>
+</div>
+
 <div class="command-panel" data-panel="users">
   <div class="users-card" id="sec-users">
     <div class="users-card__head">Users</div>
@@ -2005,6 +2030,62 @@
         if (btn) btn.addEventListener("click", () => Auth.signOut());
       } catch { /* the panels' own error states cover this */ }
     })();
+
+    // System panel: only the PIN-gated endpoints, so it still works when the
+    // account session has expired and the other panels can't load.
+    async function loadSystemPanel() {
+      const set = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v === null || v === undefined ? "—" : String(v);
+      };
+      const statusEl = document.getElementById("sys-status");
+      try {
+        const [tRes, kRes] = await Promise.all([
+          fetch("/api/admin/truth", { signal: AbortSignal.timeout(15000) }),
+          fetch("/api/admin/key-check", { signal: AbortSignal.timeout(30000) }).catch(() => null)
+        ]);
+        const t = await tRes.json().catch(() => null);
+        if (!t || !t.money) throw new Error(t?.note || "no money data");
+        set("sys-users", t.money.users);
+        set("sys-paying", t.money.payingUsers);
+        set("sys-revenue", "$" + Number(t.money.revenueUsd || 0).toFixed(2));
+        set("sys-scans", t.money.scansLast14Days);
+        set("sys-pending", t.money.pendingOrders);
+
+        const pairsEl = document.getElementById("sys-pairs");
+        if (pairsEl) {
+          pairsEl.textContent = (t.money.topPairs || []).map((p) => p.pair + " " + p.scans).join(" · ") || "no scans yet";
+        }
+
+        if (kRes) {
+          const k = await kRes.json().catch(() => null);
+          const el = document.getElementById("sys-providers");
+          if (el && k && Array.isArray(k.checks)) {
+            el.innerHTML = "";
+            el.style.padding = "0";
+            k.checks.forEach((c) => {
+              const row = document.createElement("div");
+              row.style.cssText = "display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border-soft);font-size:13px;";
+              const state = c.ok ? "OK" : c.status ? "HTTP " + c.status : c.configured ? "no answer" : "not configured";
+              row.innerHTML =
+                '<span style="color:' + (c.ok ? "var(--bull,#3FBF8A)" : "var(--bear,#E25C63)") + ';font-weight:600;">' +
+                (c.ok ? "● " : "○ ") + c.provider + "</span>" +
+                '<span style="color:var(--text-faint)">' + state + "</span>";
+              el.appendChild(row);
+            });
+          }
+        }
+        if (statusEl) statusEl.textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch (err) {
+        if (statusEl) {
+          statusEl.classList.add("admin-status--error");
+          statusEl.textContent = "Could not load system data: " + err.message;
+        }
+      }
+    }
+    loadSystemPanel();
+    const sysRefreshBtn = document.getElementById("sys-refresh");
+    if (sysRefreshBtn) sysRefreshBtn.addEventListener("click", loadSystemPanel);
 
     // Briefing, health and support all load independently of the stats/users
     // block below — a failure in one never blocks the others from showing.
