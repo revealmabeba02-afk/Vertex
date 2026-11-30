@@ -1106,7 +1106,6 @@
   <a href="#money" data-panel-link="money" title="Revenue">Money</a>
   <a href="#users" data-panel-link="users" title="Users">Users</a>
   <a href="#orders" data-panel-link="orders" title="Pending payments">Payments</a>
-  <a href="#planner" data-panel-link="planner" title="Content planner">Planner</a>
 
   <details class="command-rail__group">
     <summary>Business</summary>
@@ -2028,6 +2027,12 @@
         fetch("/api/admin/users", { headers: authHeader, signal: AbortSignal.timeout(15000) })
       ]);
 
+      if (statsRes.status === 401 || usersRes.status === 401) {
+        statusEl.textContent = "Session expired — sign in again.";
+        statusEl.classList.add("admin-status--error");
+        emptyEl.textContent = "Session expired. Log out and log back in as the admin account, then reload this page.";
+        return;
+      }
       if (statsRes.status === 403 || usersRes.status === 403) {
         statusEl.textContent = "Not authorized.";
         statusEl.classList.add("admin-status--error");
