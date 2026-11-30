@@ -1025,7 +1025,16 @@ app.get("/api/admin/key-check", async (req, res) => {
   // is throttled and Claude has no balance. A real handshake, because "the key
   // is set" and "the key works" are different things.
   {
-    const key = (process.env.NOTRACK_API_KEY || "").trim();
+    const rawKey = (process.env.NOTRACK_API_KEY || "").trim();
+    // Same cosmetic repair as aiText.js: a key pasted from a phone or a chat
+    // window often carries an ellipsis or a curly character that HTTP headers
+    // cannot send at all.
+    const key = rawKey
+      .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/\u2026/g, "");
     if (!key) {
       checks.push({ provider: "notrack:notrack-uncensored", configured: false, status: null, ok: false, message: "No key set on this server." });
     } else {

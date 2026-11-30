@@ -57,12 +57,25 @@ const ANTHROPIC_MODEL = (
   "claude-haiku-4-5-20251001"
 ).trim();
 
+// Keys pasted out of a phone, a chat window or a formatted document pick up
+// invisible characters: an ellipsis where the key was shortened, a curly quote,
+// an en dash, a non-breaking space. HTTP headers only accept ASCII, so a single
+// one kills the request with an error that explains nothing. Repair the
+// cosmetic cases, then refuse anything still containing non-ASCII.
+function cleanPastedKey(raw) {
+  return String(raw || "")
+    .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "")   // zero-width / non-breaking
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, "-")               // en/em dash
+    .replace(/\u2026/g, "")                        // ellipsis
+    .trim();
+}
+
 async function callNotrack({ system, messages, maxTokens, temperature, timeoutMs }) {
-  // A key pasted from a chat message often carries "…" or smart quotes, which
-  // HTTP headers cannot carry at all — the fetch throws a ByteString error that
-  // says nothing useful. Detect it here and say the real problem instead.
-  if (/[^\x20-\x7E]/.test(NOTRACK_API_KEY)) {
-    throw new Error("NoTrack key contains a non-ASCII character (usually a pasted … or curly quote). Re-paste the full key.");
+  const key = cleanPastedKey(NOTRACK_API_KEY);
+  if (/[^\x20-\x7E]/.test(key)) {
+    throw new Error("NoTrack key still contains a non-ASCII character after cleanup. Re-paste the full key.");
   }
   const body = JSON.stringify({
     model: NOTRACK_MODEL,
@@ -77,7 +90,7 @@ async function callNotrack({ system, messages, maxTokens, temperature, timeoutMs
   const res = await fetch(`${NOTRACK_BASE.replace(/\/+$/, "")}/chat/completions`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${NOTRACK_API_KEY}`,
+      Authorization: `Bearer ${key}`,
       "Content-Type": "application/json"
     },
     body,
