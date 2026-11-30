@@ -18,6 +18,15 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
 const OPENCODE_GO_MODEL = (process.env.OPENCODE_GO_MODEL || "deepseek-v4.1-flash").trim();
 
+// NoTrack: OpenAI-compatible, text only, prepaid per token (~$0.15 per 1M in,
+// $0.50 per 1M out). It sits LAST in the chain on purpose — Gemini's free tier
+// costs nothing when it answers, so paying NoTrack only happens when the free
+// tier and Claude are both unavailable. It cannot read images; vision stays on
+// the Gemini/Claude path.
+const NOTRACK_API_KEY = (process.env.NOTRACK_API_KEY || "").trim();
+const NOTRACK_MODEL = (process.env.NOTRACK_MODEL || "notrack-uncensored").trim();
+const NOTRACK_BASE = (process.env.NOTRACK_BASE_URL || "https://api.notrack.ai/v1").trim();
+
 const GEMINI_MODEL = (
   process.env.GEMINI_MODEL ||
   process.env.GEMINI_TEXT_MODEL ||
@@ -48,8 +57,41 @@ const ANTHROPIC_MODEL = (
   "claude-haiku-4-5-20251001"
 ).trim();
 
+async function callNotrack({ system, messages, maxTokens, temperature, timeoutMs }) {
+  const body = JSON.stringify({
+    model: NOTRACK_MODEL,
+    messages: [
+      ...(system ? [{ role: "system", content: system }] : []),
+      ...messages.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: m.content }))
+    ],
+    max_tokens: maxTokens,
+    temperature
+  });
+
+  const res = await fetch(`${NOTRACK_BASE.replace(/\/+$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${NOTRACK_API_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body,
+    signal: AbortSignal.timeout(timeoutMs || 25000)
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const type = data?.error?.type || res.status;
+    const err = new Error(`NoTrack ${type}: ${String(data?.error?.message || "").slice(0, 160)}`);
+    err.status = res.status;
+    throw err;
+  }
+  const text = data?.choices?.[0]?.message?.content || "";
+  if (!String(text).trim()) throw new Error("NoTrack returned an empty reply.");
+  return text;
+}
+
 function hasProvider() {
-  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY);
+  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY);
 }
 
 function normalizeMessages(messages) {
@@ -204,6 +246,13 @@ async function generateText(opts = {}) {
       return { text: await callAnthropic(settings), provider: "anthropic" };
     } catch (err) {
       attempts.push("anthropic: " + err.message);
+    }
+  }
+  if (NOTRACK_API_KEY) {
+    try {
+      return { text: await callNotrack(settings), provider: "notrack" };
+    } catch (err) {
+      attempts.push("notrack: " + err.message);
     }
   }
   throw new Error(
