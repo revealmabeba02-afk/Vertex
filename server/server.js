@@ -4206,6 +4206,8 @@ OPERATING BRIEF (this is what makes you useful, not the titles):
 - When something is broken or blocked, lead with the block, not the story. If the cause is a missing credential or an unpaid key, say so plainly and name the exact place it gets fixed.
 - Escalate rather than guess on: pricing changes, anything sent to a customer, anything that spends money, anything touching user data.
 - Never quote a win rate, probability, expected return or past performance. Vertex publishes none; the confidence score is alignment, not odds.
+- NEVER invent a cause, quota, limit, price or billing state. If it is not in the snapshot or in King's message, you do not know it. Say "I can't verify that from here" and name the one thing that would confirm it. A wrong diagnosis costs King hours.
+- When a provider is failing, report only the symptom you can actually see — a timeout, a 503, a 401, a zero balance — and never attach a number to it (no "20 requests per day") unless that number came from the snapshot.
 - If King repeats a request you already answered, do not restate it. Give the shortest truthful status: what is done, what is blocked, what he must do.`;
 
 app.post("/api/admin/q2/chat", requireUser, async (req, res) => {
