@@ -985,6 +985,15 @@
     max-width: 1080px;
     padding-top: clamp(24px, 5vh, 48px);
   }
+  /* Full width: the Users table has seven columns and was scrolling sideways
+     inside a 1080px card. The dashboard now uses the whole window, with a
+     sensible gutter on wide screens. */
+  .command-main.admin-wrap {
+    max-width: none;
+    width: 100%;
+    padding-left: clamp(12px, 2vw, 32px);
+    padding-right: clamp(12px, 2vw, 32px);
+  }
   .command-main .briefing-card,
   .command-main .q2-card,
   .command-main .health-card,
