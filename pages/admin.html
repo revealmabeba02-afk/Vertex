@@ -1940,6 +1940,12 @@
           if (list.length === 0) {
             return show("HTTP " + r.status + " · 0 users returned. The database function admin_list_users() returned nothing — run the SQL in Supabase.");
           }
+          // Populate the table too, so pressing Test is also a fix.
+          try {
+            window.__usersCache = list;
+            renderUsersTable();
+            if (out) out.hidden = true;
+          } catch {}
           return show("HTTP " + r.status + " · " + list.length + " users · first: " + (list[0].email || "(no email)"));
         } catch (err) {
           show("Request failed: " + (err && err.message ? err.message : String(err)));
@@ -2184,36 +2190,43 @@
     wireWeeklyRecapButton(authHeader);
 
     try {
-      const [statsRes, usersRes] = await Promise.all([
-        fetch("/api/admin/stats", { headers: authHeader, signal: AbortSignal.timeout(15000) }),
-        fetch("/api/admin/users", { headers: authHeader, signal: AbortSignal.timeout(15000) })
-      ]);
+      // Each request is independently guarded. They used to be one Promise.all,
+      // so a single slow or failing call (stats) took the users list down with
+      // it and the table sat on "No users yet" while /api/admin/users was
+      // returning all 11 users perfectly well.
+      const statsRes = await fetch("/api/admin/stats", { headers: authHeader, signal: AbortSignal.timeout(15000) }).catch(() => null);
+      const usersRes = await fetch("/api/admin/users", { headers: authHeader, signal: AbortSignal.timeout(15000) }).catch(() => null);
 
-      if (statsRes.status === 401 || usersRes.status === 401) {
-        statusEl.textContent = "Session expired — sign in again.";
+      if (!usersRes) {
+        emptyEl.textContent = "Users request failed or timed out. Tap Test API to see the raw answer.";
+        return;
+      }
+
+      if ((statsRes && statsRes.status === 401) || usersRes.status === 401) {
+        statusEl.textContent = "Session expired - sign in again.";
         statusEl.classList.add("admin-status--error");
         emptyEl.textContent = "Session expired. Log out and log back in as the admin account, then reload this page.";
         return;
       }
-      if (statsRes.status === 403 || usersRes.status === 403) {
+      if ((statsRes && statsRes.status === 403) || usersRes.status === 403) {
         statusEl.textContent = "Not authorized.";
         statusEl.classList.add("admin-status--error");
         emptyEl.textContent = "Not authorized.";
         return;
       }
 
-      const statsData = await statsRes.json().catch(() => null);
-      if (statsRes.ok && statsData && typeof statsData.totalUsers === "number") {
+      const statsData = statsRes ? await statsRes.json().catch(() => null) : null;
+      if (statsRes && statsRes.ok && statsData && typeof statsData.totalUsers === "number") {
         statUsersEl.textContent = String(statsData.totalUsers);
       } else {
         statUsersEl.textContent = "—";
       }
       statPaidEl.textContent =
-        statsRes.ok && statsData && typeof statsData.payingUsers === "number"
+        statsRes && statsRes.ok && statsData && typeof statsData.payingUsers === "number"
           ? String(statsData.payingUsers)
           : "—";
       statRevenueEl.textContent =
-        statsRes.ok && statsData && typeof statsData.totalRevenue === "number"
+        statsRes && statsRes.ok && statsData && typeof statsData.totalRevenue === "number"
           ? `$${statsData.totalRevenue.toFixed(2)}`
           : "—";
 
