@@ -43,6 +43,28 @@
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+
+<!-- Structured data: tells Google this is a web app for forex chart analysis,
+     which is what makes a search result eligible for a richer listing instead
+     of a plain blue link. Prices match the pricing page exactly — never put a
+     number here that the page does not show. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Vertex Chart Scanner",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "Web",
+  "description": "Forex chart scanner: pick a pair or upload a chart and get market bias, structure, key levels, entry, stop and targets in seconds.",
+  "url": "https://vertex-9s4c.onrender.com/",
+  "offers": [
+    { "@type": "Offer", "price": "4.99", "priceCurrency": "USD", "description": "10 scans" },
+    { "@type": "Offer", "price": "8.99", "priceCurrency": "USD", "description": "20 scans" },
+    { "@type": "Offer", "price": "12.99", "priceCurrency": "USD", "description": "60 scans" },
+    { "@type": "Offer", "price": "19.99", "priceCurrency": "USD", "description": "150 scans" }
+  ]
+}
+</script>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="stylesheet" href="/site.css" />
 </head>
