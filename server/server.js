@@ -1021,6 +1021,42 @@ app.get("/api/admin/key-check", async (req, res) => {
     checks.push({ provider: "anthropic", configured: false, status: null, ok: false, message: "No key set on this server." });
   }
 
+  // NoTrack is the paid text fallback that keeps 001 and 002 alive when Gemini
+  // is throttled and Claude has no balance. A real handshake, because "the key
+  // is set" and "the key works" are different things.
+  {
+    const key = (process.env.NOTRACK_API_KEY || "").trim();
+    if (!key) {
+      checks.push({ provider: "notrack:notrack-uncensored", configured: false, status: null, ok: false, message: "No key set on this server." });
+    } else {
+      try {
+        const r = await fetch("https://api.notrack.ai/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: (process.env.NOTRACK_MODEL || "notrack-uncensored").trim(),
+            messages: [{ role: "user", content: "Reply with the single word: ok" }],
+            max_tokens: 16,
+            temperature: 0
+          }),
+          signal: AbortSignal.timeout(12000)
+        });
+        const data = await r.json().catch(() => null);
+        const text = data?.choices?.[0]?.message?.content || "";
+        checks.push({
+          provider: "notrack:notrack-uncensored",
+          configured: true,
+          status: r.status,
+          ok: r.ok && Boolean(text.trim()),
+          message: r.ok ? "Answered: " + text.trim().slice(0, 40) : String(data?.error?.message || "").slice(0, 200),
+          balanceUsd: r.headers.get("x-notrack-balance-usd") || null
+        });
+      } catch (err) {
+        checks.push({ provider: "notrack:notrack-uncensored", configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message });
+      }
+    }
+  }
+
   res.json({ checkedAt: new Date().toISOString(), checks });
 });
 
