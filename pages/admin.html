@@ -1116,6 +1116,7 @@
 
   <details class="command-rail__group">
     <summary>Agents</summary>
+    <a href="#agentchat" data-panel-link="agentchat" title="One chat, pick the agent">Chat · 001 + Q2</a>
     <a href="#ops" data-panel-link="ops" title="001 — the operator">001 · operator</a>
     <a href="#reach" data-panel-link="reach" title="002 — daily intelligence">002 · daily intel</a>
     <a href="#q2chat" data-panel-link="q2chat" title="Q2 — admin assistant">Q2 · assistant</a>
@@ -1427,6 +1428,25 @@
     </div>
     <input type="text" id="maintenance-message-input" class="input" placeholder="Message shown to visitors (optional)" style="margin-top: 12px; width: 100%;">
     <p class="admin-status" id="maintenance-status" hidden></p>
+  </div>
+</div>
+
+<div class="command-panel" data-panel="agentchat">
+  <div class="q2-chat-card">
+    <div class="q2-chat-card__title">Agents — one box</div>
+    <p class="q2-card__desc" style="margin:8px 0 14px;">Pick who answers. 001 reads the server and can act; Q2 talks strategy from the live snapshot. 002 is a scheduled research job, not a chat.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <select id="agent-pick" class="input" style="flex:0 1 220px;margin:0;">
+        <option value="001">001 · operator</option>
+        <option value="q2">Q2 · assistant</option>
+      </select>
+    </div>
+    <div id="agent-log" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input id="agent-input" class="input" placeholder="Ask 001 or Q2 anything…" style="flex:1 1 260px;margin:0;">
+      <button type="button" id="agent-send" class="scan-btn" style="padding:12px 20px;">Send</button>
+    </div>
+    <p id="agent-status" class="admin-status" style="margin-top:10px;"></p>
   </div>
 </div>
 
@@ -2055,6 +2075,85 @@
 
     // System panel: only the PIN-gated endpoints, so it still works when the
     // account session has expired and the other panels can't load.
+    // One chat box, two agents that can actually converse. 001 runs a real ops
+    // cycle against the server; Q2 answers from the live snapshot. They are
+    // deliberately not merged into one prompt — that is how an assistant starts
+    // inventing quotas and causes.
+    function wireAgentChat(authHeader) {
+      const pick = document.getElementById("agent-pick");
+      const input = document.getElementById("agent-input");
+      const send = document.getElementById("agent-send");
+      const logEl = document.getElementById("agent-log");
+      const statusEl = document.getElementById("agent-status");
+      if (!pick || !input || !send || !logEl) return;
+
+      const history = [];
+
+      const add = (who, text) => {
+        const wrap = document.createElement("div");
+        wrap.style.cssText =
+          "padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel-alt);font-size:13.5px;white-space:pre-wrap;line-height:1.5;";
+        const tag = document.createElement("div");
+        tag.style.cssText = "font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-faint);margin-bottom:4px;";
+        tag.textContent = who;
+        wrap.appendChild(tag);
+        wrap.appendChild(document.createTextNode(text));
+        logEl.appendChild(wrap);
+        logEl.scrollIntoView({ behavior: "smooth", block: "end" });
+      };
+
+      async function submit() {
+        const message = input.value.trim();
+        if (!message) return;
+        const agent = pick.value;
+        add(agent === "001" ? "you → 001" : "you → Q2", message);
+        input.value = "";
+        if (statusEl) statusEl.textContent = "Thinking…";
+        send.disabled = true;
+        try {
+          if (agent === "001") {
+            const r = await fetch("/api/admin/ops/command", {
+              method: "POST",
+              headers: { ...authHeader, "Content-Type": "application/json" },
+              body: JSON.stringify({ command: message }),
+              signal: AbortSignal.timeout(60000)
+            });
+            const d = await r.json().catch(() => null);
+            if (!r.ok) throw new Error((d && d.error) || "001 could not answer.");
+            const dec = (d && d.decision) || {};
+            const parts = [dec.verdict, dec.assessment, dec.fix ? "Fix: " + dec.fix : ""].filter(Boolean);
+            add("001 · operator", parts.join("\n") || "No verdict returned.");
+          } else {
+            const r = await fetch("/api/admin/q2/chat", {
+              method: "POST",
+              headers: { ...authHeader, "Content-Type": "application/json" },
+              body: JSON.stringify({ message, history }),
+              signal: AbortSignal.timeout(60000)
+            });
+            const d = await r.json().catch(() => null);
+            if (!r.ok) throw new Error((d && d.error) || "Q2 could not answer.");
+            const reply = (d && d.reply) || "…";
+            add("Q2 · assistant", reply);
+            history.push({ role: "user", content: message }, { role: "assistant", content: reply });
+            if (history.length > 20) history.splice(0, history.length - 20);
+          }
+          if (statusEl) statusEl.textContent = "";
+        } catch (err) {
+          if (statusEl) statusEl.textContent = err && err.message ? err.message : String(err);
+        } finally {
+          send.disabled = false;
+        }
+      }
+
+      send.addEventListener("click", submit);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submit();
+        }
+      });
+    }
+
     async function loadSystemPanel() {
       const set = (id, v) => {
         const el = document.getElementById(id);
@@ -2189,6 +2288,7 @@
     };
 
     safeCall("briefing", () => loadBriefing(authHeader));
+    safeCall("agent chat", () => wireAgentChat(authHeader));
     safeCall("health", () => loadHealth(authHeader));
     safeCall("maintenance", () => wireMaintenanceToggle(authHeader));
     safeCall("support", () => loadSupport(authHeader));
