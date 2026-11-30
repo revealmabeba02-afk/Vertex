@@ -1059,7 +1059,8 @@ app.get("/api/admin/truth", async (req, res) => {
     ai: {
       gemini: Boolean(GEMINI_API_KEY),
       anthropic: Boolean(ANTHROPIC_API_KEY),
-      opencodeGo: Boolean(OPENCODE_GO_API_KEY)
+      opencodeGo: Boolean(OPENCODE_GO_API_KEY),
+      notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
     },
     imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY),
     limits: {
