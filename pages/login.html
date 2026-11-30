@@ -116,7 +116,23 @@
     document.getElementById("signup-link").href = "/signup" + location.search;
 
     if (!AuthPage.guardSetup()) return;
-    if (await Auth.getSession()) return location.replace(next);
+
+    // Only skip the form when the stored session is still VALID. An expired
+    // session used to redirect straight to `next`, which sent the browser to
+    // /admin with a dead token: the page loaded, every panel hung on "Loading…",
+    // and the user could never get back to the password box. Drop a dead token
+    // here instead, so the form always appears when it is needed.
+    const existing = await Auth.getSession();
+    if (existing) {
+      const expiresAt = Number(existing.expires_at || 0) * 1000;
+      const stillValid = !expiresAt || expiresAt > Date.now() + 5000;
+      if (stillValid && !new URLSearchParams(location.search).has("stay")) {
+        return location.replace(next);
+      }
+      if (!stillValid) {
+        try { await Auth.clearSession(); } catch {}
+      }
+    }
 
     const form = document.getElementById("login-form");
     const email = document.getElementById("email");
