@@ -1439,6 +1439,28 @@
       <div class="ops-fact"><div class="ops-fact__label">Status</div><div class="ops-fact__value">—</div></div>
     </div>
 
+    <!-- Live system health, installed in 001's own panel. Fed by the PIN-gated
+         endpoints, so it works even when the login session has expired. -->
+    <div style="margin-top: 18px;">
+      <div class="admin-stats" id="sys-stats" style="margin-top: 0;">
+        <div class="stat-card"><div class="stat-card__label">Users</div><div class="stat-card__value" id="sys-users">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Paying</div><div class="stat-card__value" id="sys-paying">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Revenue</div><div class="stat-card__value" id="sys-revenue">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Scans (14d)</div><div class="stat-card__value" id="sys-scans">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Pending orders</div><div class="stat-card__value" id="sys-pending">—</div></div>
+      </div>
+      <div style="margin-top: 14px;">
+        <div class="users-card__head" style="padding: 0 0 6px;">AI providers</div>
+        <div id="sys-providers" class="users-empty" style="padding: 0;">Checking…</div>
+      </div>
+      <div style="margin-top: 12px;">
+        <div class="users-card__head" style="padding: 0 0 6px;">Top pairs</div>
+        <div id="sys-pairs" class="users-empty" style="padding: 0;">—</div>
+      </div>
+      <button type="button" class="btn btn--ghost" id="sys-refresh" style="margin-top: 12px;">Refresh health</button>
+      <p id="sys-status" class="admin-status" style="margin-top: 8px;"></p>
+    </div>
+
     <div class="ops-quick">
       <button type="button" data-ops-cmd="Is anything wrong right now?">Anything wrong?</button>
       <button type="button" data-ops-cmd="How much money have we made?">Money</button>
@@ -1568,30 +1590,6 @@
     <div class="users-card__head">Busiest hours (last 30 days, UTC)</div>
     <div id="analytics-hours-empty" class="users-empty">Loading…</div>
     <div id="analytics-hours-bars" class="analytics-bars analytics-bars--hours" hidden></div>
-  </div>
-</div>
-
-<div class="command-panel" data-panel="system">
-  <div class="users-card">
-    <div class="users-card__head">System — works without a login</div>
-    <p class="users-card__sub" style="margin: -8px 0 14px; color: var(--text-faint); font-size: 13px;">These numbers come from the PIN-gated server endpoints, so they load even when your account session has expired. The user table below still needs a login — emails are not readable without one.</p>
-    <div class="admin-stats" id="sys-stats" style="margin-top: 0;">
-      <div class="stat-card"><div class="stat-card__label">Users</div><div class="stat-card__value" id="sys-users">—</div></div>
-      <div class="stat-card"><div class="stat-card__label">Paying</div><div class="stat-card__value" id="sys-paying">—</div></div>
-      <div class="stat-card"><div class="stat-card__label">Revenue</div><div class="stat-card__value" id="sys-revenue">—</div></div>
-      <div class="stat-card"><div class="stat-card__label">Scans (14d)</div><div class="stat-card__value" id="sys-scans">—</div></div>
-      <div class="stat-card"><div class="stat-card__label">Pending orders</div><div class="stat-card__value" id="sys-pending">—</div></div>
-    </div>
-    <div style="margin-top: 18px;">
-      <div class="users-card__head" style="padding: 0 0 8px;">AI providers</div>
-      <div id="sys-providers" class="users-empty" style="padding: 0;">Checking…</div>
-    </div>
-    <div style="margin-top: 16px;">
-      <div class="users-card__head" style="padding: 0 0 8px;">Top pairs</div>
-      <div id="sys-pairs" class="users-empty" style="padding: 0;">—</div>
-    </div>
-    <button type="button" class="btn btn--ghost" id="sys-refresh" style="margin-top: 16px;">Refresh</button>
-    <p id="sys-status" class="admin-status" style="margin-top: 10px;"></p>
   </div>
 </div>
 
