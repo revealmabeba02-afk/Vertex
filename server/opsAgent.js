@@ -342,7 +342,7 @@ function parseDecision(text) {
   }
 }
 
-async function think(snapshot, { command = "", timeoutMs = 25000 } = {}) {
+async function think(snapshot, { command = "", timeoutMs = 45000 } = {}) {
   if (typeof generateText !== "function") throw new Error("No text model wired in.");
 
   // Restarts and deploys are both in the facts, but a model reading raw lists
