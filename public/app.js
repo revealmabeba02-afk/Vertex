@@ -2662,6 +2662,19 @@
     });
   }
 
+  // Expand / collapse the live chart on a phone. The chart is created with
+  // autoSize, so changing the container height is enough — it re-measures on
+  // its own and the price lines stay where they were.
+  const chartExpandBtn = document.getElementById("res-chart-expand");
+  const chartWrapEl = document.getElementById("res-chart-wrap");
+  if (chartExpandBtn && chartWrapEl) {
+    chartExpandBtn.addEventListener("click", () => {
+      const open = chartWrapEl.classList.toggle("is-expanded");
+      chartExpandBtn.textContent = open ? "Collapse" : "Expand";
+      chartExpandBtn.setAttribute("aria-expanded", String(open));
+    });
+  }
+
   function renderChart(a) {
     const wrap = document.getElementById("res-chart-wrap");
     const candles = Array.isArray(a.candles) ? a.candles : [];
