@@ -5564,6 +5564,64 @@ if (DAILY_REACH_ENABLED) {
   console.log(`Daily 002: intel at ${String(DAILY_REACH_HOUR_UTC).padStart(2, "0")}:00 UTC`);
 }
 
+// --- Hourly digest ---------------------------------------------------------
+// One email an hour, not four. Four agents reporting separately would be 96
+// emails a day, which burns the mail provider's daily allowance and teaches you
+// to ignore all of them. This reads the same money snapshot the agents use and
+// reports each one's area in a few lines. Turn it off with HOURLY_DIGEST=false.
+const HOURLY_DIGEST_ENABLED = (process.env.HOURLY_DIGEST || "true") !== "false";
+let lastDigestHour = "";
+let digestRunning = false;
+
+async function runHourlyDigest() {
+  if (!HOURLY_DIGEST_ENABLED || digestRunning) return;
+  const hour = new Date().toISOString().slice(0, 13);
+  if (lastDigestHour === hour) return;
+  digestRunning = true;
+  try {
+    const money = await readMoneyUnattended().catch(() => null);
+    const key = (v) => (v ? "set" : "missing");
+    const lines = [];
+    lines.push("001 · operator");
+    lines.push(
+      money
+        ? `users ${money.users} · paying ${money.payingUsers} · revenue $${Number(money.revenueUsd || 0).toFixed(2)} · scans 14d ${money.scansLast14Days} · pending orders ${money.pendingOrders}`
+        : "money snapshot unavailable (AGENT_MONEY_SECRET or agent_money.sql)"
+    );
+    lines.push("");
+    lines.push("002 · daily intel");
+    lines.push(
+      DAILY_REACH_ENABLED
+        ? `scheduled ${String(DAILY_REACH_HOUR_UTC).padStart(2, "0")}:00 UTC · ${dailyReachDay ? "already sent " + dailyReachDay : "not sent yet today"}`
+        : "disabled"
+    );
+    lines.push("");
+    lines.push("AI providers");
+    lines.push(
+      `gemini ${key(GEMINI_API_KEY)} · anthropic ${key(ANTHROPIC_API_KEY)} · notrack ${key((process.env.NOTRACK_API_KEY || "").trim())}`
+    );
+    if (money && Array.isArray(money.topPairs) && money.topPairs.length) {
+      lines.push("");
+      lines.push("Top pairs: " + money.topPairs.map((p) => `${p.pair} ${p.scans}`).join(" · "));
+    }
+    lines.push("");
+    lines.push(SELF_URL + "/admin");
+    await notify({ title: "Vertex hourly report", text: lines.join("\n") });
+    lastDigestHour = hour;
+    console.log("Hourly digest sent for " + hour);
+  } catch (err) {
+    console.error("Hourly digest failed:", err.message);
+  } finally {
+    digestRunning = false;
+  }
+}
+
+if (HOURLY_DIGEST_ENABLED) {
+  setTimeout(() => runHourlyDigest().catch(() => {}), 3 * 60 * 1000).unref();
+  setInterval(() => runHourlyDigest().catch(() => {}), 10 * 60 * 1000).unref();
+  console.log("Hourly digest: one email per hour (HOURLY_DIGEST=false to stop)");
+}
+
 // --- Two-minute safe upgrade ----------------------------------------------
 // Compares the running commit with the tracked branch and asks Render to
 // deploy when they differ. Failures are paced: a commit that failed to build
