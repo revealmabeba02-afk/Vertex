@@ -1632,36 +1632,6 @@
     </div>
   </div>
 
-  <div class="users-card" id="sec-adjust-credits" style="margin-top: 16px;" hidden>
-    <div class="users-card__head">Adjust credits (support)</div>
-    <p class="users-card__sub" style="margin: -8px 0 14px; color: var(--text-faint); font-size: 13px;">Grant or remove credits for one user — refunds, goodwill, fixing a missed webhook. Logged to the audit log.</p>
-    <form id="adjust-credits-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
-      <div style="flex: 1 1 220px;">
-        <label class="field__label" for="adjust-credits-email" style="font-size:12px;">User email</label>
-        <input type="email" id="adjust-credits-email" class="input" placeholder="user@example.com" required>
-      </div>
-      <div style="flex: 0 1 140px;">
-        <label class="field__label" for="adjust-credits-delta" style="font-size:12px;">Delta (+/-)</label>
-        <input type="number" id="adjust-credits-delta" class="input" placeholder="e.g. 10 or -5" required>
-      </div>
-      <div style="flex: 1 1 220px;">
-        <label class="field__label" for="adjust-credits-reason" style="font-size:12px;">Reason (optional)</label>
-        <input type="text" id="adjust-credits-reason" class="input" placeholder="e.g. refund for failed scan" maxlength="300">
-      </div>
-      <button type="submit" id="adjust-credits-btn" class="scan-btn" style="flex: 0 0 auto; padding: 12px 20px;">
-        <span class="scan-btn__label">Apply</span>
-        <span class="scan-btn__spinner" aria-hidden="true"></span>
-      </button>
-    </form>
-    <p id="adjust-credits-status" class="credits-status" hidden style="margin-top: 10px;"></p>
-  </div>
-
-  <div class="users-card" id="sec-weekly-recap" style="margin-top: 16px;" hidden>
-    <div class="users-card__head">Weekly trading recap</div>
-    <p class="users-card__sub" style="margin: -8px 0 14px; color: var(--text-faint); font-size: 13px;">Sends automatically once a week to everyone who logged a journal trade. Use this to send one right now for testing.</p>
-    <button type="button" id="weekly-recap-send-btn" class="btn btn--ghost">Send now</button>
-    <p id="weekly-recap-status" class="credits-status" hidden style="margin-top: 10px;"></p>
-  </div>
 </div>
 
 <div class="command-panel" data-panel="broker">
