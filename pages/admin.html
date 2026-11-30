@@ -1976,7 +1976,22 @@
     // once, up front, and offer the account switch.
     (async () => {
       try {
-        const probe = await fetch("/api/admin/stats", { headers: authHeader });
+        const probe = await fetch("/api/admin/stats", { headers: authHeader, signal: AbortSignal.timeout(10000) });
+        if (probe.status === 401) {
+          // The PIN unlocked the page, but the account token behind every data
+          // request has expired. Without this, each panel just sat on
+          // "Loading…" forever and the whole admin looked fake.
+          const alertEl = document.getElementById("system-alert");
+          if (alertEl) {
+            alertEl.hidden = false;
+            alertEl.textContent =
+              "Your login session expired, so no panel can load. Open /login, sign in as the admin account, then come back here. The PIN only unlocks this page — it does not refresh your session.";
+          }
+          document.querySelectorAll(".users-empty").forEach((el) => {
+            if (/loading/i.test(el.textContent || "")) el.textContent = "Session expired — sign in again at /login.";
+          });
+          return;
+        }
         if (probe.status !== 403) return;
         const gate = document.getElementById("admin-gate");
         const textEl = document.getElementById("admin-gate-text");
