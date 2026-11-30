@@ -2047,6 +2047,73 @@
     const sysRefreshBtn = document.getElementById("sys-refresh");
     if (sysRefreshBtn) sysRefreshBtn.addEventListener("click", loadSystemPanel);
 
+    // 001's card can be dragged by its header and stays where it was left, the
+    // same way the WhatsApp button does. Only the header is a handle, so text
+    // selection and the buttons inside keep working.
+    (function makeOpsCardDraggable() {
+      const card = document.getElementById("sec-ops");
+      if (!card) return;
+      const handle = card.querySelector(".ops-hero");
+      if (!handle) return;
+      const KEY = "vertex_ops_pos_v1";
+      handle.style.cursor = "grab";
+      handle.style.touchAction = "none";
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
+          card.style.position = "fixed";
+          card.style.left = saved.x + "px";
+          card.style.top = saved.y + "px";
+          card.style.width = Math.min(saved.w || 520, window.innerWidth - 16) + "px";
+          card.style.zIndex = "900";
+        }
+      } catch {}
+
+      let dragging = false;
+      let moved = false;
+      let sx = 0, sy = 0, ox = 0, oy = 0;
+
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        const r = card.getBoundingClientRect();
+        dragging = true;
+        moved = false;
+        sx = e.clientX; sy = e.clientY;
+        ox = r.left; oy = r.top;
+        card.style.width = r.width + "px";
+        try { handle.setPointerCapture(e.pointerId); } catch {}
+      });
+
+      handle.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (!moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+        moved = true;
+        card.style.position = "fixed";
+        card.style.zIndex = "900";
+        const w = card.offsetWidth;
+        const h = Math.min(card.offsetHeight, window.innerHeight - 40);
+        const x = Math.min(Math.max(6, ox + dx), window.innerWidth - w - 6);
+        const y = Math.min(Math.max(6, oy + dy), window.innerHeight - h - 6);
+        card.style.left = x + "px";
+        card.style.top = y + "px";
+      });
+
+      const end = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (!moved) return;
+        const r = card.getBoundingClientRect();
+        try {
+          localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top, w: r.width }));
+        } catch {}
+      };
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    })();
+
     // Briefing, health and support all load independently of the stats/users
     // block below — a failure in one never blocks the others from showing.
     loadBriefing(authHeader);
