@@ -1606,6 +1606,7 @@
         <option value="inactive">Least recently active</option>
       </select>
       <button type="button" id="users-export-btn" class="btn btn--ghost" style="flex: 0 0 auto;">Export CSV</button>
+      <button type="button" id="users-test-btn" class="btn btn--ghost" style="flex: 0 0 auto;">Test API</button>
     </div>
     <div class="users-table-wrap">
       <table class="users-table" id="users-table" hidden>
@@ -1907,6 +1908,44 @@
     if (usersActivityFilter) usersActivityFilter.addEventListener("change", renderUsersTable);
     const usersSortSelect = document.getElementById("users-sort");
     if (usersSortSelect) usersSortSelect.addEventListener("change", renderUsersTable);
+
+    // One-click diagnosis for the Users panel: calls the same endpoint the
+    // table uses and prints the raw answer, so "empty table" stops being a
+    // guessing game between the database, the API and the browser.
+    const usersTestBtn = document.getElementById("users-test-btn");
+    if (usersTestBtn) {
+      usersTestBtn.addEventListener("click", async () => {
+        const out = document.getElementById("users-empty");
+        const show = (t) => {
+          if (!out) return;
+          out.hidden = false;
+          out.textContent = t;
+        };
+        show("Testing…");
+        try {
+          const s = await Auth.getSession();
+          if (!s) return show("No login session in this browser — sign in at /login first.");
+          const r = await fetch("/api/admin/users", {
+            headers: { Authorization: "Bearer " + s.access_token },
+            signal: AbortSignal.timeout(20000)
+          });
+          const raw = await r.text();
+          let parsed = null;
+          try { parsed = JSON.parse(raw); } catch {}
+          if (!r.ok) {
+            return show("HTTP " + r.status + " · " + (parsed && (parsed.error || parsed.message) ? (parsed.error || parsed.message) : raw.slice(0, 160)));
+          }
+          const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.users) ? parsed.users : null;
+          if (!list) return show("HTTP " + r.status + " · unexpected shape: " + raw.slice(0, 160));
+          if (list.length === 0) {
+            return show("HTTP " + r.status + " · 0 users returned. The database function admin_list_users() returned nothing — run the SQL in Supabase.");
+          }
+          return show("HTTP " + r.status + " · " + list.length + " users · first: " + (list[0].email || "(no email)"));
+        } catch (err) {
+          show("Request failed: " + (err && err.message ? err.message : String(err)));
+        }
+      });
+    }
 
     const usersExportBtn = document.getElementById("users-export-btn");
     if (usersExportBtn) {
