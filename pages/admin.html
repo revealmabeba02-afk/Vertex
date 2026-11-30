@@ -2024,8 +2024,8 @@
 
     try {
       const [statsRes, usersRes] = await Promise.all([
-        fetch("/api/admin/stats", { headers: authHeader }),
-        fetch("/api/admin/users", { headers: authHeader })
+        fetch("/api/admin/stats", { headers: authHeader, signal: AbortSignal.timeout(15000) }),
+        fetch("/api/admin/users", { headers: authHeader, signal: AbortSignal.timeout(15000) })
       ]);
 
       if (statsRes.status === 403 || usersRes.status === 403) {
@@ -2067,7 +2067,7 @@
     } catch {
       statusEl.textContent = "Could not reach the server. Try again.";
       statusEl.classList.add("admin-status--error");
-      emptyEl.textContent = "Could not reach the server.";
+      emptyEl.textContent = "Still loading after 15 seconds — that means the users request never answered. Refresh once; if it stays like this, the server is either restarting or the admin users query is failing.";
     }
 
     function escapeHtml(s) {
