@@ -2609,7 +2609,7 @@
       // hidden emptyEl + empty listEl (which looks like nothing loaded).
       let handled = false;
       try {
-        const res = await fetch("/api/admin/link-clicks", { headers: authHeader });
+        const res = await fetch("/api/admin/link-clicks", { headers: authHeader, signal: AbortSignal.timeout(15000) });
         const data = await res.json().catch(() => null);
         if (!res.ok) {
           emptyEl.hidden = false;
