@@ -438,9 +438,10 @@ function extractWhopPaymentFields(data) {
 const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 
 // Every text-AI feature goes through one engine so a dead provider can't take
-// five features down at once. Gemini (free) is preferred; Anthropic is the
-// fallback.
-const { generateText, hasProvider } = require("./aiText");
+// five features down at once. Gemini (free) is preferred; Groq (003) covers it,
+// then Anthropic, then NoTrack.
+const { generateText, hasProvider, providerStatus } = require("./aiText");
+const { logAgentEvent, getAgentEvents } = require("./agentEvents");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
 // Optional: free-tier Google Gemini key for reading chart screenshots. When it
@@ -1086,6 +1087,57 @@ app.get("/api/admin/key-check", async (req, res) => {
     }
   }
 
+  // Groq is 003, the free backup that answers when Gemini fails. A configured
+  // key is not a working key, so this spends one tiny completion and shows the
+  // provider's own status. Model name comes from the environment so the check
+  // follows whatever the engine is actually told to use.
+  {
+    const rawKey = (process.env.GROQ_API_KEY || "").trim();
+    const model = (process.env.GROQ_MODEL || "openai/gpt-oss-120b").trim();
+    if (!rawKey) {
+      checks.push({
+        provider: "groq:" + model,
+        configured: false,
+        status: null,
+        ok: false,
+        message: "No key set on this server."
+      });
+    } else {
+      try {
+        const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + rawKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: "Reply with the single word: ok" }],
+            max_completion_tokens: 16,
+            ...(/gpt-oss/i.test(model) ? { reasoning_effort: "low" } : { temperature: 0 })
+          }),
+          signal: AbortSignal.timeout(12000)
+        });
+        const data = await r.json().catch(() => null);
+        const text = String(data?.choices?.[0]?.message?.content || "").trim();
+        checks.push({
+          provider: "groq:" + model,
+          configured: true,
+          status: r.status,
+          ok: r.ok && Boolean(text),
+          message: r.ok
+            ? "Answered: " + text.slice(0, 40)
+            : String(data?.error?.message || "").slice(0, 200)
+        });
+      } catch (err) {
+        checks.push({
+          provider: "groq:" + model,
+          configured: true,
+          status: null,
+          ok: false,
+          message: "Could not reach the provider: " + err.message
+        });
+      }
+    }
+  }
+
   res.json({ checkedAt: new Date().toISOString(), checks });
 });
 
@@ -1123,6 +1175,7 @@ app.get("/api/admin/truth", async (req, res) => {
       : null,
     ai: {
       gemini: Boolean(GEMINI_API_KEY),
+      groq: Boolean((process.env.GROQ_API_KEY || "").trim()),
       anthropic: Boolean(ANTHROPIC_API_KEY),
       opencodeGo: Boolean(OPENCODE_GO_API_KEY),
       notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
@@ -1220,23 +1273,9 @@ app.get("/api/admin/whoami", async (req, res) => {
 });
 
 // --- Agent brain -----------------------------------------------------------
-// One ring buffer of what the hunters actually did: each entry is a real run or
-// a real failure, newest last. Deliberately in memory — this is a live view for
-// the owner, not an audit trail, and it resets on deploy rather than pretending
-// to be permanent history.
-const AGENT_EVENTS = [];
-function logAgentEvent(agent, ok, text) {
-  try {
-    AGENT_EVENTS.push({
-      at: new Date().toISOString(),
-      agent: String(agent || "system"),
-      ok: ok !== false,
-      text: String(text || "").slice(0, 300)
-    });
-    if (AGENT_EVENTS.length > 300) AGENT_EVENTS.splice(0, AGENT_EVENTS.length - 300);
-  } catch {}
-}
-
+// The event buffer lives in ./agentEvents so the text engine can write to it
+// too: when 003 takes over from a dead provider, that shows up here with its
+// own node. See that module for why it is deliberately not persisted.
 app.get("/brain", (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     res.set("Cache-Control", "no-store");
@@ -1255,18 +1294,15 @@ app.get("/api/brain", async (req, res) => {
     money: money
       ? { users: money.users, paying: money.payingUsers, revenueUsd: money.revenueUsd, scans14: money.scansLast14Days }
       : null,
-    providers: {
-      gemini: Boolean(GEMINI_API_KEY),
-      anthropic: Boolean(ANTHROPIC_API_KEY),
-      notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
-    },
+    providers: providerStatus(),
     agents: {
       "001": { role: "operator — support, health, money", schedule: "always on" },
       "002": { role: "daily intel — research brief", schedule: String(DAILY_REACH_HOUR_UTC).padStart(2, "0") + ":00 UTC" },
+      "003": { role: "backup brain — answers when a provider fails", schedule: "always on (fallback)" },
       q2: { role: "admin assistant — strategy, drafting", schedule: "on demand" },
       q3: { role: "scan explainer — answers inside a scan", schedule: "on scan" }
     },
-    events: AGENT_EVENTS.slice(-80).reverse()
+    events: getAgentEvents(80)
   });
 });
 
@@ -5739,7 +5775,7 @@ async function runHourlyDigest() {
     lines.push("");
     lines.push("AI providers");
     lines.push(
-      `gemini ${key(GEMINI_API_KEY)} · anthropic ${key(ANTHROPIC_API_KEY)} · notrack ${key((process.env.NOTRACK_API_KEY || "").trim())}`
+      `gemini ${key(GEMINI_API_KEY)} · groq ${key((process.env.GROQ_API_KEY || "").trim())} · anthropic ${key(ANTHROPIC_API_KEY)} · notrack ${key((process.env.NOTRACK_API_KEY || "").trim())}`
     );
     if (money && Array.isArray(money.topPairs) && money.topPairs.length) {
       lines.push("");
@@ -5813,7 +5849,12 @@ async function runAgentSelfTest({ force = false } = {}) {
         timeoutMs: 45000
       });
       const text = String(out.text || "");
-      results.push({ q: c.q, pass: c.check(text), text: text.slice(0, 300) });
+      results.push({
+        q: c.q,
+        pass: c.check(text),
+        provider: out.provider || "unknown",
+        text: text.slice(0, 300)
+      });
     } catch (err) {
       results.push({ q: c.q, pass: false, text: "ERROR: " + err.message });
     }
@@ -5835,7 +5876,7 @@ async function runAgentSelfTest({ force = false } = {}) {
           ? "The assistant gave an answer it should not have. Read these before a customer does.\n\n"
           : "Q2 answered all three checks correctly today.\n\n") +
         results
-          .map((r) => (r.pass ? "PASS  " : "FAIL  ") + r.q + "\n      " + r.text.replace(/\n/g, " ").slice(0, 220))
+          .map((r) => (r.pass ? "PASS  " : "FAIL  ") + "[" + (r.provider || "?") + "] " + r.q + "\n      " + r.text.replace(/\n/g, " ").slice(0, 220))
           .join("\n\n") +
         "\n\n" +
         SELF_URL +

@@ -40,7 +40,7 @@
   .core__dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 14px var(--ok)}
   .core__t{font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:#cfe0ff}
   .spine{height:22px;width:2px;margin:0 auto;background:linear-gradient(var(--line),transparent)}
-  .nodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;position:relative}
+  .nodes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;position:relative}
   .nodes::before{content:"";position:absolute;left:6%;right:6%;top:14px;height:2px;background:var(--line);z-index:0}
   .node{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative;z-index:1}
   .node__top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
@@ -142,7 +142,7 @@
   const lastFor = (id) => events.find((e) => e.agent === id) || null;
 
   const nodesEl = $("nodes");
-  const order = ["001", "002", "q2", "q3"];
+  const order = ["001", "002", "003", "q2", "q3"];
   order.forEach((id) => {
     const meta = (data.agents && data.agents[id]) || {};
     const last = lastFor(id);

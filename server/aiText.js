@@ -27,6 +27,38 @@ const NOTRACK_API_KEY = (process.env.NOTRACK_API_KEY || "").trim();
 const NOTRACK_MODEL = (process.env.NOTRACK_MODEL || "notrack-uncensored").trim();
 const NOTRACK_BASE = (process.env.NOTRACK_BASE_URL || "https://api.notrack.ai/v1").trim();
 
+// Groq — 003 "Warden". Free tier, OpenAI-compatible, and fast enough that the
+// fallback is invisible: when Gemini's free tier 503s or hangs, Warden answers
+// in about a second instead of making a customer wait for a paid key. It sits
+// before Anthropic and NoTrack because those cost money per token.
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
+const GROQ_MODEL = (process.env.GROQ_MODEL || "openai/gpt-oss-120b").trim();
+const GROQ_BASE = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").trim();
+
+// A healthy Gemini answers in 1-3s. A struggling one hangs until the timeout,
+// and with six candidate models that used to mean a minute of silence before
+// the next provider was even tried. Cap the whole Gemini attempt: three models,
+// seven seconds each, fourteen seconds total — then Warden takes it.
+const GEMINI_ATTEMPT_MS = 7000;
+const GEMINI_BUDGET_MS = 14000;
+
+const { logAgentEvent } = require("./agentEvents");
+
+// Warden's takeover is worth one line on /brain, not one per request. When
+// Gemini is down the engine can call Groq hundreds of times a day; unfiltered,
+// the feed would become a wall of "003 answered" and bury 001 and 002. One
+// entry per ten minutes keeps the signal and still proves the backup is live.
+let wardenLoggedAt = 0;
+function noteWarden(ok, attempts, err) {
+  const now = Date.now();
+  if (now - wardenLoggedAt < 10 * 60 * 1000) return;
+  wardenLoggedAt = now;
+  const earlier = attempts.filter((a) => !a.startsWith("groq:"));
+  const why = earlier.length ? earlier[earlier.length - 1] : "no earlier provider configured";
+  if (ok) logAgentEvent("003", true, "Warden took over — " + why);
+  else logAgentEvent("003", false, "Warden could not answer: " + String(err?.message || why).slice(0, 180));
+}
+
 const GEMINI_MODEL = (
   process.env.GEMINI_MODEL ||
   process.env.GEMINI_TEXT_MODEL ||
@@ -114,8 +146,71 @@ async function callNotrack({ system, messages, maxTokens, temperature, timeoutMs
   return text;
 }
 
+async function callGroq({ system, messages, maxTokens, temperature, timeoutMs }) {
+  // Same pasted-key repair as NoTrack: a phone keyboard or a chat window can
+  // leave an ellipsis or a curly quote, and a header carrying that is rejected
+  // with an error that never mentions the key.
+  if (/\u2026/.test(String(GROQ_API_KEY || ""))) {
+    throw new Error("Groq key is truncated: the saved value contains an ellipsis instead of the rest of the key.");
+  }
+  const key = cleanPastedKey(GROQ_API_KEY);
+  if (/[^\x20-\x7E]/.test(key)) {
+    throw new Error("Groq key still contains a non-ASCII character after cleanup. Re-paste the full key.");
+  }
+
+  const isReasoning = /gpt-oss/i.test(GROQ_MODEL);
+  const payload = {
+    model: GROQ_MODEL,
+    messages: [
+      ...(system ? [{ role: "system", content: system }] : []),
+      ...normalizeMessages(messages)
+    ],
+    max_completion_tokens: Math.max(64, Number(maxTokens) || 400)
+  };
+  if (isReasoning) {
+    // "low" keeps a support answer quick. Without it the model can spend the
+    // whole token budget thinking and return an empty content field.
+    payload.reasoning_effort = "low";
+  } else {
+    payload.temperature = temperature;
+  }
+
+  const res = await fetch(`${GROQ_BASE.replace(/\/+$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(timeoutMs || 20000)
+  });
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = data?.error?.message || "Groq error " + res.status;
+    const err = new Error("Groq " + res.status + ": " + String(message).slice(0, 160));
+    err.status = res.status;
+    throw err;
+  }
+  const text = data?.choices?.[0]?.message?.content || "";
+  if (!String(text).trim()) throw new Error("Groq returned an empty reply.");
+  return String(text).trim();
+}
+
 function hasProvider() {
-  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY);
+  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || GROQ_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY);
+}
+
+// Booleans only — never the key. Used by /brain and /api/admin/truth so the
+// owner can see which hunters have a working key without exposing one.
+function providerStatus() {
+  return {
+    gemini: Boolean(GEMINI_API_KEY),
+    groq: Boolean(GROQ_API_KEY),
+    anthropic: Boolean(ANTHROPIC_API_KEY),
+    notrack: Boolean(NOTRACK_API_KEY),
+    opencodeGo: Boolean(OPENCODE_GO_API_KEY)
+  };
 }
 
 function normalizeMessages(messages) {
@@ -140,7 +235,15 @@ async function callGemini({ system, messages, maxTokens, temperature, timeoutMs 
   });
 
   let lastError = null;
+  const deadline = Date.now() + Math.min(timeoutMs || GEMINI_BUDGET_MS, GEMINI_BUDGET_MS);
+  let tried = 0;
   for (const model of GEMINI_MODELS) {
+    if (tried >= 3) break;
+    if (Date.now() >= deadline) {
+      lastError = new Error("Gemini ran out of time before a model answered.");
+      break;
+    }
+    tried += 1;
     const url =
       "https://generativelanguage.googleapis.com/v1beta/models/" +
       encodeURIComponent(model) +
@@ -151,7 +254,7 @@ async function callGemini({ system, messages, maxTokens, temperature, timeoutMs 
         method: "POST",
         headers: { "x-goog-api-key": GEMINI_API_KEY, "Content-Type": "application/json" },
         body,
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: AbortSignal.timeout(Math.min(timeoutMs || GEMINI_ATTEMPT_MS, GEMINI_ATTEMPT_MS))
       });
     } catch (err) {
       lastError = err;
@@ -265,6 +368,16 @@ async function generateText(opts = {}) {
       attempts.push("gemini: " + err.message);
     }
   }
+  if (GROQ_API_KEY) {
+    try {
+      const text = await callGroq(settings);
+      noteWarden(true, attempts);
+      return { text, provider: "groq" };
+    } catch (err) {
+      attempts.push("groq: " + err.message);
+      noteWarden(false, attempts, err);
+    }
+  }
   if (ANTHROPIC_API_KEY) {
     try {
       return { text: await callAnthropic(settings), provider: "anthropic" };
@@ -286,4 +399,4 @@ async function generateText(opts = {}) {
   );
 }
 
-module.exports = { generateText, hasProvider, GEMINI_MODELS };
+module.exports = { generateText, hasProvider, providerStatus, GEMINI_MODELS };
