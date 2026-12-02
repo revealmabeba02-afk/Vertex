@@ -5583,6 +5583,14 @@ if (DAILY_AGENT_ENABLED) {
 // forex traders need, what is changing, the next level-up, and one move today.
 const DAILY_REACH_ENABLED = (process.env.DAILY_REACH_ENABLED || "true") !== "false";
 const DAILY_REACH_HOUR_UTC = Math.min(23, Math.max(0, Number(process.env.DAILY_REACH_HOUR_UTC) || 9));
+// Catch-up is allowed, but only inside the morning. A brief that arrives at
+// 14:30 is a stale read with a random timestamp; a brief that silently never
+// arrives is worse. So: send late up to the cutoff, then skip the day and say
+// so on /brain.
+const DAILY_REACH_CUTOFF_UTC = Math.min(23, Math.max(
+  DAILY_REACH_HOUR_UTC,
+  Number(process.env.DAILY_REACH_CUTOFF_UTC) || 12
+));
 let dailyReachDay = "";
 let dailyReachRunning = false;
 
@@ -5591,6 +5599,19 @@ async function runDailyReach() {
   const now = new Date();
   const day = now.toISOString().slice(0, 10);
   if (now.getUTCHours() < DAILY_REACH_HOUR_UTC || dailyReachDay === day) return;
+  if (now.getUTCHours() > DAILY_REACH_CUTOFF_UTC) {
+    // Past the morning window: skip today, close the day, and leave a visible
+    // reason on /brain instead of a silent gap.
+    dailyReachDay = day;
+    const hh = (n) => String(n).padStart(2, "0");
+    logAgentEvent(
+      "002",
+      false,
+      `Missed ${day}: server was asleep through the ${hh(DAILY_REACH_HOUR_UTC)}:00-${hh(DAILY_REACH_CUTOFF_UTC)}:00 UTC window.`
+    );
+    console.log(`Daily 002: skipped ${day} (past cutoff)`);
+    return;
+  }
   dailyReachRunning = true;
   try {
     let read = watcher.feed({ full: true, limit: 1 }).symbolsState?.[0] || null;
