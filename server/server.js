@@ -5772,6 +5772,12 @@ async function runHourlyDigest() {
     lines.push(
       `gemini ${key(GEMINI_API_KEY)} · groq ${key((process.env.GROQ_API_KEY || "").trim())} · anthropic ${key(ANTHROPIC_API_KEY)} · notrack ${key((process.env.NOTRACK_API_KEY || "").trim())}`
     );
+    const warden = getAgentEvents(120).find((e) => e.agent === "003");
+    lines.push(
+      warden
+        ? `003 warden: ${warden.ok ? "took over" : "failed"} at ${new Date(warden.at).toISOString().slice(11, 16)} UTC — ${warden.text}`
+        : "003 warden: no takeovers yet (Gemini has been answering)"
+    );
     if (money && Array.isArray(money.topPairs) && money.topPairs.length) {
       lines.push("");
       lines.push("Top pairs: " + money.topPairs.map((p) => `${p.pair} ${p.scans}`).join(" · "));
