@@ -1270,6 +1270,71 @@ app.get("/api/brain", async (req, res) => {
   });
 });
 
+// --- Post draft from a scan ------------------------------------------------
+// King's workflow: he records the video, the system writes the words. Every scan
+// the owner runs is turned into a ready-to-paste caption and emailed to him.
+// Only the owner's account triggers it — customers never get mail from a scan.
+function buildPostDraft(analysis, timeframe) {
+  const a = analysis || {};
+  const pair = String(a.pair_guess || "Gold").toUpperCase();
+  const tf = String(timeframe || "").toUpperCase() || "H4";
+  const entry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
+  const side = String(entry?.type || "").toLowerCase();
+  const call = side === "short" ? "SELL" : side === "long" || side ? "BUY" : "NO TRADE";
+  const bias = a.market_bias || "Neutral / Ranging";
+  const entryZone = entry?.entry_zone || "—";
+  const stop = a.stop_loss?.suggestion || "—";
+  const tp1 = a.take_profit?.[0]?.target || "—";
+  const rrRaw = String(a.risk_reward_estimate || "").replace(/[^\d.]/g, "");
+  const rr = Number(rrRaw) || null;
+
+  const honest =
+    call === "NO TRADE"
+      ? "There is no clean setup here, and the tool said so. That is the answer that saves accounts."
+      : rr && rr >= 2
+      ? `That clears 1:${rr} risk to reward, which is the bar worth posting.`
+      : `Risk to reward is about 1:${rr || "?"} — under 1:2, so this is a read, not a recommendation.`;
+
+  const caption = [
+    `${bias}. ${call === "NO TRADE" ? "No clean setup" : `Entry ${entryZone}, stop ${stop}, first target ${tp1}`}.`,
+    honest,
+    "",
+    "No indicators. A technical read in about six seconds.",
+    "2 free scans a day: " + SELF_URL,
+    "",
+    "Technical read, not advice."
+  ].join("\n");
+
+  return {
+    subject: `Post draft · ${pair} ${tf} · ${call}`,
+    text: [
+      `TITLE: The Vertex Read — ${pair}, ${tf.toLowerCase()}${call === "NO TRADE" ? " (wait)" : ""}`,
+      "",
+      "CAPTION (paste as-is):",
+      caption,
+      "",
+      "FIRST COMMENT:",
+      "Want me to run the pair you actually trade? Tell me and I'll send the read.",
+      "",
+      "Checklist before you post:",
+      "- Screen-record the result card, 6–10 seconds.",
+      "- Post 09:15 (before London) or 14:45 (before New York).",
+      "- Reply to every comment for the first hour."
+    ].join("\n")
+  };
+}
+
+async function emailPostDraft(req, analysis, timeframe) {
+  try {
+    if (!isAdminRequest(req)) return;
+    const draft = buildPostDraft(analysis, timeframe);
+    await notify({ title: draft.subject, text: draft.text });
+    logAgentEvent("001", true, `Post draft emailed · ${draft.subject.replace("Post draft · ", "")}`);
+  } catch (err) {
+    console.error("Post draft email failed:", err.message);
+  }
+}
+
 // --- YouTube auto-post connection -------------------------------------------
 // One-time admin step: King authorizes Vertex's Google Cloud OAuth client to
 // upload videos to his YouTube channel. Google hands back a refresh_token,
@@ -4705,6 +4770,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       }
 
       res.json({ analysis, timeframe });
+      emailPostDraft(req, analysis, timeframe);
       saveHistoryRow(req.user, analysis, timeframe, analysis.source === "image" ? "image" : "pair"); // fire-and-forget
     } catch (err) {
       await refundIfSpent(req.user, scanSource);
@@ -4834,6 +4900,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
 
     const analysis = mapFxSynapseToAnalysis(fxData);
     res.json({ analysis, timeframe: timeframe || null });
+    emailPostDraft(req, analysis, timeframe || null);
     saveHistoryRow(req.user, analysis, timeframe || null, "pair"); // fire-and-forget, never blocks the response
     autoPostScanVideo(req.user, analysis); // fire-and-forget, King's own scans only
   } catch (err) {
