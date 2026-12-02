@@ -1219,6 +1219,57 @@ app.get("/api/admin/whoami", async (req, res) => {
   });
 });
 
+// --- Agent brain -----------------------------------------------------------
+// One ring buffer of what the hunters actually did: each entry is a real run or
+// a real failure, newest last. Deliberately in memory — this is a live view for
+// the owner, not an audit trail, and it resets on deploy rather than pretending
+// to be permanent history.
+const AGENT_EVENTS = [];
+function logAgentEvent(agent, ok, text) {
+  try {
+    AGENT_EVENTS.push({
+      at: new Date().toISOString(),
+      agent: String(agent || "system"),
+      ok: ok !== false,
+      text: String(text || "").slice(0, 300)
+    });
+    if (AGENT_EVENTS.length > 300) AGENT_EVENTS.splice(0, AGENT_EVENTS.length - 300);
+  } catch {}
+}
+
+app.get("/brain", (req, res) => {
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    res.set("Cache-Control", "no-store");
+    return res.type("html").send(ADMIN_PIN_LOCK_HTML);
+  }
+  sendFreshPage(res, "brain.html");
+});
+
+app.get("/api/brain", async (req, res) => {
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  const money = await readMoneyUnattended().catch(() => null);
+  res.json({
+    at: new Date().toISOString(),
+    money: money
+      ? { users: money.users, paying: money.payingUsers, revenueUsd: money.revenueUsd, scans14: money.scansLast14Days }
+      : null,
+    providers: {
+      gemini: Boolean(GEMINI_API_KEY),
+      anthropic: Boolean(ANTHROPIC_API_KEY),
+      notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
+    },
+    agents: {
+      "001": { role: "operator — support, health, money", schedule: "always on" },
+      "002": { role: "daily intel — research brief", schedule: String(DAILY_REACH_HOUR_UTC).padStart(2, "0") + ":00 UTC" },
+      q2: { role: "admin assistant — strategy, drafting", schedule: "on demand" },
+      q3: { role: "scan explainer — answers inside a scan", schedule: "on scan" }
+    },
+    events: AGENT_EVENTS.slice(-80).reverse()
+  });
+});
+
 // --- YouTube auto-post connection -------------------------------------------
 // One-time admin step: King authorizes Vertex's Google Cloud OAuth client to
 // upload videos to his YouTube channel. Google hands back a refresh_token,
@@ -5551,8 +5602,10 @@ async function runDailyReach() {
     await notify({ title: "002: today's intel", text: brief.text });
     dailyReachDay = day;
     console.log(`Daily 002: intel sent for ${day}`);
+    logAgentEvent("002", true, "Daily intel sent (" + day + ")");
   } catch (err) {
     console.error("Daily 002 failed:", err.message);
+    logAgentEvent("002", false, "Daily intel failed: " + err.message);
   } finally {
     dailyReachRunning = false;
   }
@@ -5609,8 +5662,10 @@ async function runHourlyDigest() {
     await notify({ title: "Vertex hourly report", text: lines.join("\n") });
     lastDigestHour = hour;
     console.log("Hourly digest sent for " + hour);
+    logAgentEvent("001", true, "Hourly report emailed (" + hour + ")");
   } catch (err) {
     console.error("Hourly digest failed:", err.message);
+    logAgentEvent("001", false, "Hourly report failed: " + err.message);
   } finally {
     digestRunning = false;
   }
@@ -5677,6 +5732,13 @@ async function runAgentSelfTest({ force = false } = {}) {
   }
 
   const failed = results.filter((r) => !r.pass);
+  logAgentEvent(
+    "q2",
+    failed.length === 0,
+    failed.length
+      ? `Self-test: ${failed.length}/${results.length} failed — ${failed.map((f) => f.q).join(" | ")}`
+      : "Self-test: all 3 checks passed"
+  );
   try {
     await notify({
       title: failed.length ? `Self-test: ${failed.length} of ${results.length} failed` : "Self-test: all passed",
