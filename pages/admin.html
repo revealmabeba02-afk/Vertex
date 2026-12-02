@@ -1062,6 +1062,50 @@
     color: var(--text-faint);
   }
   .command-section-label:first-of-type { margin-top: 6px; }
+
+  /* ---- Phone layout ----------------------------------------------------
+     The admin was built desktop-first and had no breakpoints, so on a phone
+     the stat cards stayed in a 5-wide row (each ~70px, unreadable), the
+     tables ran off the screen, and every input was under 16px — which makes
+     iOS zoom the whole page on focus. This is the phone pass. */
+  @media (max-width: 760px) {
+    .command-main.admin-wrap {
+      padding: 14px 12px 56px;
+    }
+    .admin-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .stat-card { padding: 12px; }
+    .stat-card__value { font-size: 20px; }
+
+    .users-card, .orders-card, .q2-chat-card, .support-card, .pattern-card,
+    .briefing-card, .health-card, .planner-card, .clicks-card {
+      padding: 14px 12px;
+    }
+
+    .users-table { font-size: 12px; }
+    .users-table th, .users-table td { padding: 9px 8px; }
+    .users-table-wrap { -webkit-overflow-scrolling: touch; }
+
+    .hero__title, .command-panel h1 { font-size: 26px; }
+
+    /* 16px minimum: anything smaller makes iOS Safari zoom on focus. */
+    .command-main input,
+    .command-main select,
+    .command-main textarea,
+    .command-main button {
+      font-size: 16px;
+    }
+
+    .ops-quick, .q2-chat-card__actions, .users-card__head {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Tables keep their columns but never squeeze the page sideways. */
+    .command-panel { min-width: 0; overflow-x: hidden; }
+  }
 </style>
 </head>
 <body>
