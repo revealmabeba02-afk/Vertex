@@ -926,7 +926,13 @@ app.get("/api/admin/key-check", async (req, res) => {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
 
-  const body = JSON.stringify({
+  // Every probe runs at the same time. Sequentially, six probes that each hang
+  // for twelve seconds meant a minute of waiting and a browser that gave up
+  // before the answer arrived — the check looked broken exactly when it was
+  // most needed. In parallel the whole call is bounded by the slowest probe.
+  const PROBE_TIMEOUT_MS = 12000;
+
+  const visionBody = JSON.stringify({
     contents: [
       {
         role: "user",
@@ -939,51 +945,36 @@ app.get("/api/admin/key-check", async (req, res) => {
     generationConfig: { maxOutputTokens: 16, temperature: 0 }
   });
 
-  const checks = [];
-
-  async function probe(label, url, headers) {
+  async function geminiVision(label, url, headers) {
     if (!headers) {
-      checks.push({ provider: label, configured: false, status: null, ok: false, message: "No key set on this server." });
-      return;
+      return { provider: label, configured: false, status: null, ok: false, message: "No key set on this server." };
     }
     try {
       const r = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
-        body,
-        signal: AbortSignal.timeout(12000)
+        body: visionBody,
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
       });
       const data = await r.json().catch(() => null);
-      const message = String(data?.error?.message || (r.ok ? "Answered." : "")).slice(0, 300);
-      checks.push({ provider: label, configured: true, status: r.status, ok: r.ok, message });
-    } catch (err) {
-      checks.push({
+      return {
         provider: label,
         configured: true,
-        status: null,
-        ok: false,
-        message: "Could not reach the provider: " + err.message
-      });
+        status: r.status,
+        ok: r.ok,
+        message: String(data?.error?.message || (r.ok ? "Answered." : "")).slice(0, 300)
+      };
+    } catch (err) {
+      return { provider: label, configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message };
     }
   }
 
-  await probe(
-    "opencode-go:gemini-4-argon",
-    "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
-    OPENCODE_GO_API_KEY ? { Authorization: "Bearer " + OPENCODE_GO_API_KEY } : null
-  );
-
-  for (const model of ["gemini-3.6-flash", "gemini-flash-latest"]) {
-    await probe(
-      "gemini:" + model,
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      GEMINI_API_KEY ? { "x-goog-api-key": GEMINI_API_KEY } : null
-    );
-  }
-
-  // Claude is the paid fallback the image reader uses when the free Gemini
-  // tier is overloaded, so its state matters just as much.
-  if (ANTHROPIC_API_KEY) {
+  async function anthropicVision() {
+    const model = (process.env.IMAGE_ANALYSIS_MODEL || "claude-haiku-4-5-20251001").trim();
+    const label = "anthropic:" + model;
+    if (!ANTHROPIC_API_KEY) {
+      return { provider: label, configured: false, status: null, ok: false, message: "No key set on this server." };
+    }
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
@@ -993,7 +984,7 @@ app.get("/api/admin/key-check", async (req, res) => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: (process.env.IMAGE_ANALYSIS_MODEL || "claude-haiku-4-5-20251001").trim(),
+          model,
           max_tokens: 16,
           messages: [
             {
@@ -1005,37 +996,37 @@ app.get("/api/admin/key-check", async (req, res) => {
             }
           ]
         }),
-        signal: AbortSignal.timeout(12000)
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
       });
       const data = await r.json().catch(() => null);
-      checks.push({
-        provider: "anthropic:" + (process.env.IMAGE_ANALYSIS_MODEL || "claude-haiku-4-5-20251001").trim(),
+      return {
+        provider: label,
         configured: true,
         status: r.status,
         ok: r.ok,
         message: String(data?.error?.message || (r.ok ? "Answered." : "")).slice(0, 300)
-      });
+      };
     } catch (err) {
-      checks.push({ provider: "anthropic", configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message });
+      return { provider: label, configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message };
     }
-  } else {
-    checks.push({ provider: "anthropic", configured: false, status: null, ok: false, message: "No key set on this server." });
   }
 
-  // NoTrack is the paid text fallback that keeps 001 and 002 alive when Gemini
-  // is throttled and Claude has no balance. A real handshake, because "the key
-  // is set" and "the key works" are different things.
-  {
+  async function notrackText() {
+    const model = (process.env.NOTRACK_MODEL || "notrack-uncensored").trim();
+    const label = "notrack:" + model;
     const rawKey = (process.env.NOTRACK_API_KEY || "").trim();
+    if (!rawKey) {
+      return { provider: label, configured: false, status: null, ok: false, message: "No key set on this server." };
+    }
     if (/\u2026/.test(rawKey)) {
-      checks.push({
-        provider: "notrack:notrack-uncensored",
+      return {
+        provider: label,
         configured: true,
         status: null,
         ok: false,
         message: "The saved key is truncated — it contains an ellipsis instead of the rest of the key. Paste the full value."
-      });
-    } else {
+      };
+    }
     // Same cosmetic repair as aiText.js: a key pasted from a phone or a chat
     // window often carries an ellipsis or a curly character that HTTP headers
     // cannot send at all.
@@ -1045,98 +1036,98 @@ app.get("/api/admin/key-check", async (req, res) => {
       .replace(/[\u201C\u201D]/g, '"')
       .replace(/[\u2013\u2014]/g, "-")
       .replace(/\u2026/g, "");
-    if (!key) {
-      checks.push({ provider: "notrack:notrack-uncensored", configured: false, status: null, ok: false, message: "No key set on this server." });
-    } else {
-      try {
-        if (/[^\x20-\x7E]/.test(key)) {
-          checks.push({
-            provider: "notrack:notrack-uncensored",
-            configured: true,
-            status: null,
-            ok: false,
-            message: "The key contains a non-ASCII character (usually a pasted ellipsis or curly quote). Re-paste the full key."
-          });
-        } else {
-        const r = await fetch("https://api.notrack.ai/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: (process.env.NOTRACK_MODEL || "notrack-uncensored").trim(),
-            messages: [{ role: "user", content: "Reply with the single word: ok" }],
-            max_tokens: 16,
-            temperature: 0
-          }),
-          signal: AbortSignal.timeout(12000)
-        });
-        const data = await r.json().catch(() => null);
-        const text = data?.choices?.[0]?.message?.content || "";
-        checks.push({
-          provider: "notrack:notrack-uncensored",
-          configured: true,
-          status: r.status,
-          ok: r.ok && Boolean(text.trim()),
-          message: r.ok ? "Answered: " + text.trim().slice(0, 40) : String(data?.error?.message || "").slice(0, 200),
-          balanceUsd: r.headers.get("x-notrack-balance-usd") || null
-        });
-        }
-      } catch (err) {
-        checks.push({ provider: "notrack:notrack-uncensored", configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message });
-      }
+    if (/[^\x20-\x7E]/.test(key)) {
+      return {
+        provider: label,
+        configured: true,
+        status: null,
+        ok: false,
+        message: "The key contains a non-ASCII character (usually a pasted ellipsis or curly quote). Re-paste the full key."
+      };
     }
+    try {
+      const r = await fetch("https://api.notrack.ai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: "Reply with the single word: ok" }],
+          max_tokens: 16,
+          temperature: 0
+        }),
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
+      });
+      const data = await r.json().catch(() => null);
+      const text = String(data?.choices?.[0]?.message?.content || "").trim();
+      return {
+        provider: label,
+        configured: true,
+        status: r.status,
+        ok: r.ok && Boolean(text),
+        message: r.ok ? "Answered: " + text.slice(0, 40) : String(data?.error?.message || "").slice(0, 200),
+        balanceUsd: r.headers.get("x-notrack-balance-usd") || null
+      };
+    } catch (err) {
+      return { provider: label, configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message };
     }
   }
 
   // Groq is 003, the free backup that answers when Gemini fails. A configured
   // key is not a working key, so this spends one tiny completion and shows the
-  // provider's own status. Model name comes from the environment so the check
-  // follows whatever the engine is actually told to use.
-  {
-    const rawKey = (process.env.GROQ_API_KEY || "").trim();
+  // provider's own status.
+  async function groqText() {
     const model = (process.env.GROQ_MODEL || "openai/gpt-oss-120b").trim();
-    if (!rawKey) {
-      checks.push({
-        provider: "groq:" + model,
-        configured: false,
-        status: null,
-        ok: false,
-        message: "No key set on this server."
+    const label = "groq:" + model;
+    const key = (process.env.GROQ_API_KEY || "").trim();
+    if (!key) {
+      return { provider: label, configured: false, status: null, ok: false, message: "No key set on this server." };
+    }
+    try {
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: "Reply with the single word: ok" }],
+          max_completion_tokens: 16,
+          ...(/gpt-oss/i.test(model) ? { reasoning_effort: "low" } : { temperature: 0 })
+        }),
+        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
       });
-    } else {
-      try {
-        const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + rawKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: "user", content: "Reply with the single word: ok" }],
-            max_completion_tokens: 16,
-            ...(/gpt-oss/i.test(model) ? { reasoning_effort: "low" } : { temperature: 0 })
-          }),
-          signal: AbortSignal.timeout(12000)
-        });
-        const data = await r.json().catch(() => null);
-        const text = String(data?.choices?.[0]?.message?.content || "").trim();
-        checks.push({
-          provider: "groq:" + model,
-          configured: true,
-          status: r.status,
-          ok: r.ok && Boolean(text),
-          message: r.ok
-            ? "Answered: " + text.slice(0, 40)
-            : String(data?.error?.message || "").slice(0, 200)
-        });
-      } catch (err) {
-        checks.push({
-          provider: "groq:" + model,
-          configured: true,
-          status: null,
-          ok: false,
-          message: "Could not reach the provider: " + err.message
-        });
-      }
+      const data = await r.json().catch(() => null);
+      const text = String(data?.choices?.[0]?.message?.content || "").trim();
+      return {
+        provider: label,
+        configured: true,
+        status: r.status,
+        ok: r.ok && Boolean(text),
+        message: r.ok ? "Answered: " + text.slice(0, 40) : String(data?.error?.message || "").slice(0, 200)
+      };
+    } catch (err) {
+      return { provider: label, configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message };
     }
   }
+
+  const checks = await Promise.all([
+    geminiVision(
+      "opencode-go:gemini-4-argon",
+      "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
+      OPENCODE_GO_API_KEY ? { Authorization: "Bearer " + OPENCODE_GO_API_KEY } : null
+    ),
+    geminiVision(
+      "gemini:gemini-3.6-flash",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
+      GEMINI_API_KEY ? { "x-goog-api-key": GEMINI_API_KEY } : null
+    ),
+    geminiVision(
+      "gemini:gemini-flash-latest",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+      GEMINI_API_KEY ? { "x-goog-api-key": GEMINI_API_KEY } : null
+    ),
+    anthropicVision(),
+    notrackText(),
+    groqText()
+  ]);
 
   res.json({ checkedAt: new Date().toISOString(), checks });
 });
