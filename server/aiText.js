@@ -165,7 +165,11 @@ async function callGroq({ system, messages, maxTokens, temperature, timeoutMs })
       ...(system ? [{ role: "system", content: system }] : []),
       ...normalizeMessages(messages)
     ],
-    max_completion_tokens: Math.max(64, Number(maxTokens) || 400)
+    // GPT-OSS thinks before it writes, and those thinking tokens come out of
+    // the same budget. A caller asking for 16 tokens gets HTTP 200 with an
+    // empty content field — the model spent all 16 thinking. Floor the budget
+    // for reasoning models so a short answer still has room to be written.
+    max_completion_tokens: Math.max(isReasoning ? 320 : 64, Number(maxTokens) || 400)
   };
   if (isReasoning) {
     // "low" keeps a support answer quick. Without it the model can spend the

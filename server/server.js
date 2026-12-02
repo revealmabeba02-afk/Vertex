@@ -1089,7 +1089,7 @@ app.get("/api/admin/key-check", async (req, res) => {
         body: JSON.stringify({
           model,
           messages: [{ role: "user", content: "Reply with the single word: ok" }],
-          max_completion_tokens: 16,
+          max_completion_tokens: 256,
           ...(/gpt-oss/i.test(model) ? { reasoning_effort: "low" } : { temperature: 0 })
         }),
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
@@ -1101,7 +1101,11 @@ app.get("/api/admin/key-check", async (req, res) => {
         configured: true,
         status: r.status,
         ok: r.ok && Boolean(text),
-        message: r.ok ? "Answered: " + text.slice(0, 40) : String(data?.error?.message || "").slice(0, 200)
+        message: !r.ok
+          ? String(data?.error?.message || "").slice(0, 200)
+          : text
+          ? "Answered: " + text.slice(0, 40)
+          : "HTTP 200 but empty answer — the reasoning budget was too small."
       };
     } catch (err) {
       return { provider: label, configured: true, status: null, ok: false, message: "Could not reach the provider: " + err.message };
