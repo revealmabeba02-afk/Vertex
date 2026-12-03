@@ -26,6 +26,13 @@ const ANTHROPIC_MODEL = (
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
 const OPENCODE_GO_MODEL = (process.env.OPENCODE_GO_MODEL || "deepseek-v4.1-flash").trim();
 
+// 002's research mission needs Gemini's Google Search grounding. When the free
+// quota is gone, Groq cannot search — but it can still write the brief from the
+// live read, which is the difference between an honest draft and a canned one.
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
+const GROQ_MODEL = (process.env.GROQ_MODEL || "openai/gpt-oss-120b").trim();
+const GROQ_BASE = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").trim();
+
 const GROWTH_MODEL = (
   process.env.GROWTH_MODEL ||
   process.env.GEMINI_MODEL ||
@@ -332,6 +339,35 @@ function createGrowthAgent() {
     return { text: text.trim(), sources: [], searchQueries: [], ungrounded: true, via: "opencode-go" };
   }
 
+  async function callGroq(missionPrompt) {
+    if (!GROQ_API_KEY) throw new Error("No Groq key configured.");
+    const r = await fetch(`${GROQ_BASE.replace(/\/+$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${GROQ_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          { role: "system", content: GROWTH_SYSTEM },
+          {
+            role: "user",
+            content:
+              missionPrompt +
+              "\n\nWeb search is unavailable for this run. Do not claim you searched or cite live sources. " +
+              "Write only from the live data above and general knowledge, and say plainly when something is your judgement."
+          }
+        ],
+        max_completion_tokens: 2400,
+        ...(/gpt-oss/i.test(GROQ_MODEL) ? { reasoning_effort: "low" } : { temperature: 0.55 })
+      }),
+      signal: AbortSignal.timeout(90000)
+    });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(data?.error?.message || `Groq ${r.status}`);
+    const text = String(data?.choices?.[0]?.message?.content || "").trim();
+    if (!text) throw new Error("Groq returned an empty brief.");
+    return { text, sources: [], searchQueries: [], ungrounded: true, via: "groq" };
+  }
+
   async function callAnthropic(missionPrompt, opts = {}) {
     if (!ANTHROPIC_API_KEY) throw new Error("No Anthropic fallback configured.");
     const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -438,6 +474,13 @@ function createGrowthAgent() {
     } catch (err) {
       lastError = lastError ? new Error(lastError.message + " · " + err.message) : err;
     }
+    if (GROQ_API_KEY) {
+      try {
+        return await callGroq(prompt);
+      } catch (err) {
+        lastError = lastError ? new Error(lastError.message + " · " + err.message) : err;
+      }
+    }
     if (ANTHROPIC_API_KEY && !opts.freeOnly) {
       try {
         return await callAnthropic(prompt, opts);
@@ -449,7 +492,7 @@ function createGrowthAgent() {
   }
 
   async function run(kind, payload = {}) {
-    if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY) throw new Error("No AI key is set on this server.");
+    if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !GROQ_API_KEY && !ANTHROPIC_API_KEY) throw new Error("No AI key is set on this server.");
     const mission = MISSIONS[kind];
     if (!mission) throw new Error("Unknown growth mission.");
     rollDay();

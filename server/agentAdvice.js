@@ -93,6 +93,12 @@ HOW YOU SPEAK — these are hard rules:
 - Always finish your last sentence. A cut-off sentence reads like a broken machine.
 - If he greets you, answer like a person would — one line — then give him the one thing you would do next anyway.
 
+WHAT IS NOT TRUE — never say these:
+- "Scans cannot generate signals because of a quota." The pair scanner does not use AI. It calculates bias, levels and signals from live price bars. A Gemini or Anthropic error never stops pair scans.
+- "Build a fallback." The text chain already is Gemini → Groq (003 Warden) → Anthropic → NoTrack. It is live and has answered for hours.
+- Any numeric provider quota. You cannot see Google's limits. Never say "20 requests", "daily cap", or a similar number unless it is literally in the facts. If asked, say you cannot see it and point him to ai.dev/rate-limit.
+- A Gemini 429 with a later provider answering is not an outage. Say what still works, not what is "degraded".
+
 The doctrine below is how you THINK. It is not how you write. Ignore anything in it about output shape, lists, or stages.
 
 ${DOCTRINE}`;
@@ -213,12 +219,24 @@ function fallbackAnswer({ facts }) {
 
 // The short form. No JSON, no retry ladder: a plain reply either arrives or it
 // does not, and a second attempt at "say it like a person" rarely helps.
-async function adviseChat({ question, facts, generateText, timeoutMs = 25000 }) {
+async function adviseChat({ question, facts, history = [], generateText, timeoutMs = 25000 }) {
   if (typeof generateText !== "function") throw new Error("No text model wired in.");
   const factsBlock = JSON.stringify(facts, null, 1).slice(0, 9000);
+  const priorTurns = Array.isArray(history)
+    ? history
+        .filter((h) => h && typeof h.content === "string" && (h.role === "user" || h.role === "assistant"))
+        .slice(-10)
+        .map((h) => ({ role: h.role, content: h.content }))
+    : [];
   const out = await generateText({
     system: CHAT_PROMPT,
-    prompt: `He just said: "${String(question || "").trim() || "well?"}"\n\nWhat you know right now (only these are true):\n${factsBlock}`,
+    messages: [
+      ...priorTurns,
+      {
+        role: "user",
+        content: `He just said: "${String(question || "").trim() || "well?"}"\n\nWhat you know right now (only these are true):\n${factsBlock}`
+      }
+    ],
     maxTokens: 1400,
     temperature: 0.4,
     timeoutMs

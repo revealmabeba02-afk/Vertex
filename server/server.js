@@ -5215,6 +5215,17 @@ async function buildAgentFacts({ money }) {
         }
       : "unavailable",
     money,
+    ai: {
+      providers: providerStatus(),
+      usage: providerUsage(),
+      runtime: providerRuntime(),
+      truth:
+        "Pair scans do not use AI; they calculate from live price bars. A text-provider quota error never stops pair scans or signals. Image reading uses Gemini vision and falls back to Pick a pair."
+    },
+    scanner: {
+      pair: "works without AI, from price bars",
+      image: providerStatus().gemini || providerStatus().anthropic ? "AI vision available" : "no vision key"
+    },
     market: {
       marketOpen: marketFeed.marketOpen,
       lastTickAt: marketFeed.lastTickAt,
@@ -5387,6 +5398,7 @@ app.post("/api/admin/agent/chat", requireUser, async (req, res) => {
   }
   const question = String(req.body?.question || "").trim().slice(0, 1000);
   if (!question) return res.status(400).json({ error: "Ask something first." });
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
 
   try {
     const { adviseChat, quickAnswer, fallbackAnswer } = require("./agentAdvice");
@@ -5402,7 +5414,7 @@ app.post("/api/admin/agent/chat", requireUser, async (req, res) => {
     const quick = quickAnswer({ question, facts });
     if (quick) return res.json({ text: quick, question, source: "facts" });
 
-    const result = await adviseChat({ question, facts, generateText, timeoutMs: 14000 });
+    const result = await adviseChat({ question, facts, history, generateText, timeoutMs: 14000 });
     if (result.ok) return res.json({ text: result.text, question, source: "model" });
     return res.json({ text: fallbackAnswer({ facts }), question, source: "fallback" });
   } catch (err) {

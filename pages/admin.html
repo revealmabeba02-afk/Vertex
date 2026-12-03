@@ -800,6 +800,7 @@
     color: var(--q2-blue);
     margin-bottom: 6px;
   }
+  #ops-log .q2-chat-msg::before { content: "001 · OPERATOR"; }
   .q2-chat-msg--user {
     align-self: flex-end;
     background: var(--panel-alt);
@@ -4430,6 +4431,17 @@
       const text = String(command || "").trim();
       if (!text) return;
 
+      // Send the visible conversation with the question. Without it, 001 read
+      // "meaning" as a brand-new word, invented a 20-request quota and then
+      // called the service healthy — three different answers to one thread.
+      const history = Array.from(logEl.querySelectorAll(".q2-chat-msg"))
+        .filter((el) => !el.classList.contains("q2-chat-msg--pending"))
+        .slice(-10)
+        .map((el) => ({
+          role: el.classList.contains("q2-chat-msg--user") ? "user" : "assistant",
+          content: el.textContent
+        }));
+
       addMsg(text, "user");
       const pending = addMsg("001 is thinking…", "pending");
       sendBtn.disabled = true;
@@ -4443,7 +4455,7 @@
         const res = await fetch("/api/admin/agent/chat", {
           method: "POST",
           headers: { ...auth, "Content-Type": "application/json" },
-          body: JSON.stringify({ question: text }),
+          body: JSON.stringify({ question: text, history }),
           signal: controller.signal
         });
         const data = await res.json().catch(() => null);
