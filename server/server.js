@@ -1287,7 +1287,13 @@ app.get("/api/brain", async (req, res) => {
   res.json({
     at: new Date().toISOString(),
     money: money
-      ? { users: money.users, paying: money.payingUsers, revenueUsd: money.revenueUsd, scans14: money.scansLast14Days }
+      ? {
+          users: money.users,
+          paying: money.payingUsers,
+          revenueUsd: money.revenueUsd,
+          scans14: money.scansLast14Days,
+          perDay: Array.isArray(money.perDay) ? money.perDay.slice(-14) : []
+        }
       : null,
     providers: providerStatus(),
     agents: {

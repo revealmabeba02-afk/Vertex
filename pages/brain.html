@@ -162,6 +162,25 @@
   .hud__last b{color:var(--text);font-weight:600}
   .hud__last.empty{color:var(--faint);font-style:italic}
 
+  /* ---- Week over week --------------------------------------------------- */
+  .ww{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .ww__head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .ww__title{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .ww__sub{font-size:10.5px;color:var(--faint);margin-top:3px}
+  .ww__nums{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+  .ww__num span{display:block;font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint)}
+  .ww__num b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ww__delta{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px;border:1px solid var(--line);color:var(--faint)}
+  .ww__delta.up{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 38%, var(--line))}
+  .ww__delta.down{color:var(--bad);border-color:color-mix(in srgb, var(--bad) 38%, var(--line))}
+  .ww__chart{display:flex;align-items:flex-end;gap:4px;height:74px;margin-top:12px}
+  .ww__bar{flex:1;min-height:2px;border-radius:2px 2px 0 0;
+    background:color-mix(in srgb, var(--faint) 32%, transparent);transition:background .15s ease}
+  .ww__bar:hover{background:color-mix(in srgb, var(--accent) 55%, transparent)}
+  .ww__bar.is-now{background:color-mix(in srgb, var(--accent) 72%, transparent)}
+  .ww__bar.is-now:hover{background:var(--accent)}
+  .ww__axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8.5px;color:var(--faint);margin-top:5px;letter-spacing:.04em}
+
   /* ---- Below the deck --------------------------------------------------- */
   .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 0 8px}
   .section-head h2{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:700}
@@ -244,6 +263,9 @@
     .node__role{white-space:normal;overflow:visible;text-overflow:clip}
     .hud{position:static;margin-top:8px;left:auto;right:auto;bottom:auto;padding:10px 12px}
     .hud__last{white-space:normal}
+    .ww__head{gap:10px}
+    .ww__nums{gap:14px}
+    .ww__chart{height:60px;gap:3px}
     .section-head{flex-direction:column;align-items:flex-start;gap:2px}
     .ev{grid-template-columns:52px 1fr;gap:4px}
     .ev__a{grid-column:2}
@@ -365,6 +387,22 @@
       <div class="hud__meta" id="hud-meta"></div>
       <div class="hud__last empty" id="hud-last">No signal selected.</div>
     </div>
+  </div>
+
+  <div class="ww">
+    <div class="ww__head">
+      <div>
+        <div class="ww__title">Scans · week over week</div>
+        <div class="ww__sub" id="ww-sub">Last 14 days, real scans from the database</div>
+      </div>
+      <div class="ww__nums">
+        <div class="ww__num"><span>This week</span><b id="ww-now">—</b></div>
+        <div class="ww__num"><span>Last week</span><b id="ww-prev">—</b></div>
+        <div class="ww__delta" id="ww-delta">—</div>
+      </div>
+    </div>
+    <div class="ww__chart" id="ww-chart"></div>
+    <div class="ww__axis"><span>7 days ago</span><span>today</span></div>
   </div>
 
   <div class="section-head">
@@ -569,8 +607,7 @@
     }
   }
 
-  function renderNext() {
-    const events = (state.data && state.data.events) || [];
+  function renderNext() {    const events = (state.data && state.data.events) || [];
     const takeovers = events.filter((e) => e.agent === "003" && sameUtcDay(e.at)).length;
     const nextReport = nextHour();
     const nextBrief = briefTarget(events);
@@ -581,6 +618,50 @@
     if (b2) b2.textContent = until(nextBrief);
     const b3 = document.querySelector('[data-nextval="003"]');
     if (b3) b3.textContent = String(takeovers);
+  }
+
+  function renderWeek() {
+    const perDay = (state.data && state.data.money && state.data.money.perDay) || [];
+    const chart = $("ww-chart");
+    if (!Array.isArray(perDay) || perDay.length < 14) {
+      set("ww-sub", "No daily scan history on this server yet — the analytics SQL has not been run.");
+      set("ww-now", "—");
+      set("ww-prev", "—");
+      const d = $("ww-delta");
+      d.className = "ww__delta";
+      d.textContent = "unavailable";
+      chart.innerHTML = "";
+      return;
+    }
+    const days = perDay.slice(-14);
+    const sum = (arr) => arr.reduce((s, d) => s + Number(d.scans || 0), 0);
+    const prev = sum(days.slice(0, 7));
+    const now = sum(days.slice(7));
+    set("ww-now", now);
+    set("ww-prev", prev);
+
+    const delta = $("ww-delta");
+    if (prev === 0 && now === 0) {
+      delta.className = "ww__delta";
+      delta.textContent = "no scans yet";
+    } else if (prev === 0) {
+      delta.className = "ww__delta up";
+      delta.textContent = "first scans this week";
+    } else {
+      const pct = Math.round(((now - prev) / prev) * 100);
+      delta.className = "ww__delta " + (pct >= 0 ? "up" : "down");
+      delta.textContent = (pct >= 0 ? "+" : "") + pct + "% vs last week";
+    }
+
+    const max = Math.max(1, ...days.map((d) => Number(d.scans || 0)));
+    chart.innerHTML = "";
+    days.forEach((d, i) => {
+      const n = Number(d.scans || 0);
+      const bar = el("div", "ww__bar" + (i >= 7 ? " is-now" : ""));
+      bar.style.height = Math.max(2, Math.round((n / max) * 100)) + "%";
+      bar.title = d.day + " · " + n + " scan" + (n === 1 ? "" : "s");
+      chart.appendChild(bar);
+    });
   }
 
   // ---- Data ---------------------------------------------------------------
@@ -605,6 +686,7 @@
       set("s-rev", "$" + Number(data.money.revenueUsd || 0).toFixed(2));
       set("s-scans", data.money.scans14);
     }
+    renderWeek();
 
     const events = Array.isArray(data.events) ? data.events : [];
     ORDER.forEach((id) => {

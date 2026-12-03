@@ -47,6 +47,9 @@ function buildMoney({ users, paying, paidRows, analytics, months, pending, days 
     revenueUsd: Number(totalRevenue.toFixed(2)),
     paidScansSold: totalPaidScans,
     scansLast14Days: scans14,
+    // The day-by-day series behind that number. It was fetched and then thrown
+    // away, which is why there was no chart: the data was already here.
+    perDay: perDay.map((d) => ({ day: d.day, scans: Number(d.scans) || 0 })),
     thisMonth: months?.this_month || null,
     lastMonth: months?.last_month || null,
     pendingOrders: Array.isArray(pending) ? pending.length : null,
