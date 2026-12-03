@@ -335,8 +335,8 @@
         <path class="spark" d="M50,41 Q72,55 87,63" filter="url(#glow)" />
       </g>
       <g id="g-q3" class="idle">
-        <path class="wire" d="M50,41 L50,71" />
-        <path class="spark" d="M50,41 L50,71" filter="url(#glow)" />
+        <path class="wire" d="M50,41 L50,68" />
+        <path class="spark" d="M50,41 L50,68" filter="url(#glow)" />
       </g>
     </svg>
 
@@ -371,7 +371,7 @@
       <span class="node__role">strategy · drafting</span>
       <span class="node__next"><span data-next="q2">self-test</span><b data-nextval="q2">07:00 UTC</b></span>
     </div>
-    <div class="node" data-agent="q3" style="--x:50%;--y:71%" role="button" tabindex="0">
+    <div class="node" data-agent="q3" style="--x:50%;--y:68%" role="button" tabindex="0">
       <span class="node__top"><span class="node__id">Q3</span><span class="node__name">Scan explainer</span><span class="dot idle" data-dot="q3"></span></span>
       <span class="node__role">answers inside one scan</span>
       <span class="node__next"><span data-next="q3">trigger</span><b data-nextval="q3">on scan</b></span>
@@ -701,8 +701,8 @@
     const active = ORDER.filter((id) => events.some((e) => e.agent === id)).length;
     set("core-sub", ORDER.length + " hunters · " + active + " with a run");
     renderNext();
-    if (!data.__selectedOnce) {
-      data.__selectedOnce = true;
+    if (!state.initialised) {
+      state.initialised = true;
       select(events.length ? events[0].agent : "003");
     } else {
       renderHud();
