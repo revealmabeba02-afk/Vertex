@@ -454,7 +454,7 @@
   // Accent color: same before-paint pattern as theme (set in app.html's
   // inline script), this just keeps the swatches and storage in sync.
   // --------------------------------------------------------------
-  const ACCENT_KEY = "vertex-accent";
+  const ACCENT_KEY = "vertex-accent-v2";
   const accentSwatches = document.getElementById("accent-swatches");
 
   function setAccent(accent) {
