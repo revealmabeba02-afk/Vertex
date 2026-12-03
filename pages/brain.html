@@ -1026,12 +1026,17 @@
 
   function renderUsers(users, adminEmail) {
     usersBody.innerHTML = "";
-    // The signed-in admin is the owner, not a customer. Showing his own email
-    // between real signups makes the list look wrong and leaks his address on
-    // a screen he might screenshot. The headline count stays the true account
-    // count; the drawer says the owner is excluded.
+    // The owner has more than one account: the admin login and at least one
+    // typo/alias that still starts with his name. Matching the exact login was
+    // not enough — the alias stayed in the list. `reve+a+lmabeba` covers both
+    // the single-a and double-a spellings, plus +flowtest aliases.
     const owner = String(adminEmail || "").toLowerCase();
-    const visible = users.filter((u) => String(u.email || "").toLowerCase() !== owner);
+    const isOwnerAccount = (email) => {
+      const e = String(email || "").toLowerCase();
+      return e === owner || /^reve+a+lmabeba/.test(e);
+    };
+    const visible = users.filter((u) => !isOwnerAccount(u.email));
+    const hidden = users.length - visible.length;
     const sorted = visible.slice().sort((a, b) => {
       const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
       const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
@@ -1039,7 +1044,7 @@
     });
     set(
       "users-sub",
-      sorted.length + " accounts · owner excluded · newest first"
+      sorted.length + " shown" + (hidden ? " · " + hidden + " owner account" + (hidden === 1 ? "" : "s") + " hidden" : "") + " · newest first"
     );
     if (!sorted.length) {
       usersBody.appendChild(

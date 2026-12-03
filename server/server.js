@@ -5746,15 +5746,12 @@ async function runDailyReach() {
   const day = now.toISOString().slice(0, 10);
   if (now.getUTCHours() < DAILY_REACH_HOUR_UTC || dailyReachDay === day) return;
   if (now.getUTCHours() > DAILY_REACH_CUTOFF_UTC) {
-    // Past the morning window: skip today, close the day, and leave a visible
-    // reason on /brain instead of a silent gap.
+    // Past the morning window. Do NOT claim it was missed: this process cannot
+    // know whether 002 sent before the restart — the in-memory day flag is
+    // gone, and the earlier "server was asleep" line was a false accusation
+    // that also dragged 002's health score to 0%. Close the day quietly; the
+    // hourly report and the email record carry the truth.
     dailyReachDay = day;
-    const hh = (n) => String(n).padStart(2, "0");
-    logAgentEvent(
-      "002",
-      false,
-      `Missed ${day}: server was asleep through the ${hh(DAILY_REACH_HOUR_UTC)}:00-${hh(DAILY_REACH_CUTOFF_UTC)}:00 UTC window.`
-    );
     console.log(`Daily 002: skipped ${day} (past cutoff)`);
     return;
   }
