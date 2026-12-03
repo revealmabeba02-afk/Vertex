@@ -139,7 +139,7 @@
     box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),0 0 26px color-mix(in srgb, var(--accent) 18%, transparent)}
   .node__top{display:flex;align-items:center;gap:7px}
   .node__id{font-family:var(--mono);font-size:9px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:1px 5px;letter-spacing:.06em}
-  .node__name{font-weight:800;font-size:13px;letter-spacing:-.01em}
+  .node__name{font-weight:800;font-size:13px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .node__role{display:block;font-size:10px;line-height:1.35;color:var(--faint);margin-top:3px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .node__next{display:flex;justify-content:space-between;gap:8px;margin-top:6px;padding-top:5px;border-top:1px solid var(--line);
@@ -894,6 +894,7 @@
       const h = healthFor(id);
       const pill = document.querySelector('[data-score="' + id + '"]');
       if (pill) {
+        pill.hidden = !h.runs;
         pill.textContent = h.runs ? h.score + "%" : "—";
         pill.className = "score " + (h.runs ? (h.score >= 90 ? "ok" : h.score >= 70 ? "warn" : "bad") : "idle");
         pill.title = h.runs ? h.ok + " of " + h.runs + " runs OK since restart" : "No runs since restart — no score yet";
@@ -931,14 +932,19 @@
     set("chain-usage", usagePart("gemini", "Gemini") + " · " + usagePart("groq", "Groq") + " · since restart");
 
     const ch = Array.isArray(data.channels) ? data.channels : [];
-    const phoneOn = ch.includes("telegram");
-    $("phone-dot").className = "phone__dot" + (phoneOn ? " on" : "");
-    set(
-      "phone-text",
-      phoneOn
-        ? "Phone alerts: Telegram connected — hourly reports, failures and self-test results go to your phone."
-        : "Phone alerts: not set — add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Render, then send a test."
-    );
+    const hasTelegram = ch.includes("telegram");
+    const hasNtfy = ch.includes("ntfy");
+    const hasEmail = ch.includes("email");
+    $("phone-dot").className = "phone__dot" + (hasTelegram || hasNtfy ? " on" : "");
+    if (hasTelegram) {
+      set("phone-text", "Phone alerts: Telegram connected — hourly reports, failures and self-test results go to your phone.");
+    } else if (hasNtfy) {
+      set("phone-text", "Phone alerts: ntfy configured. Its free plan has a daily message cap — if alerts stop, that is usually why. Telegram has no such cap.");
+    } else if (hasEmail) {
+      set("phone-text", "Phone alerts: email only. Add Telegram for an actual push notification on your phone.");
+    } else {
+      set("phone-text", "Phone alerts: not configured. Add Telegram for instant push.");
+    }
 
     const feed = $("feed");
     set("feed-count", events.length + (events.length === 1 ? " entry" : " entries"));

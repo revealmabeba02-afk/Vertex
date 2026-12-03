@@ -5759,6 +5759,7 @@ async function runDailyReach() {
     return;
   }
   dailyReachRunning = true;
+  const started = Date.now();
   try {
     let read = watcher.feed({ full: true, limit: 1 }).symbolsState?.[0] || null;
     if (!read && watcher.isMarketOpen()) {
@@ -5769,10 +5770,10 @@ async function runDailyReach() {
     await notify({ title: "002: today's intel", text: brief.text });
     dailyReachDay = day;
     console.log(`Daily 002: intel sent for ${day}`);
-    logAgentEvent("002", true, "Daily intel sent (" + day + ")");
+    logAgentEvent("002", true, "Daily intel sent (" + day + ")", Date.now() - started);
   } catch (err) {
     console.error("Daily 002 failed:", err.message);
-    logAgentEvent("002", false, "Daily intel failed: " + err.message);
+    logAgentEvent("002", false, "Daily intel failed: " + err.message, Date.now() - started);
   } finally {
     dailyReachRunning = false;
   }
@@ -5798,6 +5799,7 @@ async function runHourlyDigest() {
   const hour = new Date().toISOString().slice(0, 13);
   if (lastDigestHour === hour) return;
   digestRunning = true;
+  const started = Date.now();
   try {
     const money = await readMoneyUnattended().catch(() => null);
     const key = (v) => (v ? "set" : "missing");
@@ -5835,10 +5837,10 @@ async function runHourlyDigest() {
     await notify({ title: "Vertex hourly report", text: lines.join("\n") });
     lastDigestHour = hour;
     console.log("Hourly digest sent for " + hour);
-    logAgentEvent("001", true, "Hourly report emailed (" + hour + ")");
+    logAgentEvent("001", true, "Hourly report emailed (" + hour + ")", Date.now() - started);
   } catch (err) {
     console.error("Hourly digest failed:", err.message);
-    logAgentEvent("001", false, "Hourly report failed: " + err.message);
+    logAgentEvent("001", false, "Hourly report failed: " + err.message, Date.now() - started);
   } finally {
     digestRunning = false;
   }
