@@ -166,7 +166,7 @@ function diffSnapshots(prev, next, digits) {
   return out;
 }
 
-function createWatcher({ fetchChart, digitsHint } = {}) {
+function createWatcher({ fetchChart, digitsHint, onTick } = {}) {
   const symbols = envList("WATCH_SYMBOLS", DEFAULT_SYMBOLS);
   const timeframes = envList("WATCH_TIMEFRAMES", DEFAULT_TIMEFRAMES);
   const intervalMs = envInt("WATCH_INTERVAL_MS", 30 * 60 * 1000);
@@ -266,13 +266,25 @@ function createWatcher({ fetchChart, digitsHint } = {}) {
         }
       }
       runtime.ticks += 1;
-      return {
+      const summary = {
         ok: true,
         calls: results.filter((r) => !r.skipped && !r.error).length,
         alerts: results.reduce((n, r) => n + (r.changes || 0), 0),
+        errors: results.filter((r) => r.error).length,
+        lastError: runtime.lastError,
         ms: Date.now() - started,
         results
       };
+      // A callback, not a direct dependency: the watcher stays a pure market
+      // reader and the server decides how to record the sweep.
+      if (typeof onTick === "function") {
+        try {
+          onTick(summary);
+        } catch {
+          // recording must never fail a sweep
+        }
+      }
+      return summary;
     } finally {
       runtime.running = false;
       runtime.lastTickAt = new Date().toISOString();

@@ -440,7 +440,7 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 // Every text-AI feature goes through one engine so a dead provider can't take
 // five features down at once. Gemini (free) is preferred; Groq (003) covers it,
 // then Anthropic, then NoTrack.
-const { generateText, hasProvider, providerStatus, providerUsage } = require("./aiText");
+const { generateText, hasProvider, providerStatus, providerUsage, providerRuntime } = require("./aiText");
 const { logAgentEvent, getAgentEvents } = require("./agentEvents");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
@@ -1307,10 +1307,24 @@ app.get("/api/brain", async (req, res) => {
     providers: providerStatus(),
     usage: providerUsage(),
     channels: notifyChannels(),
+    watcher: (() => {
+      const f = watcher.feed({ limit: 1 });
+      return {
+        marketOpen: f.marketOpen,
+        lastTickAt: f.lastTickAt,
+        nextTickAt: f.nextTickAt,
+        watching: f.watching,
+        intervalMinutes: f.intervalMinutes,
+        lastError: f.lastError,
+        callsToday: f.callsToday,
+        maxCallsPerDay: f.maxCallsPerDay
+      };
+    })(),
     agents: {
       "001": { role: "operator — support, health, money", schedule: "always on" },
       "002": { role: "daily intel — research brief", schedule: String(DAILY_REACH_HOUR_UTC).padStart(2, "0") + ":00 UTC" },
       "003": { role: "backup brain — answers when a provider fails", schedule: "always on (fallback)" },
+      "004": { role: "market watcher — re-reads your list", schedule: "every 30 min, market hours" },
       q2: { role: "admin assistant — strategy, drafting", schedule: "on demand" },
       q3: { role: "scan explainer — answers inside a scan", schedule: "on scan" }
     },
@@ -2093,7 +2107,27 @@ async function fetchChartForWatcher(symbol, timeframe) {
   return data;
 }
 
-const watcher = createWatcher({ fetchChart: fetchChartForWatcher });
+const watcher = createWatcher({
+  fetchChart: fetchChartForWatcher,
+  onTick: (r) => {
+    if (!r || !r.calls) return;
+    if (r.errors) {
+      logAgentEvent(
+        "004",
+        false,
+        `Sweep: ${r.errors} of ${r.calls + r.errors} reads failed — ${r.lastError || "provider error"}`,
+        r.ms
+      );
+    } else {
+      logAgentEvent(
+        "004",
+        true,
+        `Sweep: ${r.calls} reads${r.alerts ? " · " + r.alerts + " change" + (r.alerts === 1 ? "" : "s") : " · no changes"}`,
+        r.ms
+      );
+    }
+  }
+});
 
 // The growth brain: goes online through Gemini's Google Search grounding and
 // writes marketing/growth briefs for the owner. Admin-only endpoints.
@@ -5081,8 +5115,27 @@ app.post("/api/admin/ops/command", requireUser, async (req, res) => {
   }
   const command = String(req.body?.command || "").trim().slice(0, 500);
   if (!command) return res.status(400).json({ error: "Type what you want it to look at." });
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
   try {
-    const record = await opsAgent.runCycle({ inProcess: true, allowRestart: true, command });
+    const record = await opsAgent.runCycle({
+      inProcess: true,
+      allowRestart: true,
+      command,
+      history,
+      facts: {
+        ai: {
+          providers: providerStatus(),
+          usage: providerUsage(),
+          runtime: providerRuntime()
+        },
+        deploy: {
+          commit: (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || null,
+          uptimeSec: Math.round(process.uptime())
+        },
+        notifications: notifyChannels(),
+        brainUrl: SELF_URL + "/brain"
+      }
+    });
     res.json(record);
 
     // A command that ends in a restart or an escalation is worth a message,

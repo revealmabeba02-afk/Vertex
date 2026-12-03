@@ -378,6 +378,29 @@ function providerUsage() {
   return JSON.parse(JSON.stringify(PROVIDER_USAGE));
 }
 
+// What 001 needs to answer honestly: which provider last carried the work and
+// whether Gemini is in quota cooldown. Without this it sees 429 log lines and
+// concludes the product is degraded, then suggests a fallback that already
+// exists.
+let lastGoodProvider = null;
+
+function providerRuntime() {
+  const cooling = geminiBlockedUntil > Date.now();
+  return {
+    lastGoodProvider,
+    geminiCooldown: cooling
+      ? {
+          active: true,
+          until: new Date(geminiBlockedUntil).toISOString(),
+          secondsLeft: Math.max(0, Math.round((geminiBlockedUntil - Date.now()) / 1000))
+        }
+      : { active: false },
+    chain: ["gemini", "groq (003 Warden)", "anthropic", "notrack"],
+    note:
+      "A Gemini 429 is expected on the free tier. It is not an outage while a later provider answers; image scans fall back to the pair scanner."
+  };
+}
+
 // ---- Gemini quota cooldown ------------------------------------------------
 // A 429 from the free tier means the day's quota is gone, not that the next
 // call will work. Without this, every answer wasted a request on a provider
@@ -426,6 +449,7 @@ async function generateText(opts = {}) {
     try {
       const text = await callOpenCodeGo(settings);
       trackProvider("opencodeGo", true);
+      lastGoodProvider = "opencode-go";
       return { text, provider: "opencode-go" };
     } catch (err) {
       trackProvider("opencodeGo", false, err);
@@ -444,6 +468,7 @@ async function generateText(opts = {}) {
         const text = await callGemini(settings);
         geminiBlockedUntil = 0;
         trackProvider("gemini", true);
+        lastGoodProvider = "gemini";
         return { text, provider: "gemini" };
       } catch (err) {
         trackProvider("gemini", false, err);
@@ -459,6 +484,7 @@ async function generateText(opts = {}) {
     try {
       const text = await callGroq(settings);
       trackProvider("groq", true);
+      lastGoodProvider = "groq";
       noteWarden(true, attempts, null, Date.now() - started);
       return { text, provider: "groq" };
     } catch (err) {
@@ -471,6 +497,7 @@ async function generateText(opts = {}) {
     try {
       const text = await callAnthropic(settings);
       trackProvider("anthropic", true);
+      lastGoodProvider = "anthropic";
       return { text, provider: "anthropic" };
     } catch (err) {
       trackProvider("anthropic", false, err);
@@ -481,6 +508,7 @@ async function generateText(opts = {}) {
     try {
       const text = await callNotrack(settings);
       trackProvider("notrack", true);
+      lastGoodProvider = "notrack";
       return { text, provider: "notrack" };
     } catch (err) {
       trackProvider("notrack", false, err);
@@ -494,4 +522,4 @@ async function generateText(opts = {}) {
   );
 }
 
-module.exports = { generateText, hasProvider, providerStatus, providerUsage, GEMINI_MODELS };
+module.exports = { generateText, hasProvider, providerStatus, providerUsage, providerRuntime, GEMINI_MODELS };

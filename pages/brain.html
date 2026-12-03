@@ -71,7 +71,8 @@
   .cockpit{position:relative;height:clamp(530px, calc(100vh - 292px), 700px);min-height:530px;
     border:1px solid var(--line);border-radius:12px;overflow:hidden;
     background:
-      radial-gradient(680px 340px at 50% 40%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 68%),
+      radial-gradient(700px 360px at 50% 38%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 68%),
+      radial-gradient(420px 220px at 50% 8%, rgba(255,255,255,.035), transparent 70%),
       linear-gradient(180deg, color-mix(in srgb, var(--panel2) 55%, transparent), var(--panel));
     box-shadow:inset 0 1px 0 rgba(255,255,255,.035), inset 0 0 90px rgba(0,0,0,.5)}
   .cockpit::before{content:"";position:absolute;inset:0;
@@ -99,7 +100,7 @@
   .core__orb{position:relative;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;
     border:1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
     background:radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 66%);
-    box-shadow:0 0 54px color-mix(in srgb, var(--accent) 20%, transparent), inset 0 0 30px color-mix(in srgb, var(--accent) 14%, transparent)}
+    box-shadow:0 0 68px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 0 34px color-mix(in srgb, var(--accent) 16%, transparent)}
   .core__orb::before{content:"";position:absolute;inset:-14px;border-radius:50%;
     border:1px solid color-mix(in srgb, var(--accent) 22%, transparent);animation:ring 3.4s ease-out infinite}
   .core__orb::after{content:"";position:absolute;inset:-32px;border-radius:50%;
@@ -124,6 +125,12 @@
   .core__sub{font-family:var(--mono);font-size:9px;color:var(--faint);margin-top:4px;letter-spacing:.09em}
   .core__live{position:absolute;top:-46px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;
     font-family:var(--mono);font-size:8.5px;letter-spacing:.18em;color:var(--ok)}
+  .core__crown{position:absolute;top:-78px;left:50%;transform:translateX(-50%);width:24px;height:24px;
+    color:var(--accent);opacity:.92;filter:drop-shadow(0 0 9px color-mix(in srgb, var(--accent) 60%, transparent))}
+  .core::after{content:"";position:absolute;left:50%;top:76%;transform:translate(-50%,-50%);
+    width:430px;height:130px;pointer-events:none;z-index:-1;
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--accent) 15%, transparent), transparent);
+    filter:blur(12px)}
   .live-dot{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:blink 1.8s ease-in-out infinite}
   @keyframes blink{50%{opacity:.25}}
 
@@ -137,7 +144,7 @@
   .node::after{bottom:-1px;right:-1px;border-bottom:1px solid var(--accent);border-right:1px solid var(--accent)}
   .node:hover{border-color:color-mix(in srgb, var(--accent) 60%, var(--line));transform:translate(-50%,-50%) translateY(-2px)}
   .node.is-selected{border-color:var(--accent);
-    box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),0 0 26px color-mix(in srgb, var(--accent) 18%, transparent)}
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),0 0 34px color-mix(in srgb, var(--accent) 26%, transparent)}
   .node__top{display:flex;align-items:center;gap:7px}
   .node__id{font-family:var(--mono);font-size:9px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:1px 5px;letter-spacing:.06em}
   .node__name{font-weight:800;font-size:13px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -156,7 +163,7 @@
   .dot.bad{background:var(--bad);box-shadow:0 0 10px color-mix(in srgb, var(--bad) 80%, transparent)}
   .dot.idle{background:var(--warn);box-shadow:0 0 10px color-mix(in srgb, var(--warn) 55%, transparent)}
 
-  .hud{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;
+  .hud{position:relative;z-index:6;margin-top:10px;
     background:color-mix(in srgb, var(--bg) 78%, transparent);border:1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
     border-radius:9px;padding:10px 13px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
   .hud__top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -371,7 +378,7 @@
 
   <div class="topline">
     <div>
-      <div class="eyebrow">Control room</div>
+      <div class="eyebrow">The King's war room</div>
       <h1>Your hunters, live</h1>
       <p class="sub">Every agent, its last signal, and the provider that carried it. <b>Real runs and real failures</b> — no sample data.</p>
     </div>
@@ -396,28 +403,36 @@
         </filter>
       </defs>
       <g id="g-001" class="idle">
-        <path class="wire" d="M50,41 Q31,20 16,16" />
-        <path class="spark" d="M50,41 Q31,20 16,16" filter="url(#glow)" />
+        <path class="wire" d="M50,42 Q32,24 16,16" />
+        <path class="spark" d="M50,42 Q32,24 16,16" filter="url(#glow)" />
+      </g>
+      <g id="g-004" class="idle">
+        <path class="wire" d="M50,42 Q30,46 13,50" />
+        <path class="spark" d="M50,42 Q30,46 13,50" filter="url(#glow)" />
       </g>
       <g id="g-002" class="idle">
-        <path class="wire" d="M50,41 Q28,55 13,63" />
-        <path class="spark" d="M50,41 Q28,55 13,63" filter="url(#glow)" />
+        <path class="wire" d="M50,42 Q32,64 16,84" />
+        <path class="spark" d="M50,42 Q32,64 16,84" filter="url(#glow)" />
       </g>
       <g id="g-003" class="idle">
-        <path class="wire" d="M50,41 Q69,20 84,16" />
-        <path class="spark" d="M50,41 Q69,20 84,16" filter="url(#glow)" />
+        <path class="wire" d="M50,42 Q68,24 84,16" />
+        <path class="spark" d="M50,42 Q68,24 84,16" filter="url(#glow)" />
       </g>
       <g id="g-q2" class="idle">
-        <path class="wire" d="M50,41 Q72,55 87,63" />
-        <path class="spark" d="M50,41 Q72,55 87,63" filter="url(#glow)" />
+        <path class="wire" d="M50,42 Q70,46 87,50" />
+        <path class="spark" d="M50,42 Q70,46 87,50" filter="url(#glow)" />
       </g>
       <g id="g-q3" class="idle">
-        <path class="wire" d="M50,41 L50,68" />
-        <path class="spark" d="M50,41 L50,68" filter="url(#glow)" />
+        <path class="wire" d="M50,42 Q68,64 84,84" />
+        <path class="spark" d="M50,42 Q68,64 84,84" filter="url(#glow)" />
       </g>
     </svg>
 
     <div class="core">
+      <svg class="core__crown" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2.5 8.5l4.2 3.6L12 4.5l5.3 7.6 4.2-3.6V19h-19z" fill="currentColor" />
+        <rect x="2.5" y="19.6" width="19" height="1.8" rx=".9" fill="currentColor" opacity=".6" />
+      </svg>
       <div class="core__live"><span class="live-dot"></span>LIVE</div>
       <div class="core__orb">
         <div class="core__ticks"></div>
@@ -451,38 +466,43 @@
       <span class="node__role">support · health · money</span>
       <span class="node__next"><span data-next="001">next report</span><b data-nextval="001">—</b></span>
     </div>
-    <div class="node" data-agent="002" style="--x:13%;--y:63%" role="button" tabindex="0">
+    <div class="node" data-agent="004" style="--x:13%;--y:50%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">004</span><span class="node__name">Watchman</span><span class="score idle" data-score="004">—</span><span class="dot idle" data-dot="004"></span></span>
+      <span class="node__role">market watcher · sweeps your list</span>
+      <span class="node__next"><span data-next="004">next sweep</span><b data-nextval="004">—</b></span>
+    </div>
+    <div class="node" data-agent="002" style="--x:16%;--y:84%" role="button" tabindex="0">
       <span class="node__top"><span class="node__id">002</span><span class="node__name">Intel</span><span class="score idle" data-score="002">—</span><span class="dot idle" data-dot="002"></span></span>
       <span class="node__role">daily research brief</span>
       <span class="node__next"><span data-next="002">next brief</span><b data-nextval="002">—</b></span>
     </div>
     <div class="node" data-agent="003" style="--x:84%;--y:16%" role="button" tabindex="0">
       <span class="node__top"><span class="node__id">003</span><span class="node__name">Warden</span><span class="score idle" data-score="003">—</span><span class="dot idle" data-dot="003"></span></span>
-      <span class="node__role">backup brain · Groq</span>
+      <span class="node__role">text brain · Groq</span>
       <span class="node__next"><span data-next="003">takeovers today</span><b data-nextval="003">0</b></span>
     </div>
-    <div class="node" data-agent="q2" style="--x:87%;--y:63%" role="button" tabindex="0">
+    <div class="node" data-agent="q2" style="--x:87%;--y:50%" role="button" tabindex="0">
       <span class="node__top"><span class="node__id">Q2</span><span class="node__name">Assistant</span><span class="score idle" data-score="q2">—</span><span class="dot idle" data-dot="q2"></span></span>
       <span class="node__role">strategy · drafting</span>
       <span class="node__next"><span data-next="q2">self-test</span><b data-nextval="q2">07:00 UTC</b></span>
     </div>
-    <div class="node" data-agent="q3" style="--x:50%;--y:68%" role="button" tabindex="0">
+    <div class="node" data-agent="q3" style="--x:84%;--y:84%" role="button" tabindex="0">
       <span class="node__top"><span class="node__id">Q3</span><span class="node__name">Scan explainer</span><span class="score idle" data-score="q3">—</span><span class="dot idle" data-dot="q3"></span></span>
       <span class="node__role">answers inside one scan</span>
       <span class="node__next"><span data-next="q3">trigger</span><b data-nextval="q3">on scan</b></span>
     </div>
+  </div>
 
-    <div class="hud" id="hud">
-      <div class="hud__top">
-        <span class="hud__id" id="hud-id">—</span>
-        <span class="hud__name" id="hud-name">Select a hunter</span>
-        <span class="hud__status idle" id="hud-status"></span>
-        <button class="hud__talk" id="talk-001" type="button">Talk 001</button>
-        <button class="hud__talk" id="talk-q2" type="button">Talk Q2</button>
-      </div>
-      <div class="hud__health" id="hud-health">Health — · no runs since restart</div>
-      <div class="hud__last empty" id="hud-last">No signal selected.</div>
+  <div class="hud" id="hud">
+    <div class="hud__top">
+      <span class="hud__id" id="hud-id">—</span>
+      <span class="hud__name" id="hud-name">Select a hunter</span>
+      <span class="hud__status idle" id="hud-status"></span>
+      <button class="hud__talk" id="talk-001" type="button">Talk 001</button>
+      <button class="hud__talk" id="talk-q2" type="button">Talk Q2</button>
     </div>
+    <div class="hud__health" id="hud-health">Health — · no runs since restart</div>
+    <div class="hud__last empty" id="hud-last">No signal selected.</div>
   </div>
 
   <div class="ww">
@@ -591,9 +611,9 @@
     return n;
   };
 
-  const NAMES = { "001": "Operator", "002": "Intel", "003": "Warden", q2: "Assistant", q3: "Scan explainer" };
-  const FEED_NAMES = { "001": "001 · Operator", "002": "002 · Intel", "003": "003 · Warden", q2: "Q2 · Assistant", q3: "Q3 · Scan" };
-  const ORDER = ["001", "002", "003", "q2", "q3"];
+  const NAMES = { "001": "Operator", "002": "Intel", "003": "Warden", "004": "Watchman", q2: "Assistant", q3: "Scan explainer" };
+  const FEED_NAMES = { "001": "001 · Operator", "002": "002 · Intel", "003": "003 · Warden", "004": "004 · Watchman", q2: "Q2 · Assistant", q3: "Q3 · Scan" };
+  const ORDER = ["001", "002", "003", "004", "q2", "q3"];
   const IDLE_TEXT = {
     "003": "Standing by — only steps in when another provider fails.",
     q3: "Waiting for a scan — it answers questions about one result.",
@@ -787,6 +807,14 @@
     if (b2) b2.textContent = nextBrief ? until(nextBrief) : "window open";
     const b3 = document.querySelector('[data-nextval="003"]');
     if (b3) b3.textContent = String(takeovers);
+
+    const w = (state.data && state.data.watcher) || {};
+    const b4 = document.querySelector('[data-nextval="004"]');
+    if (b4) {
+      if (!w.marketOpen) b4.textContent = "closed";
+      else if (w.nextTickAt) b4.textContent = until(new Date(w.nextTickAt));
+      else b4.textContent = "open";
+    }
   }
 
   function renderWeek() {
@@ -1071,7 +1099,7 @@
   const chatInput = $("chat-input");
   const chatSend = $("chat-send");
   let chatAgent = "001";
-  const histories = { q2: [] };
+  const histories = { "001": [], q2: [] };
 
   function chatMessage(who, text, kind) {
     const m = el("div", "msg msg--" + kind);
@@ -1119,7 +1147,7 @@
         const r = await fetch("/api/admin/ops/command", {
           method: "POST",
           headers,
-          body: JSON.stringify({ command: message }),
+          body: JSON.stringify({ command: message, history: histories["001"] }),
           signal: AbortSignal.timeout(60000)
         });
         const d = await r.json().catch(() => null);
@@ -1131,8 +1159,11 @@
         } else if (dec.action && dec.action !== "none") {
           bits.push("Action: " + dec.action + " (not executed)");
         }
+        const reply = bits.join("\n") || "No verdict returned.";
+        histories["001"].push({ role: "user", content: message }, { role: "assistant", content: reply });
+        if (histories["001"].length > 20) histories["001"].splice(0, histories["001"].length - 20);
         thinking.remove();
-        chatMessage("001 · operator", bits.join("\n") || "No verdict returned.", "agent");
+        chatMessage("001 · operator", reply, "agent");
       } else {
         const r = await fetch("/api/admin/q2/chat", {
           method: "POST",

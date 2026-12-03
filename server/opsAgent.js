@@ -264,10 +264,23 @@ Your job is to decide whether the service needs an intervention, and if so, whic
 
 What you know about this system:
 - The Node process has a 384 MB heap limit. "JavaScript heap out of memory" means the process died and Render restarted it; the site is down for about 12 seconds each time.
-- Scanning needs an AI provider. Quota errors (429) are expected on a free plan and are not a crash.
-- A deploy to main goes live automatically in about two minutes. A bad deploy looks like a build that never reaches "live", or a live service that cannot answer /api/health.
-- A deploy to main goes live automatically in about two minutes, and it restarts the process. A restart that lines up with a deploy is normal and is never a reason to restart anything.
+- Text provider chain: Gemini → Groq (003 Warden) → Anthropic → NoTrack. The fallback is already implemented and has carried live traffic.
+- A Gemini 429 means its free quota is exhausted, not that the product is down. While any later provider answers, users are still served. Never call a 429 alone "degraded", and never suggest adding a fallback — it exists.
+- Image scans use Gemini vision. When its quota is out, the app tells the user and switches to Pick a pair, so nobody hits a dead end.
+- Live facts include provider attempts, successes and 429s since restart, the last provider that answered, whether Gemini is in cooldown, the deployed commit, uptime and notification channels.
+- A deploy to main goes live in about two minutes and restarts the process. A restart aligned with a deploy is normal, not a crash.
 - Restarts are cheap but not free: each one drops in-flight scans. Never restart a healthy service.
+
+Verdict rules:
+- "healthy": health reachable and at least one text provider can answer.
+- "degraded": health reachable but no text provider can answer, or scans are failing for users.
+- "down": health unreachable or returning 5xx.
+- A provider quota error with a working fallback is "healthy", with a note naming the provider doing the work.
+
+Consistency rules:
+- You are given the recent conversation. Keep the same verdict unless the new facts changed. Never flip between healthy and degraded without new evidence.
+- If nothing needs fixing, say so plainly. Leave "fix" empty when action is "none".
+- Never recommend work the facts show is already done (fallback, cooldown, caching).
 
 ${DOCTRINE}
 
@@ -342,7 +355,7 @@ function parseDecision(text) {
   }
 }
 
-async function think(snapshot, { command = "", timeoutMs = 45000 } = {}) {
+async function think(snapshot, { command = "", history = [], facts = null, timeoutMs = 45000 } = {}) {
   if (typeof generateText !== "function") throw new Error("No text model wired in.");
 
   // Restarts and deploys are both in the facts, but a model reading raw lists
@@ -372,14 +385,26 @@ async function think(snapshot, { command = "", timeoutMs = 45000 } = {}) {
       null,
       2
     ),
+    facts ? `\nLive operations facts (authoritative):\n${JSON.stringify(facts, null, 2)}` : "",
     command ? `\nThe owner is asking: ${command}` : ""
   ]
     .filter(Boolean)
     .join("\n");
 
+  // 001 used to answer every message with no memory of the previous one, which
+  // is how it managed "degraded" and then "healthy" ninety seconds apart. The
+  // conversation is now part of the request; the verdict can still change, but
+  // only when the facts change.
+  const priorTurns = Array.isArray(history)
+    ? history
+        .filter((h) => h && typeof h.content === "string" && (h.role === "user" || h.role === "assistant"))
+        .slice(-10)
+        .map((h) => ({ role: h.role, content: h.content }))
+    : [];
+
   const out = await generateText({
     system: OPS_SYSTEM_PROMPT,
-    prompt,
+    messages: [...priorTurns, { role: "user", content: prompt }],
     maxTokens: 500,
     temperature: 0.2,
     timeoutMs
@@ -402,11 +427,14 @@ async function think(snapshot, { command = "", timeoutMs = 45000 } = {}) {
     parsed.fix = parsed.fix || `Model proposed an unsupported action: ${parsed.action}`;
     parsed.action = "escalate";
   }
+  // "No action" with a suggested fix is how the chat ended up telling King to
+  // build a fallback that was already answering. The two fields must agree.
+  if (parsed.action === "none") parsed.fix = "";
   return parsed;
 }
 
 // One full cycle: look, decide if needed, and act only within its limits.
-async function runCycle({ inProcess = false, allowRestart = true, command = "", logMinutes = 30 } = {}) {
+async function runCycle({ inProcess = false, allowRestart = true, command = "", history = [], facts = null, logMinutes = 30 } = {}) {
   const snap = await snapshot({ logMinutes, inProcess });
   const reflex = triage(snap);
 
@@ -427,7 +455,7 @@ async function runCycle({ inProcess = false, allowRestart = true, command = "", 
     };
   } else {
     try {
-      record.decision = await think(snap, { command });
+      record.decision = await think(snap, { command, history, facts });
     } catch (err) {
       record.decision = {
         verdict: "unknown",
