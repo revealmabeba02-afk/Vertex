@@ -49,7 +49,7 @@ const { logAgentEvent } = require("./agentEvents");
 // the feed would become a wall of "003 answered" and bury 001 and 002. One
 // entry per ten minutes keeps the signal and still proves the backup is live.
 let wardenLoggedAt = 0;
-function noteWarden(ok, attempts, err) {
+function noteWarden(ok, attempts, err, ms) {
   const now = Date.now();
   if (now - wardenLoggedAt < 10 * 60 * 1000) return;
   wardenLoggedAt = now;
@@ -62,9 +62,9 @@ function noteWarden(ok, attempts, err) {
       : /cooldown/i.test(why)
       ? "still in quota cooldown"
       : why;
-    logAgentEvent("003", true, `Took over${fromGemini ? " from Gemini" : ""} — ${detail}. Answering on Groq.`);
+    logAgentEvent("003", true, `Took over${fromGemini ? " from Gemini" : ""} — ${detail}. Answering on Groq.`, ms);
   } else {
-    logAgentEvent("003", false, "Could not answer: " + String(err?.message || why).slice(0, 180));
+    logAgentEvent("003", false, "Could not answer: " + String(err?.message || why).slice(0, 180), ms);
   }
 }
 
@@ -455,15 +455,16 @@ async function generateText(opts = {}) {
     }
   }
   if (GROQ_API_KEY) {
+    const started = Date.now();
     try {
       const text = await callGroq(settings);
       trackProvider("groq", true);
-      noteWarden(true, attempts);
+      noteWarden(true, attempts, null, Date.now() - started);
       return { text, provider: "groq" };
     } catch (err) {
       trackProvider("groq", false, err);
       attempts.push("groq: " + err.message);
-      noteWarden(false, attempts, err);
+      noteWarden(false, attempts, err, Date.now() - started);
     }
   }
   if (ANTHROPIC_API_KEY) {

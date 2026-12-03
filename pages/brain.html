@@ -721,6 +721,16 @@
   }
 
   function healthFor(id) {
+    // 003 is the Groq engine itself. Its real health is every Groq request,
+    // not only the takeovers that were worth an event line — counting just the
+    // logged ones would show "1/1" while it had answered dozens of calls.
+    if (id === "003") {
+      const u = state.data && state.data.usage && state.data.usage.groq;
+      if (u && u.attempts) {
+        return { score: Math.round((u.ok / u.attempts) * 100), ok: u.ok, runs: u.attempts };
+      }
+      return { score: null, ok: 0, runs: 0 };
+    }
     const events = (state.data && state.data.events) || [];
     const runs = events.filter((e) => e.agent === id);
     if (!runs.length) return { score: null, ok: 0, runs: 0 };
