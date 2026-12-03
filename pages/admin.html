@@ -1105,6 +1105,46 @@
 
     /* Tables keep their columns but never squeeze the page sideways. */
     .command-panel { min-width: 0; overflow-x: hidden; }
+
+    /* Reading size. The desktop sizing (13px body, 10-11px labels) is what
+       makes a phone feel like a document you have to pinch. A dashboard
+       should be readable at arm's length. */
+    .command-main { font-size: 15.5px; line-height: 1.55; }
+    .command-main .hero__lede,
+    .command-main .briefing-card__text,
+    .command-main .q2-card__desc,
+    .command-main .q2-chat-card__desc,
+    .command-main .pattern-card__note,
+    .command-main .users-empty,
+    .command-main .watch-panel__meta,
+    .command-main .admin-status,
+    .command-main .order-item__meta { font-size: 14.5px; }
+
+    .command-main .stat-card__label,
+    .command-main .briefing-card__label,
+    .command-main .command-section-label,
+    .command-main .q2-card__title { font-size: 12.5px; }
+
+    .command-main .stat-card__value { font-size: 26px; }
+    .command-main .users-table { font-size: 13.5px; }
+    .command-main .users-table th { font-size: 11.5px; }
+    .command-main .users-table td,
+    .command-main .users-table th { white-space: nowrap; }
+
+    /* Topbar: at 390px the pill was wider than the screen and cut the
+       "Back to scanner" button in half. */
+    .topbar { padding: 8px 8px 0; }
+    .topbar__pill { gap: 10px; padding: 8px 10px; }
+    .topbar__actions .btn { min-height: 38px; padding: 0 12px; font-size: 13px; }
+    .brand__name { font-size: 15px; }
+
+    /* Chat: 60vh of empty card is a desktop idea. On a phone it pushed the
+       actual message box a full screen down. */
+    .command-main .q2-card { padding: 14px 12px; }
+    .q2-chat-card { min-height: 0; }
+    .q2-chat-log { min-height: 150px; max-height: 42vh; }
+    .q2-card__head { flex-direction: column; align-items: stretch; gap: 12px; }
+    .q2-card__head .btn { width: 100%; white-space: normal; }
   }
 </style>
 </head>
