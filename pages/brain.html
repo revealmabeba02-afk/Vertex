@@ -539,7 +539,10 @@
     const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 9, 0, 0);
     const cutoff = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12, 0, 0);
     const sentToday = events.some((e) => e.agent === "002" && sameUtcDay(e.at));
-    if (!sentToday && now.getTime() >= start && now.getTime() <= cutoff) return now;
+    // No event is not proof it did not run: the in-memory log resets on every
+    // deploy. Inside the catch-up window, say the window is open — never claim
+    // the brief is "due" when the evidence may have been erased by a restart.
+    if (!sentToday && now.getTime() >= start && now.getTime() <= cutoff) return null;
     return nextUtcHour(9);
   }
 
@@ -617,7 +620,7 @@
     const b1 = document.querySelector('[data-nextval="001"]');
     if (b1) b1.textContent = nextReport.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const b2 = document.querySelector('[data-nextval="002"]');
-    if (b2) b2.textContent = until(nextBrief);
+    if (b2) b2.textContent = nextBrief ? until(nextBrief) : "window open";
     const b3 = document.querySelector('[data-nextval="003"]');
     if (b3) b3.textContent = String(takeovers);
   }
