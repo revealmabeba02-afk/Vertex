@@ -1822,7 +1822,10 @@ app.get("/api/health", (req, res) => {
     credits: CREDITS_READY,
     // Render sets this to the commit it deployed. It turns "is the new version
     // live?" from a guess into a fact.
-    commit: (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || null
+    commit: (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || null,
+    // A low uptime means the process just restarted — useful when a deploy is
+    // queued, and when a free instance has been asleep.
+    uptimeSec: Math.round(process.uptime())
   });
 });
 
