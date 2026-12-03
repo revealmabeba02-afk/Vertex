@@ -1024,14 +1024,25 @@
 
   function renderUsers(users, adminEmail) {
     usersBody.innerHTML = "";
-    const sorted = users.slice().sort((a, b) => {
+    // The signed-in admin is the owner, not a customer. Showing his own email
+    // between real signups makes the list look wrong and leaks his address on
+    // a screen he might screenshot. The headline count stays the true account
+    // count; the drawer says the owner is excluded.
+    const owner = String(adminEmail || "").toLowerCase();
+    const visible = users.filter((u) => String(u.email || "").toLowerCase() !== owner);
+    const sorted = visible.slice().sort((a, b) => {
       const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
       const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
       return tb - ta;
     });
-    set("users-sub", sorted.length + " accounts · newest first" + (adminEmail ? " · " + adminEmail : ""));
+    set(
+      "users-sub",
+      sorted.length + " accounts · owner excluded · newest first"
+    );
     if (!sorted.length) {
-      usersBody.appendChild(el("div", "modal__empty", "No users have signed up yet."));
+      usersBody.appendChild(
+        el("div", "modal__empty", users.length ? "No accounts besides the owner yet." : "No users have signed up yet.")
+      );
       return;
     }
     sorted.forEach((u) => {
