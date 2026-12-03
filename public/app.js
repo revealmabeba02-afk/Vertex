@@ -1623,27 +1623,34 @@
         const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "NO TRADE";
         const bullColor = "#2BE0A6";
         const bearColor = "#FF5F7E";
-        const signalColor = side === "long" ? bullColor : side === "short" ? bearColor : "#9BB0C9";
+        const signalColor = side === "long" ? bullColor : side === "short" ? bearColor : "#C0AB96";
         const entryLine = firstEntry?.entry || firstEntry?.zone || "—";
         const sl = a.stop_loss?.suggestion || "—";
         const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
         const tpLine = targets.length > 0 ? targets.map((t) => t.target).join("  ·  ") : "—";
         const confidence = typeof a.confidence === "number" ? a.confidence : null;
 
-        // Background
+        // Background — warm charcoal with a molten glow behind the mark.
         const grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, "#0B1118");
-        grad.addColorStop(1, "#05080C");
+        grad.addColorStop(0, "#17110C");
+        grad.addColorStop(0.55, "#0E0A07");
+        grad.addColorStop(1, "#050302");
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
 
+        const glow = ctx.createRadialGradient(W / 2, 110, 0, W / 2, 110, 760);
+        glow.addColorStop(0, "rgba(232,162,74,0.16)");
+        glow.addColorStop(1, "rgba(232,162,74,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+
         // Brand — same mark as the site header, drawn on the canvas.
-        ctx.strokeStyle = "#4C8DFF";
+        ctx.strokeStyle = "#E8A24A";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(90, 86, 22, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = "#BFD4FF";
+        ctx.strokeStyle = "#FFD08A";
         ctx.lineWidth = 3;
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
@@ -1654,18 +1661,18 @@
         ctx.lineTo(103, 78);
         ctx.stroke();
 
-        ctx.fillStyle = "#EDF3FA";
+        ctx.fillStyle = "#F7EFE5";
         ctx.font = "800 40px 'Inter Tight', sans-serif";
         ctx.fillText("VERTEX", 124, 96);
-        ctx.fillStyle = "#6B8299";
+        ctx.fillStyle = "#B08A5A";
         ctx.font = "600 19px 'Inter', sans-serif";
         ctx.fillText("CHART SCANNER", 124, 122);
 
         // Pair + timeframe
-        ctx.fillStyle = "#EDF3FA";
+        ctx.fillStyle = "#F7EFE5";
         ctx.font = "800 64px 'Inter Tight', sans-serif";
         ctx.fillText(pair, 64, 230);
-        ctx.fillStyle = "#9BB0C9";
+        ctx.fillStyle = "#C0AB96";
         ctx.font = "600 28px 'Inter', sans-serif";
         ctx.fillText(tf, 64, 270);
 
@@ -1674,45 +1681,92 @@
         ctx.font = "900 120px 'Inter Tight', sans-serif";
         ctx.fillText(signal, 64, 420);
 
-        // Stats block
-        const statsY = 520;
+        // Stat boxes — the part people actually screenshot. Gold frames on warm
+        // panels, values in mono so a price reads like a terminal, not a poster.
+        const statsY = 500;
+        const boxX = 64;
+        const boxW = W - 128;
+        const boxH = 102;
+        const gap = 16;
         const stats = [
           ["ENTRY", entryLine],
           ["STOP LOSS", sl],
           ["TAKE PROFIT", tpLine]
         ];
-        let y = statsY;
-        stats.forEach(([lbl, val]) => {
-          ctx.fillStyle = "#6B8299";
-          ctx.font = "700 24px 'Inter', sans-serif";
-          ctx.fillText(lbl, 64, y);
-          ctx.fillStyle = "#EDF3FA";
-          ctx.font = "700 40px 'IBM Plex Mono', monospace";
-          ctx.fillText(String(val), 64, y + 50);
-          y += 110;
+
+        const roundRect = (x, y, w, h, r) => {
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") {
+            ctx.roundRect(x, y, w, h, r);
+          } else {
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+          }
+        };
+
+        stats.forEach(([lbl, val], i) => {
+          const boxY = statsY + i * (boxH + gap);
+          roundRect(boxX, boxY, boxW, boxH, 14);
+          ctx.fillStyle = "rgba(232,162,74,0.055)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(232,162,74,0.30)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = "#B08A5A";
+          ctx.font = "700 20px 'Inter', sans-serif";
+          ctx.fillText(lbl, boxX + 28, boxY + 32);
+
+          const s = String(val);
+          ctx.fillStyle = "#F7EFE5";
+          ctx.font = `${s.length > 22 ? "700 28px" : "700 38px"} 'IBM Plex Mono', monospace`;
+          ctx.fillText(s, boxX + 28, boxY + 76);
         });
 
         if (confidence !== null) {
-          ctx.fillStyle = "#6B8299";
-          ctx.font = "700 24px 'Inter', sans-serif";
-          ctx.fillText("CONFIDENCE", 64, y);
-          ctx.fillStyle = "#EDF3FA";
-          ctx.font = "700 40px 'IBM Plex Mono', monospace";
-          ctx.fillText(confidence + "%", 64, y + 50);
+          const confY = statsY + 3 * (boxH + gap) + 4;
+          roundRect(boxX, confY, boxW, 88, 14);
+          ctx.fillStyle = "rgba(232,162,74,0.045)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(232,162,74,0.24)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = "#B08A5A";
+          ctx.font = "700 20px 'Inter', sans-serif";
+          ctx.fillText("CONFIDENCE", boxX + 28, confY + 30);
+
+          ctx.fillStyle = "#F7EFE5";
+          ctx.font = "700 30px 'IBM Plex Mono', monospace";
+          ctx.fillText(confidence + "%", boxX + 28, confY + 66);
+
+          const barX = boxX + 200;
+          const barW = boxW - 228;
+          const barY = confY + 46;
+          roundRect(barX, barY, barW, 8, 4);
+          ctx.fillStyle = "rgba(232,162,74,0.16)";
+          ctx.fill();
+          roundRect(barX, barY, (barW * Math.max(0, Math.min(100, confidence))) / 100, 8, 4);
+          ctx.fillStyle = "#E8A24A";
+          ctx.fill();
         }
 
         // Footer + QR
-        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.strokeStyle = "rgba(232,162,74,0.22)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(64, H - 180);
         ctx.lineTo(W - 64, H - 180);
         ctx.stroke();
 
-        ctx.fillStyle = "#9BB0C9";
+        ctx.fillStyle = "#E8A24A";
         ctx.font = "600 24px 'Inter', sans-serif";
         ctx.fillText("Scanned with Vertex", 64, H - 130);
-        ctx.fillStyle = "#4A5C70";
+        ctx.fillStyle = "#806E5E";
         ctx.font = "500 20px 'Inter', sans-serif";
         ctx.fillText("Not financial advice.", 64, H - 95);
 
@@ -1736,7 +1790,7 @@
           const qrY = H - 180 + 20;
           ctx.fillStyle = "#fff";
           ctx.fillRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
-          ctx.fillStyle = "#05080C";
+          ctx.fillStyle = "#060403";
           for (let row = 0; row < modules; row++) {
             for (let col = 0; col < modules; col++) {
               if (qr.isDark(row, col)) {
@@ -2806,7 +2860,7 @@
     // Key level, swing low and swing high. The cover page shows these five
     // labels on its chart, so the real result has to show them too — otherwise
     // the marketing promises levels the product never draws.
-    priceLine(liveCandleSeries, firstNumericLevel(a.market_structure?.key_levels), cssVar("--accent-dim", "#2C6BC4"), "Key level");
+    priceLine(liveCandleSeries, firstNumericLevel(a.market_structure?.key_levels), cssVar("--accent-dim", "#A4652C"), "Key level");
 
     let swingLow = null;
     let swingHigh = null;

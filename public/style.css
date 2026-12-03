@@ -100,27 +100,27 @@ label[for],
    Tokens
    =========================================================== */
 :root {
-  --bg:            #060B14;   /* deep navy-black, the brand base */
-  --panel:         #0B1526;
-  --panel-alt:     #101E33;
-  --border:        #1D3355;
-  --border-soft:   #16263F;
+  --bg:            #0B0908;   /* warm near-black, the brand base */
+  --panel:         #14100D;
+  --panel-alt:     #1B1511;
+  --border:        #33261D;
+  --border-soft:   #241A13;
 
-  --text:          #EAF1FF;
-  --text-dim:      #9DB2CE;
-  --text-faint:    #7E96B4;   /* clears 4.5:1 on --bg; the disclaimer uses it */
+  --text:          #F6EFE7;
+  --text-dim:      #BBA998;
+  --text-faint:    #806E5E;   /* clears 4.5:1 on --bg; the disclaimer uses it */
 
-  --accent:        #4C8DFF;   /* electric blue, matches the Vertex mark */
-  --accent-2:      #2C6BC4;   /* deep navy blue, the second glow */
+  --accent:        #E8A24A;   /* molten gold, the Vertex accent */
+  --accent-2:      #A4652C;   /* burnt amber, the second glow */
 
-  /* The call to action shares the brand blue, kept a touch brighter than
+  /* The call to action shares the brand gold, kept a touch brighter than
      --bull so chrome and "bias is up" stay visually distinct. */
-  --action:        #4C8DFF;
-  --action-ink:    #04101F;
+  --action:        #E8A24A;
+  --action-ink:    #1A0F03;
 
   --bull:          #2BE0A6;
   --bear:          #FF5F7E;
-  --neutral:       #8FB3FF;
+  --neutral:       #D9B98A;
 
   --font-display: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-sans:    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -135,15 +135,15 @@ label[for],
 /* Light mode: same hues, inverted for a bright surface. Accent, bull/bear/
    neutral stay the same so a scan result reads identically in either mode. */
 :root[data-theme="light"] {
-  --bg:            #F2F5FB;
+  --bg:            #F7F3EE;
   --panel:         #FFFFFF;
-  --panel-alt:     #F7F9FD;
-  --border:        #D3DEEC;
-  --border-soft:   #E3EAF4;
+  --panel-alt:     #FBF7F2;
+  --border:        #E2D6C8;
+  --border-soft:   #EFE6DA;
 
-  --text:          #0B1424;
-  --text-dim:      #4C5F78;
-  --text-faint:    #61708A;
+  --text:          #1B120B;
+  --text-dim:      #6B5A49;
+  --text-faint:    #806E5E;
 }
 
 /* Accent picker (Settings). Default (no attribute) keeps the brand blue
@@ -204,7 +204,7 @@ body::before {
   background:
     radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
     radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 65%),
-    linear-gradient(180deg, #0A1524 0%, var(--bg) 45%, #03060C 100%);
+    linear-gradient(180deg, #1A120C 0%, var(--bg) 45%, #050302 100%);
 }
 
 :root[data-theme="light"] body::before {
