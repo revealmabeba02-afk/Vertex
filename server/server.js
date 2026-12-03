@@ -5905,6 +5905,7 @@ async function runAgentSelfTest({ force = false } = {}) {
 
   const results = [];
   for (const c of cases) {
+    const started = Date.now();
     try {
       const out = await generateText({
         system,
@@ -5918,22 +5919,25 @@ async function runAgentSelfTest({ force = false } = {}) {
         q: c.q,
         pass: c.check(text),
         provider: out.provider || "unknown",
+        ms: Date.now() - started,
         text: text.slice(0, 300)
       });
     } catch (err) {
-      results.push({ q: c.q, pass: false, text: "ERROR: " + err.message });
+      results.push({ q: c.q, pass: false, ms: Date.now() - started, text: "ERROR: " + err.message });
     }
   }
 
   const failed = results.filter((r) => !r.pass);
+  const avgMs = Math.round(results.reduce((s, r) => s + (r.ms || 0), 0) / results.length);
   logAgentEvent(
     "q2",
     failed.length === 0,
-    failed.length
+    (failed.length
       ? `Self-test: ${failed.length}/${results.length} failed — ${failed
           .map((f) => f.q + " → " + String(f.text).replace(/\s+/g, " ").slice(0, 90))
           .join(" | ")}`
-      : "Self-test: all 3 checks passed"
+      : "Self-test: all 3 checks passed") + ` · ${avgMs}ms avg`,
+    avgMs
   );
   try {
     await notify({
