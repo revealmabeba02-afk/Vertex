@@ -268,6 +268,15 @@
   .u__paid{font-family:var(--mono);font-size:10.5px;color:var(--ok);white-space:nowrap}
   .u__meta{grid-column:1 / -1;font-size:10.5px;color:var(--faint);line-height:1.5}
   .u__meta b{color:var(--dim);font-weight:500}
+
+  .scan{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .scan:last-child{border-bottom:0}
+  .scan__email{font-weight:600;font-size:12.5px;word-break:break-all}
+  .scan__time{font-family:var(--mono);font-size:9.5px;color:var(--faint);white-space:nowrap}
+  .scan__meta{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.55}
+  .scan__pair{color:var(--text);font-weight:600}
+  .scan__side.buy{color:var(--ok)}
+  .scan__side.sell{color:var(--bad)}
   .modal__note{padding:9px 15px 12px;border-top:1px solid var(--line);color:var(--faint);font-size:10.5px;line-height:1.5}
   .modal__empty{padding:24px 4px;color:var(--dim);font-size:12.5px;line-height:1.6}
   .modal__empty a{color:var(--accent)}
@@ -391,7 +400,9 @@
     </button>
     <div class="stat"><span class="stat__k">Paying</span><span class="stat__v" id="s-paying">—</span></div>
     <div class="stat"><span class="stat__k">Revenue</span><span class="stat__v" id="s-rev">—</span></div>
-    <div class="stat"><span class="stat__k">Scans 14d</span><span class="stat__v" id="s-scans">—</span></div>
+    <button class="stat" id="stat-scans" type="button" aria-label="View recent scans">
+      <span class="stat__k">Scans 14d</span><span class="stat__v" id="s-scans">—</span><span class="stat__hint">WHO</span>
+    </button>
   </div>
 
   <div class="cockpit" id="cockpit">
@@ -594,6 +605,21 @@
     </div>
     <div class="modal__body" id="users-body"><div class="modal__empty">Loading…</div></div>
     <div class="modal__note">Only the signed-in admin can load this list. Emails are never shown on the public site.</div>
+  </div>
+</div>
+
+<div class="modal" id="scans-modal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="scans-title">
+    <div class="modal__head">
+      <div>
+        <h3 id="scans-title">Recent scans</h3>
+        <span id="scans-sub">Live since the last restart</span>
+      </div>
+      <button class="modal__close" id="scans-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal__body" id="scans-body"></div>
+    <div class="modal__note">Live view since the last restart. The 14-day total and the bar chart come from the database.</div>
   </div>
 </div>
 
@@ -921,6 +947,7 @@
       set("s-scans", data.money.scans14);
     }
     renderWeek();
+    if (scansModal && !scansModal.hidden) renderScans();
 
     const events = Array.isArray(data.events) ? data.events : [];
     ORDER.forEach((id) => {
@@ -1202,11 +1229,59 @@
     sendChat(chatInput.value);
   });
 
+  // ---- Recent scans -------------------------------------------------------
+  const scansModal = $("scans-modal");
+
+  function renderScans() {
+    const list = (state.data && state.data.scans) || [];
+    const body = $("scans-body");
+    if (!body) return;
+    const total = state.data && state.data.money ? state.data.money.scans14 : null;
+    set("scans-sub", list.length + " since restart" + (total != null ? " · " + total + " in 14 days" : ""));
+    body.innerHTML = "";
+    if (!list.length) {
+      body.appendChild(
+        el("div", "modal__empty", "No scans since the last restart. The 14-day total is still real; this live feed only covers this process.")
+      );
+      return;
+    }
+    list.forEach((s) => {
+      const row = el("div", "scan");
+      row.appendChild(el("div", "scan__email", s.email || "unknown"));
+      row.appendChild(el("div", "scan__time", clock(s.at) + " · " + ago(s.at)));
+      const meta = el("div", "scan__meta");
+      meta.appendChild(el("span", "scan__pair", (s.pair || "—") + " · " + (s.timeframe || "—")));
+      meta.appendChild(document.createTextNode(" · " + (s.source === "image" ? "image" : "pair")));
+      if (s.confidence != null) meta.appendChild(document.createTextNode(" · " + s.confidence + "%"));
+      meta.appendChild(document.createTextNode(" · "));
+      const side = el(
+        "span",
+        "scan__side " + (s.side === "long" ? "buy" : s.side === "short" ? "sell" : ""),
+        s.side ? s.side.toUpperCase() : "NO TRADE"
+      );
+      meta.appendChild(side);
+      if (s.bias) meta.appendChild(document.createTextNode(" · " + s.bias));
+      row.appendChild(meta);
+      body.appendChild(row);
+    });
+  }
+
+  function openScans() {
+    scansModal.hidden = false;
+    renderScans();
+  }
+  function closeScans() { scansModal.hidden = true; }
+
+  $("stat-scans").addEventListener("click", openScans);
+  $("scans-close").addEventListener("click", closeScans);
+  scansModal.addEventListener("click", (e) => { if (e.target.dataset.close) closeScans(); });
+
   $("stat-users").addEventListener("click", openUsers);
   $("users-close").addEventListener("click", closeUsers);
   modal.addEventListener("click", (e) => { if (e.target.dataset.close) closeUsers(); });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (!scansModal.hidden) closeScans();
     if (!chat.hidden) closeChat();
     if (!modal.hidden) closeUsers();
   });

@@ -1328,7 +1328,9 @@ app.get("/api/brain", async (req, res) => {
       q2: { role: "admin assistant — strategy, drafting", schedule: "on demand" },
       q3: { role: "scan explainer — answers inside a scan", schedule: "on scan" }
     },
-    events: getAgentEvents(80)
+    events: getAgentEvents(80),
+    scans: RECENT_SCANS.slice(-40).reverse(),
+    scansSinceRestart: RECENT_SCANS.length
   });
 });
 
@@ -4779,6 +4781,30 @@ const scansInFlight = new Set();
 let imageScansActive = 0;
 const MAX_CONCURRENT_IMAGE_SCANS = 2;
 
+// Recent successful scans, in memory only: the live "who is scanning what"
+// view. The 14-day total and the bar chart come from Postgres; this list is
+// honest about resetting on deploy, and it never invents a scan that did not
+// happen.
+const RECENT_SCANS = [];
+function noteScan(user, analysis, timeframe, source) {
+  try {
+    const entry = Array.isArray(analysis?.potential_entries) ? analysis.potential_entries[0] : null;
+    RECENT_SCANS.push({
+      at: new Date().toISOString(),
+      email: String(user?.email || "").toLowerCase(),
+      pair: String(analysis?.pair_guess || "—").toUpperCase(),
+      timeframe: String(timeframe || "—").toUpperCase(),
+      bias: analysis?.market_bias || "—",
+      side: String(entry?.type || "").toLowerCase(),
+      confidence: Number.isFinite(Number(analysis?.confidence)) ? Number(analysis.confidence) : null,
+      source: source === "image" ? "image" : "pair"
+    });
+    if (RECENT_SCANS.length > 200) RECENT_SCANS.splice(0, RECENT_SCANS.length - 200);
+  } catch {
+    // a live feed must never be able to fail a scan
+  }
+}
+
 // --- Image scanning --------------------------------------------------------
 // Upload a chart screenshot and have it read. FXSynapse only works from a
 // symbol, so this route uses Claude's vision model through
@@ -4886,6 +4912,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       }
 
       res.json({ analysis, timeframe });
+      noteScan(req.user, analysis, timeframe, analysis.source === "image" ? "image" : "pair");
       emailPostDraft(req, analysis, timeframe);
       saveHistoryRow(req.user, analysis, timeframe, analysis.source === "image" ? "image" : "pair"); // fire-and-forget
     } catch (err) {
@@ -5016,6 +5043,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
 
     const analysis = mapFxSynapseToAnalysis(fxData);
     res.json({ analysis, timeframe: timeframe || null });
+    noteScan(req.user, analysis, timeframe || null, "pair");
     emailPostDraft(req, analysis, timeframe || null);
     saveHistoryRow(req.user, analysis, timeframe || null, "pair"); // fire-and-forget, never blocks the response
     autoPostScanVideo(req.user, analysis); // fire-and-forget, King's own scans only
