@@ -147,7 +147,7 @@
   </div>
   <div class="chain">
     <div class="chain__row" id="chain"></div>
-    <p class="chain__note">003 Warden is the safety net: when Gemini is overloaded, the next question is answered by Groq instead of failing. Paid providers are only reached when the free ones cannot answer.</p>
+    <p class="chain__note">Green means a key is set, not that the provider is answering — <b>Test API</b> in admin does the live handshake. 003 Warden is the safety net: when Gemini is overloaded, the next question is answered by Groq instead of failing. Paid providers are only reached when the free ones cannot answer.</p>
   </div>
 
   <div class="section-head">
@@ -274,7 +274,7 @@
       if (i) chain.appendChild(el("span", "arrow", "→"));
       const chip = el("span", "chip" + (providers[key] ? " on" : ""));
       chip.appendChild(document.createTextNode(label + " "));
-      chip.appendChild(el("b", null, providers[key] ? "ready" : "missing"));
+      chip.appendChild(el("b", null, providers[key] ? "key set" : "missing"));
       chain.appendChild(chip);
     });
 
