@@ -398,8 +398,8 @@
         <div class="ww__sub" id="ww-sub">Last 14 days, real scans from the database</div>
       </div>
       <div class="ww__nums">
-        <div class="ww__num"><span>This week</span><b id="ww-now">—</b></div>
-        <div class="ww__num"><span>Last week</span><b id="ww-prev">—</b></div>
+        <div class="ww__num"><span>Last 7 days</span><b id="ww-now">—</b></div>
+        <div class="ww__num"><span>Previous 7</span><b id="ww-prev">—</b></div>
         <div class="ww__delta" id="ww-delta">—</div>
       </div>
     </div>
@@ -652,7 +652,7 @@
     } else {
       const pct = Math.round(((now - prev) / prev) * 100);
       delta.className = "ww__delta " + (pct >= 0 ? "up" : "down");
-      delta.textContent = (pct >= 0 ? "+" : "") + pct + "% vs last week";
+      delta.textContent = (pct >= 0 ? "+" : "") + pct + "% vs previous 7 days";
     }
 
     const max = Math.max(1, ...days.map((d) => Number(d.scans || 0)));
