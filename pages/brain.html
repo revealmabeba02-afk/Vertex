@@ -50,10 +50,11 @@
   .swatch{width:13px;height:13px;border-radius:50%;border:1px solid rgba(255,255,255,.14);cursor:pointer;padding:0}
   .swatch[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:2px}
 
-  .topline{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:4px 0 10px}
-  h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.02em}
-  .sub{color:var(--dim);font-size:12.5px;line-height:1.5;margin:4px 0 0;max-width:620px}
-  .sub b{color:var(--text)}
+  .topline{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:6px 0 12px}
+  .eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:7px}
+  h1{font-size:33px;line-height:1.08;margin:0;letter-spacing:-.03em;font-weight:800}
+  .sub{color:var(--dim);font-size:13px;line-height:1.55;margin:6px 0 0;max-width:650px}
+  .sub b{color:var(--text);font-weight:600}
   .clock{font-family:var(--mono);font-size:11px;color:var(--faint);text-align:right;line-height:1.6}
   .clock b{display:block;font-size:18px;color:var(--text);letter-spacing:.04em}
 
@@ -70,17 +71,17 @@
   .cockpit{position:relative;height:clamp(530px, calc(100vh - 292px), 700px);min-height:530px;
     border:1px solid var(--line);border-radius:12px;overflow:hidden;
     background:
-      radial-gradient(680px 340px at 50% 41%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
-      linear-gradient(180deg, color-mix(in srgb, var(--panel2) 65%, transparent), var(--panel));
-    box-shadow:inset 0 0 80px rgba(0,0,0,.45)}
+      radial-gradient(680px 340px at 50% 40%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 68%),
+      linear-gradient(180deg, color-mix(in srgb, var(--panel2) 55%, transparent), var(--panel));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.035), inset 0 0 90px rgba(0,0,0,.5)}
   .cockpit::before{content:"";position:absolute;inset:0;
     background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
-    background-size:48px 48px;opacity:.2;
-    -webkit-mask-image:radial-gradient(circle at 50% 41%, #000 34%, transparent 82%);
-    mask-image:radial-gradient(circle at 50% 41%, #000 34%, transparent 82%)}
-  /* scanlines, very faint */
+    background-size:56px 56px;opacity:.12;
+    -webkit-mask-image:radial-gradient(circle at 50% 41%, #000 36%, transparent 84%);
+    mask-image:radial-gradient(circle at 50% 41%, #000 36%, transparent 84%)}
+  /* A soft vignette instead of scanlines: depth without noise. */
   .cockpit::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
-    background:repeating-linear-gradient(180deg, transparent 0 2px, rgba(0,0,0,.14) 2px 3px);opacity:.35}
+    background:radial-gradient(130% 110% at 50% 0%, transparent 48%, rgba(0,0,0,.34) 100%)}
   .wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
   .wire{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
   .spark{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;
@@ -306,8 +307,8 @@
   @media (max-width:760px){
     .wrap{padding:12px 11px 48px}
     .topline{align-items:flex-start}
-    h1{font-size:24px}
-    .sub{font-size:12px}
+    h1{font-size:26px}
+    .sub{font-size:12.5px}
     .clock{display:none}
     .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
     .palette-name{display:none}
@@ -370,8 +371,9 @@
 
   <div class="topline">
     <div>
-      <h1>All your hunters, one page</h1>
-      <p class="sub">The brain in the middle, the hunters around it. <b>Live runs and real failures only</b> — click a hunter to read its last signal.</p>
+      <div class="eyebrow">Control room</div>
+      <h1>Your hunters, live</h1>
+      <p class="sub">Every agent, its last signal, and the provider that carried it. <b>Real runs and real failures</b> — no sample data.</p>
     </div>
     <div class="clock"><b id="clock">--:--</b>local time</div>
   </div>
