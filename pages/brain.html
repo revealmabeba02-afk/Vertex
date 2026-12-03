@@ -207,6 +207,13 @@
     .ev__x{grid-column:1 / -1;font-size:12.5px}
     .u{grid-template-columns:1fr}
     .u__paid{justify-self:start}
+
+    /* The header was three controls deep on a 390px screen. The page already
+       refreshes itself, so the button and clock go; the palette stays. */
+    #refresh, .updated{display:none}
+    .swatch{width:16px;height:16px}
+    .palettes{gap:6px}
+    .section-head{flex-direction:column;align-items:flex-start;gap:2px}
   }
 </style>
 </head>
