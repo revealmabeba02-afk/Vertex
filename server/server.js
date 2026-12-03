@@ -440,7 +440,7 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 // Every text-AI feature goes through one engine so a dead provider can't take
 // five features down at once. Gemini (free) is preferred; Groq (003) covers it,
 // then Anthropic, then NoTrack.
-const { generateText, hasProvider, providerStatus } = require("./aiText");
+const { generateText, hasProvider, providerStatus, providerUsage } = require("./aiText");
 const { logAgentEvent, getAgentEvents } = require("./agentEvents");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
@@ -921,15 +921,22 @@ app.post("/api/admin/unlock", adminPinLimiter, (req, res) => {
 const KEY_CHECK_PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
+// Every admin page load used to spend two Gemini vision requests on a check
+// that rarely changes. That is quota taken from the actual product. Five
+// minutes of cache keeps "Test API" useful without paying for it on every
+// refresh; ?fresh=1 still forces a real handshake.
+let KEY_CHECK_CACHE = { at: 0, data: null };
+const KEY_CHECK_TTL_MS = 5 * 60 * 1000;
+
 app.get("/api/admin/key-check", async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
 
-  // Every probe runs at the same time. Sequentially, six probes that each hang
-  // for twelve seconds meant a minute of waiting and a browser that gave up
-  // before the answer arrived — the check looked broken exactly when it was
-  // most needed. In parallel the whole call is bounded by the slowest probe.
+  const fresh = String(req.query.fresh || "") === "1";
+  if (!fresh && KEY_CHECK_CACHE.data && Date.now() - KEY_CHECK_CACHE.at < KEY_CHECK_TTL_MS) {
+    return res.json({ ...KEY_CHECK_CACHE.data, cached: true });
+  }
   const PROBE_TIMEOUT_MS = 12000;
 
   const visionBody = JSON.stringify({
@@ -1133,7 +1140,9 @@ app.get("/api/admin/key-check", async (req, res) => {
     groqText()
   ]);
 
-  res.json({ checkedAt: new Date().toISOString(), checks });
+  const payload = { checkedAt: new Date().toISOString(), checks };
+  KEY_CHECK_CACHE = { at: Date.now(), data: payload };
+  res.json(payload);
 });
 
 // --- Truth (admin only) ----------------------------------------------------
@@ -1296,6 +1305,8 @@ app.get("/api/brain", async (req, res) => {
         }
       : null,
     providers: providerStatus(),
+    usage: providerUsage(),
+    channels: notifyChannels(),
     agents: {
       "001": { role: "operator — support, health, money", schedule: "always on" },
       "002": { role: "daily intel — research brief", schedule: String(DAILY_REACH_HOUR_UTC).padStart(2, "0") + ":00 UTC" },
@@ -1305,6 +1316,29 @@ app.get("/api/brain", async (req, res) => {
     },
     events: getAgentEvents(80)
   });
+});
+
+// One real message through every configured pipe, so "phone alerts" is a
+// verified fact rather than a key that looks present. PIN-gated; the same door
+// as /brain. Fifteen-second guard so a double tap cannot spam the phone.
+let lastPhoneTestAt = 0;
+app.post("/api/brain/phone-test", async (req, res) => {
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if (Date.now() - lastPhoneTestAt < 15000) {
+    return res.status(429).json({ error: "Wait a few seconds, then try again." });
+  }
+  lastPhoneTestAt = Date.now();
+  try {
+    const out = await notify({
+      title: "Vertex phone test",
+      text: "If you can read this on your phone, 001 and 002 can reach you here.\n\n" + SELF_URL + "/brain"
+    });
+    res.json(out);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // --- Post draft from a scan ------------------------------------------------

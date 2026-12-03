@@ -12,14 +12,18 @@
 const AGENT_EVENTS = [];
 const MAX_EVENTS = 300;
 
-function logAgentEvent(agent, ok, text) {
+// `ms` is optional and only set where a duration is actually measured. A
+// missing duration must read as "not measured", never as zero seconds.
+function logAgentEvent(agent, ok, text, ms) {
   try {
-    AGENT_EVENTS.push({
+    const event = {
       at: new Date().toISOString(),
       agent: String(agent || "system"),
       ok: ok !== false,
       text: String(text || "").slice(0, 300)
-    });
+    };
+    if (Number.isFinite(ms) && ms >= 0) event.ms = Math.round(ms);
+    AGENT_EVENTS.push(event);
     if (AGENT_EVENTS.length > MAX_EVENTS) {
       AGENT_EVENTS.splice(0, AGENT_EVENTS.length - MAX_EVENTS);
     }

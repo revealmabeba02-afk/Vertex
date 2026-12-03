@@ -114,8 +114,11 @@
     mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
     animation:spin 5.8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .core__v{font-size:38px;font-weight:900;letter-spacing:.01em;color:var(--text);
-    text-shadow:0 0 30px color-mix(in srgb, var(--accent) 65%, transparent)}
+  .core__mark-wrap{display:grid;place-items:center;width:84px;height:84px}
+  .core__mark{width:78px;height:78px;display:block;
+    filter:drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 55%, transparent));
+    animation:breathe 5s ease-in-out infinite}
+  @keyframes breathe{50%{transform:scale(1.05)}}
   .core__label{font-family:var(--mono);font-size:10px;letter-spacing:.26em;color:var(--dim);margin-top:13px}
   .core__sub{font-family:var(--mono);font-size:9px;color:var(--faint);margin-top:4px;letter-spacing:.09em}
   .core__live{position:absolute;top:-46px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;
@@ -142,7 +145,12 @@
   .node__next{display:flex;justify-content:space-between;gap:8px;margin-top:6px;padding-top:5px;border-top:1px solid var(--line);
     font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.02em}
   .node__next b{color:var(--accent);font-weight:500}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;margin-left:auto}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;margin-left:6px}
+  .score{font-family:var(--mono);font-size:9px;font-weight:600;padding:1px 5px;border-radius:3px;
+    border:1px solid var(--line);color:var(--faint);margin-left:auto;white-space:nowrap}
+  .score.ok{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 42%, var(--line));background:color-mix(in srgb, var(--ok) 8%, transparent)}
+  .score.warn{color:var(--warn);border-color:color-mix(in srgb, var(--warn) 42%, var(--line));background:color-mix(in srgb, var(--warn) 8%, transparent)}
+  .score.bad{color:var(--bad);border-color:color-mix(in srgb, var(--bad) 45%, var(--line));background:color-mix(in srgb, var(--bad) 9%, transparent)}
   .dot.ok{background:var(--ok);box-shadow:0 0 10px color-mix(in srgb, var(--ok) 80%, transparent)}
   .dot.bad{background:var(--bad);box-shadow:0 0 10px color-mix(in srgb, var(--bad) 80%, transparent)}
   .dot.idle{background:var(--warn);box-shadow:0 0 10px color-mix(in srgb, var(--warn) 55%, transparent)}
@@ -155,6 +163,12 @@
   .hud__name{font-weight:800;font-size:13.5px}
   .hud__status{margin-left:auto;font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;font-family:var(--mono)}
   .hud__status.ok{color:var(--ok)} .hud__status.bad{color:var(--bad)} .hud__status.idle{color:var(--warn)}
+  .hud__health{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:3px;letter-spacing:.02em}
+  .hud__health.ok{color:var(--ok)} .hud__health.warn{color:var(--warn)} .hud__health.bad{color:var(--bad)}
+  .hud__talk{border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));border-radius:5px;
+    background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent);
+    font-family:var(--mono);font-size:9px;letter-spacing:.06em;padding:3px 8px;cursor:pointer;font-weight:600}
+  .hud__talk:hover{background:color-mix(in srgb, var(--accent) 22%, transparent)}
   .hud__role{color:var(--dim);font-size:11.5px;margin-top:3px;line-height:1.4}
   .hud__meta{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:2px}
   .hud__last{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--dim);font-size:11px;line-height:1.45;
@@ -173,13 +187,20 @@
   .ww__delta{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px;border:1px solid var(--line);color:var(--faint)}
   .ww__delta.up{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 38%, var(--line))}
   .ww__delta.down{color:var(--bad);border-color:color-mix(in srgb, var(--bad) 38%, var(--line))}
-  .ww__chart{display:flex;align-items:flex-end;gap:4px;height:74px;margin-top:12px}
-  .ww__bar{flex:1;min-height:2px;border-radius:2px 2px 0 0;
+  .ww__months{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:12px}
+  .ww__month{font-family:var(--mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--faint);white-space:nowrap;overflow:hidden;padding-bottom:3px;border-bottom:1px solid var(--line)}
+  .ww__chart{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:7px}
+  .ww__col{min-width:0;display:flex;flex-direction:column}
+  .ww__track{height:68px;display:flex;align-items:flex-end}
+  .ww__bar{width:100%;min-height:2px;border-radius:2px 2px 0 0;
     background:color-mix(in srgb, var(--faint) 32%, transparent);transition:background .15s ease}
   .ww__bar:hover{background:color-mix(in srgb, var(--accent) 55%, transparent)}
   .ww__bar.is-now{background:color-mix(in srgb, var(--accent) 72%, transparent)}
   .ww__bar.is-now:hover{background:var(--accent)}
-  .ww__axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8.5px;color:var(--faint);margin-top:5px;letter-spacing:.04em}
+  .ww__day{font-family:var(--mono);font-size:7.5px;color:var(--faint);text-align:center;margin-top:4px;line-height:1.3;letter-spacing:.02em}
+  .ww__day b{display:block;font-size:9px;color:var(--dim);font-weight:500}
+  .ww__axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8.5px;color:var(--faint);margin-top:6px;letter-spacing:.04em}
 
   /* ---- Below the deck --------------------------------------------------- */
   .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 0 8px}
@@ -196,11 +217,19 @@
   .arrow{color:var(--faint);font-size:11px}
   .chain__note{margin:8px 0 0;color:var(--faint);font-size:11px;line-height:1.5}
   .chain__note b{color:var(--dim)}
+  .chain__usage{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px;letter-spacing:.02em}
+
+  .phone{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}
+  .phone__dot{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:none}
+  .phone__dot.on{background:var(--ok);box-shadow:0 0 9px color-mix(in srgb, var(--ok) 75%, transparent)}
+  .phone__text{font-size:11px;color:var(--dim);line-height:1.45;max-width:780px}
+  .phone .btn{margin-left:auto;padding:5px 10px;font-size:10px;font-family:var(--mono)}
 
   .feed{background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
   .feed__h{padding:9px 13px;border-bottom:1px solid var(--line);font-size:9.5px;letter-spacing:.14em;
            text-transform:uppercase;color:var(--faint);font-weight:700}
-  .ev{display:grid;grid-template-columns:64px 48px 1fr;gap:9px;padding:8px 13px;border-bottom:1px solid var(--line);
+  .ev{display:grid;grid-template-columns:64px 108px 1fr;gap:9px;padding:8px 13px;border-bottom:1px solid var(--line);
       font-size:11.5px;align-items:start}
   .ev:last-child{border-bottom:0}
   .ev__t{font-family:var(--mono);color:var(--faint);font-size:9.5px;padding-top:2px}
@@ -235,6 +264,41 @@
   .modal__empty{padding:24px 4px;color:var(--dim);font-size:12.5px;line-height:1.6}
   .modal__empty a{color:var(--accent)}
 
+  /* ---- Talk to a hunter -------------------------------------------------- */
+  .chat{position:fixed;inset:0;z-index:90}
+  .chat[hidden]{display:none}
+  .chat__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.58);backdrop-filter:blur(3px)}
+  .chat__panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);display:flex;flex-direction:column;
+    background:var(--panel);border-left:1px solid var(--line);box-shadow:-24px 0 70px rgba(0,0,0,.55)}
+  .chat__head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .chat__head h3{margin:0;font-size:14px}
+  .chat__head span{display:block;font-size:10px;color:var(--faint);margin-top:2px;line-height:1.4}
+  .chat__switch{margin-left:auto;display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:6px}
+  .chat__switch button{border:0;background:transparent;color:var(--faint);font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.06em;padding:4px 8px;border-radius:4px;cursor:pointer}
+  .chat__switch button.on{background:color-mix(in srgb, var(--accent) 22%, transparent);color:var(--accent)}
+  .chat__close{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;
+    width:28px;height:28px;font-size:16px;line-height:1;cursor:pointer;font-family:inherit}
+  .chat__log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:90%;padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+  .msg--agent{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+  .msg--user{align-self:flex-end;background:color-mix(in srgb, var(--accent) 15%, var(--panel2));
+    border:1px solid color-mix(in srgb, var(--accent) 32%, var(--line))}
+  .msg--error{align-self:stretch;max-width:100%;color:var(--bad);background:color-mix(in srgb, var(--bad) 8%, transparent);
+    border:1px solid color-mix(in srgb, var(--bad) 38%, var(--line))}
+  .msg__who{font-family:var(--mono);font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+  .msg--error .msg__who{color:var(--bad)}
+  .chat__quick{display:flex;gap:5px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid var(--line)}
+  .chat__quick button{border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:999px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.04em;padding:4px 9px;cursor:pointer}
+  .chat__quick button:hover{border-color:var(--accent);color:var(--accent)}
+  .chat__form{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+  .chat__form input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--text);
+    border-radius:6px;padding:9px 10px;font-size:14px;font-family:inherit}
+  .chat__form input:focus{outline:none;border-color:var(--accent)}
+  .chat__form .btn{border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line));background:color-mix(in srgb, var(--accent) 16%, var(--panel2));color:var(--accent)}
+  .chat__form .btn:disabled{opacity:.5;cursor:wait}
+
   @media (max-width:900px){
     .node{width:160px}
     .node__name{font-size:12px}
@@ -256,7 +320,8 @@
     .wires{display:none}
     .core{position:static;transform:none;order:-1;margin:2px auto 14px}
     .core__orb{width:92px;height:92px}
-    .core__v{font-size:27px}
+    .core__mark-wrap{width:64px;height:64px}
+    .core__mark{width:54px;height:54px}
     .core__live{top:-34px}
     .node{position:static;transform:none;width:auto;display:block;padding:9px 11px}
     .node:hover{transform:none}
@@ -267,13 +332,21 @@
     .hud__last{white-space:normal;font-size:12px}
     .ww__head{gap:10px}
     .ww__nums{gap:14px}
-    .ww__chart{height:60px;gap:3px}
+    .ww__chart{gap:3px}
+    .ww__months{gap:3px}
+    .ww__track{height:54px}
+    .ww__day{font-size:7px}
+    .ww__day b{font-size:8px}
     .section-head{flex-direction:column;align-items:flex-start;gap:2px}
     .ev{grid-template-columns:52px 1fr;gap:4px}
     .ev__a{grid-column:2}
     .ev__x{grid-column:1 / -1;font-size:11.5px}
     .u{grid-template-columns:1fr}
     .u__paid{justify-self:start}
+
+    .chat__panel{top:auto;left:0;right:0;bottom:0;width:auto;height:86vh;
+      border-left:0;border-top:1px solid var(--line);border-radius:12px 12px 0 0}
+    .chat__switch{margin-left:0}
   }
   @media (max-width:420px){
     .brand span:last-child{display:none}
@@ -347,34 +420,52 @@
       <div class="core__orb">
         <div class="core__ticks"></div>
         <div class="core__sweep"></div>
-        <div class="core__v">V</div>
+        <div class="core__mark-wrap">
+          <svg class="core__mark" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <linearGradient id="v-steel" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style="stop-color:#ffffff" />
+                <stop offset=".42" style="stop-color:#d7dee0" />
+                <stop offset=".6" style="stop-color:#8e9a9d" />
+                <stop offset="1" style="stop-color:#c7d1d3" />
+              </linearGradient>
+              <linearGradient id="v-accent" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style="stop-color:var(--accent2)" />
+                <stop offset=".62" style="stop-color:var(--accent)" />
+                <stop offset="1" style="stop-color:var(--accent)" />
+              </linearGradient>
+            </defs>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#v-steel)" stroke-width="22" stroke-linecap="round" />
+            <path d="M100,152 L144,50" fill="none" stroke="url(#v-accent)" stroke-width="22" stroke-linecap="round" />
+          </svg>
+        </div>
       </div>
       <div class="core__label">VERTEX · BRAIN</div>
       <div class="core__sub" id="core-sub">connecting…</div>
     </div>
 
     <div class="node" data-agent="001" style="--x:16%;--y:16%" role="button" tabindex="0">
-      <span class="node__top"><span class="node__id">001</span><span class="node__name">Operator</span><span class="dot idle" data-dot="001"></span></span>
+      <span class="node__top"><span class="node__id">001</span><span class="node__name">Operator</span><span class="score idle" data-score="001">—</span><span class="dot idle" data-dot="001"></span></span>
       <span class="node__role">support · health · money</span>
       <span class="node__next"><span data-next="001">next report</span><b data-nextval="001">—</b></span>
     </div>
     <div class="node" data-agent="002" style="--x:13%;--y:63%" role="button" tabindex="0">
-      <span class="node__top"><span class="node__id">002</span><span class="node__name">Intel</span><span class="dot idle" data-dot="002"></span></span>
+      <span class="node__top"><span class="node__id">002</span><span class="node__name">Intel</span><span class="score idle" data-score="002">—</span><span class="dot idle" data-dot="002"></span></span>
       <span class="node__role">daily research brief</span>
       <span class="node__next"><span data-next="002">next brief</span><b data-nextval="002">—</b></span>
     </div>
     <div class="node" data-agent="003" style="--x:84%;--y:16%" role="button" tabindex="0">
-      <span class="node__top"><span class="node__id">003</span><span class="node__name">Warden</span><span class="dot idle" data-dot="003"></span></span>
+      <span class="node__top"><span class="node__id">003</span><span class="node__name">Warden</span><span class="score idle" data-score="003">—</span><span class="dot idle" data-dot="003"></span></span>
       <span class="node__role">backup brain · Groq</span>
       <span class="node__next"><span data-next="003">takeovers today</span><b data-nextval="003">0</b></span>
     </div>
     <div class="node" data-agent="q2" style="--x:87%;--y:63%" role="button" tabindex="0">
-      <span class="node__top"><span class="node__id">Q2</span><span class="node__name">Assistant</span><span class="dot idle" data-dot="q2"></span></span>
+      <span class="node__top"><span class="node__id">Q2</span><span class="node__name">Assistant</span><span class="score idle" data-score="q2">—</span><span class="dot idle" data-dot="q2"></span></span>
       <span class="node__role">strategy · drafting</span>
       <span class="node__next"><span data-next="q2">self-test</span><b data-nextval="q2">07:00 UTC</b></span>
     </div>
     <div class="node" data-agent="q3" style="--x:50%;--y:68%" role="button" tabindex="0">
-      <span class="node__top"><span class="node__id">Q3</span><span class="node__name">Scan explainer</span><span class="dot idle" data-dot="q3"></span></span>
+      <span class="node__top"><span class="node__id">Q3</span><span class="node__name">Scan explainer</span><span class="score idle" data-score="q3">—</span><span class="dot idle" data-dot="q3"></span></span>
       <span class="node__role">answers inside one scan</span>
       <span class="node__next"><span data-next="q3">trigger</span><b data-nextval="q3">on scan</b></span>
     </div>
@@ -384,9 +475,10 @@
         <span class="hud__id" id="hud-id">—</span>
         <span class="hud__name" id="hud-name">Select a hunter</span>
         <span class="hud__status idle" id="hud-status"></span>
+        <button class="hud__talk" id="talk-001" type="button">Talk 001</button>
+        <button class="hud__talk" id="talk-q2" type="button">Talk Q2</button>
       </div>
-      <div class="hud__role" id="hud-role">Click any hunter in the map to see what it does.</div>
-      <div class="hud__meta" id="hud-meta"></div>
+      <div class="hud__health" id="hud-health">Health — · no runs since restart</div>
       <div class="hud__last empty" id="hud-last">No signal selected.</div>
     </div>
   </div>
@@ -395,7 +487,7 @@
     <div class="ww__head">
       <div>
         <div class="ww__title">Scans · week over week</div>
-        <div class="ww__sub" id="ww-sub">Last 14 days, real scans from the database</div>
+        <div class="ww__sub" id="ww-sub">Last 14 days · every day recorded, including zeros · UTC</div>
       </div>
       <div class="ww__nums">
         <div class="ww__num"><span>Last 7 days</span><b id="ww-now">—</b></div>
@@ -403,8 +495,9 @@
         <div class="ww__delta" id="ww-delta">—</div>
       </div>
     </div>
+    <div class="ww__months" id="ww-months"></div>
     <div class="ww__chart" id="ww-chart"></div>
-    <div class="ww__axis"><span>7 days ago</span><span>today</span></div>
+    <div class="ww__axis"><span>record: scan_history · 14 days</span><span>today</span></div>
   </div>
 
   <div class="section-head">
@@ -414,6 +507,13 @@
   <div class="chain">
     <div class="chain__row" id="chain"></div>
     <p class="chain__note">Green means a key is set, not that the provider is answering — <b>Test API</b> in admin does the live handshake. 003 Warden is the safety net: when Gemini is overloaded, Groq answers instead.</p>
+    <div class="chain__usage" id="chain-usage"></div>
+  </div>
+
+  <div class="phone">
+    <span class="phone__dot" id="phone-dot"></span>
+    <span class="phone__text" id="phone-text">Phone alerts: checking…</span>
+    <button class="btn" id="phone-test" type="button">Send test</button>
   </div>
 
   <div class="section-head">
@@ -426,6 +526,38 @@
   </div>
 
   <p class="foot">History resets when the server restarts — this is a live view, not an audit log. Scheduled runs still appear in your email.</p>
+</div>
+
+<div class="chat" id="chat" hidden>
+  <div class="chat__backdrop" data-chat-close="1"></div>
+  <div class="chat__panel" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+    <div class="chat__head">
+      <div>
+        <h3 id="chat-title">001 · Operator</h3>
+        <span id="chat-sub">Reads the live server. Can act — may restart the service.</span>
+      </div>
+      <div class="chat__switch">
+        <button type="button" data-agent="001" class="on">001</button>
+        <button type="button" data-agent="q2">Q2</button>
+      </div>
+      <button class="chat__close" id="chat-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="chat__log" id="chat-log">
+      <div class="msg msg--agent">
+        <div class="msg__who">001 · operator</div>
+        Ask about errors, money, or what to fix first. 001 reads the live server; Q2 reads the business.
+      </div>
+    </div>
+    <div class="chat__quick">
+      <button type="button" data-q="What is broken right now? List every error, what caused it, and what I should do.">What's broken?</button>
+      <button type="button" data-q="How many users, how much money, and is any payment waiting?">Money &amp; users</button>
+      <button type="button" data-q="What should I fix first today?">What first?</button>
+    </div>
+    <form class="chat__form" id="chat-form">
+      <input id="chat-input" placeholder="Ask 001…" autocomplete="off" />
+      <button class="btn" id="chat-send" type="submit">Send</button>
+    </form>
+  </div>
 </div>
 
 <div class="modal" id="users-modal" hidden>
@@ -458,6 +590,7 @@
   };
 
   const NAMES = { "001": "Operator", "002": "Intel", "003": "Warden", q2: "Assistant", q3: "Scan explainer" };
+  const FEED_NAMES = { "001": "001 · Operator", "002": "002 · Intel", "003": "003 · Warden", q2: "Q2 · Assistant", q3: "Q3 · Scan" };
   const ORDER = ["001", "002", "003", "q2", "q3"];
   const IDLE_TEXT = {
     "003": "Standing by — only steps in when another provider fails.",
@@ -574,6 +707,9 @@
   }
   document.querySelectorAll(".node").forEach((n) => {
     n.addEventListener("click", () => select(n.dataset.agent));
+    n.addEventListener("dblclick", () => {
+      if (n.dataset.agent === "001" || n.dataset.agent === "q2") openChat(n.dataset.agent);
+    });
     n.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.dataset.agent); }
     });
@@ -582,6 +718,14 @@
   function lastFor(id) {
     const events = (state.data && state.data.events) || [];
     return events.find((e) => e.agent === id) || null;
+  }
+
+  function healthFor(id) {
+    const events = (state.data && state.data.events) || [];
+    const runs = events.filter((e) => e.agent === id);
+    if (!runs.length) return { score: null, ok: 0, runs: 0 };
+    const ok = runs.filter((e) => e.ok).length;
+    return { score: Math.round((ok / runs.length) * 100), ok, runs: runs.length };
   }
 
   function renderHud() {
@@ -597,8 +741,16 @@
     const s = $("hud-status");
     s.className = "hud__status " + status;
     s.textContent = last ? (last.ok ? "Last run OK" : "Last run failed") : "Standing by";
-    set("hud-role", meta.role || "");
-    set("hud-meta", meta.schedule || "");
+    const h = healthFor(id);
+    const hp = $("hud-health");
+    if (hp) {
+      const lastMs = last && Number(last.ms) ? Number(last.ms) : null;
+      const speed = lastMs ? " · last " + (lastMs < 1000 ? lastMs + "ms" : (lastMs / 1000).toFixed(1) + "s") : "";
+      hp.textContent = h.runs
+        ? `Health ${h.score}% · ${h.ok}/${h.runs} runs${speed}`
+        : "Health — · no runs since restart";
+      hp.className = "hud__health " + (h.runs ? (h.score >= 90 ? "ok" : h.score >= 70 ? "warn" : "bad") : "");
+    }
 
     const box = $("hud-last");
     if (last) {
@@ -636,6 +788,7 @@
       d.className = "ww__delta";
       d.textContent = "unavailable";
       chart.innerHTML = "";
+      $("ww-months").innerHTML = "";
       return;
     }
     const days = perDay.slice(-14);
@@ -659,13 +812,49 @@
     }
 
     const max = Math.max(1, ...days.map((d) => Number(d.scans || 0)));
+    const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    // Month strip: one label spanning the days it covers, so a chart that
+    // crosses from November into December says both instead of implying one.
+    const monthsEl = $("ww-months");
+    monthsEl.innerHTML = "";
+    const groups = [];
+    days.forEach((d, i) => {
+      const dt = new Date(d.day + "T00:00:00Z");
+      const key = dt.getUTCFullYear() + "-" + dt.getUTCMonth();
+      const last = groups[groups.length - 1];
+      if (!last || last.key !== key) {
+        groups.push({
+          key,
+          label: dt.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }),
+          start: i,
+          span: 1
+        });
+      } else {
+        last.span += 1;
+      }
+    });
+    groups.forEach((g) => {
+      const m = el("div", "ww__month", g.label);
+      m.style.gridColumn = (g.start + 1) + " / span " + g.span;
+      monthsEl.appendChild(m);
+    });
+
     chart.innerHTML = "";
     days.forEach((d, i) => {
+      const dt = new Date(d.day + "T00:00:00Z");
       const n = Number(d.scans || 0);
+      const col = el("div", "ww__col");
+      const track = el("div", "ww__track");
       const bar = el("div", "ww__bar" + (i >= 7 ? " is-now" : ""));
       bar.style.height = Math.max(2, Math.round((n / max) * 100)) + "%";
       bar.title = d.day + " · " + n + " scan" + (n === 1 ? "" : "s");
-      chart.appendChild(bar);
+      track.appendChild(bar);
+      col.appendChild(track);
+      const day = el("div", "ww__day", WD[dt.getUTCDay()]);
+      day.appendChild(el("b", null, String(dt.getUTCDate())));
+      col.appendChild(day);
+      chart.appendChild(col);
     });
   }
 
@@ -701,6 +890,14 @@
       if (dot) dot.className = "dot " + st;
       const g = $("g-" + id);
       if (g) g.setAttribute("class", st);
+
+      const h = healthFor(id);
+      const pill = document.querySelector('[data-score="' + id + '"]');
+      if (pill) {
+        pill.textContent = h.runs ? h.score + "%" : "—";
+        pill.className = "score " + (h.runs ? (h.score >= 90 ? "ok" : h.score >= 70 ? "warn" : "bad") : "idle");
+        pill.title = h.runs ? h.ok + " of " + h.runs + " runs OK since restart" : "No runs since restart — no score yet";
+      }
     });
 
     const active = ORDER.filter((id) => events.some((e) => e.agent === id)).length;
@@ -724,6 +921,25 @@
       chain.appendChild(chip);
     });
 
+    const usage = data.usage || {};
+    const usagePart = (name, label) => {
+      const u = usage[name];
+      if (!u || !u.attempts) return label + " 0";
+      const codes = Object.keys(u.statuses || {}).map((k) => k + "×" + u.statuses[k]).join(" ");
+      return label + " " + u.attempts + " calls" + (u.ok ? " · " + u.ok + " ok" : "") + (codes ? " · " + codes : "");
+    };
+    set("chain-usage", usagePart("gemini", "Gemini") + " · " + usagePart("groq", "Groq") + " · since restart");
+
+    const ch = Array.isArray(data.channels) ? data.channels : [];
+    const phoneOn = ch.includes("telegram");
+    $("phone-dot").className = "phone__dot" + (phoneOn ? " on" : "");
+    set(
+      "phone-text",
+      phoneOn
+        ? "Phone alerts: Telegram connected — hourly reports, failures and self-test results go to your phone."
+        : "Phone alerts: not set — add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Render, then send a test."
+    );
+
     const feed = $("feed");
     set("feed-count", events.length + (events.length === 1 ? " entry" : " entries"));
     if (!events.length) {
@@ -733,7 +949,7 @@
       events.slice(0, 40).forEach((e) => {
         const row = el("div", "ev" + (e.ok ? "" : " bad"));
         row.appendChild(el("div", "ev__t", clock(e.at)));
-        row.appendChild(el("div", "ev__a", String(e.agent).toUpperCase()));
+        row.appendChild(el("div", "ev__a", FEED_NAMES[e.agent] || String(e.agent).toUpperCase()));
         row.appendChild(el("div", "ev__x", e.text));
         feed.appendChild(row);
       });
@@ -815,12 +1031,146 @@
     });
   }
 
+  // ---- Talk to a hunter ---------------------------------------------------
+  const chat = $("chat");
+  const chatLog = $("chat-log");
+  const chatInput = $("chat-input");
+  const chatSend = $("chat-send");
+  let chatAgent = "001";
+  const histories = { q2: [] };
+
+  function chatMessage(who, text, kind) {
+    const m = el("div", "msg msg--" + kind);
+    m.appendChild(el("div", "msg__who", who));
+    m.appendChild(document.createTextNode(text));
+    chatLog.appendChild(m);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return m;
+  }
+
+  function openChat(agent) {
+    chatAgent = agent === "q2" ? "q2" : "001";
+    chat.hidden = false;
+    set("chat-title", chatAgent === "001" ? "001 · Operator" : "Q2 · Assistant");
+    set(
+      "chat-sub",
+      chatAgent === "001"
+        ? "Reads the live server. Can act — may restart the service."
+        : "Reads the business snapshot. Strategy and wording, no actions."
+    );
+    chatInput.placeholder = chatAgent === "001" ? "Ask 001…" : "Ask Q2…";
+    document.querySelectorAll(".chat__switch button").forEach((b) => {
+      b.classList.toggle("on", b.dataset.agent === chatAgent);
+    });
+    chatInput.focus();
+  }
+  function closeChat() { chat.hidden = true; }
+
+  async function sendChat(raw) {
+    const message = String(raw || "").trim();
+    if (!message) return;
+    chatMessage("you", message, "user");
+    chatInput.value = "";
+    chatSend.disabled = true;
+    const thinking = chatMessage(chatAgent === "001" ? "001 · operator" : "Q2 · assistant", "thinking…", "agent");
+    try {
+      if (!window.Auth || !window.Auth.ready) throw new Error("Sign-in is not available on this page.");
+      const session = await window.Auth.getSession();
+      if (!session || !session.access_token) {
+        throw new Error("No admin session on this browser. Open /admin, sign in, then reload this page.");
+      }
+      const headers = { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" };
+
+      if (chatAgent === "001") {
+        const r = await fetch("/api/admin/ops/command", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ command: message }),
+          signal: AbortSignal.timeout(60000)
+        });
+        const d = await r.json().catch(() => null);
+        if (!r.ok) throw new Error((d && d.error) || "001 could not answer (HTTP " + r.status + ").");
+        const dec = (d && d.decision) || {};
+        const bits = [dec.verdict, dec.assessment, dec.fix ? "Fix: " + dec.fix : ""].filter(Boolean);
+        if (d.acted) {
+          bits.push("Action: " + (d.acted.ok ? "done" : "refused — " + (d.acted.reason || d.acted.error || "unknown")));
+        } else if (dec.action && dec.action !== "none") {
+          bits.push("Action: " + dec.action + " (not executed)");
+        }
+        thinking.remove();
+        chatMessage("001 · operator", bits.join("\n") || "No verdict returned.", "agent");
+      } else {
+        const r = await fetch("/api/admin/q2/chat", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ message, history: histories.q2 }),
+          signal: AbortSignal.timeout(60000)
+        });
+        const d = await r.json().catch(() => null);
+        if (!r.ok) throw new Error((d && d.error) || "Q2 could not answer (HTTP " + r.status + ").");
+        const reply = (d && d.reply) || "…";
+        histories.q2.push({ role: "user", content: message }, { role: "assistant", content: reply });
+        thinking.remove();
+        chatMessage("Q2 · assistant", reply, "agent");
+      }
+    } catch (err) {
+      thinking.remove();
+      chatMessage("error", err.message, "error");
+    } finally {
+      chatSend.disabled = false;
+      chatInput.focus();
+    }
+  }
+
+  $("talk-001").addEventListener("click", () => openChat("001"));
+  $("talk-q2").addEventListener("click", () => openChat("q2"));
+  $("chat-close").addEventListener("click", closeChat);
+  chat.addEventListener("click", (e) => { if (e.target.dataset.chatClose) closeChat(); });
+  document.querySelectorAll(".chat__switch button").forEach((b) => {
+    b.addEventListener("click", () => openChat(b.dataset.agent));
+  });
+  document.querySelectorAll(".chat__quick button").forEach((b) => {
+    b.addEventListener("click", () => sendChat(b.dataset.q));
+  });
+  $("chat-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendChat(chatInput.value);
+  });
+
   $("stat-users").addEventListener("click", openUsers);
   $("users-close").addEventListener("click", closeUsers);
   modal.addEventListener("click", (e) => { if (e.target.dataset.close) closeUsers(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeUsers(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!chat.hidden) closeChat();
+    if (!modal.hidden) closeUsers();
+  });
 
   $("refresh").addEventListener("click", load);
+
+  $("phone-test").addEventListener("click", async () => {
+    const btn = $("phone-test");
+    btn.disabled = true;
+    set("phone-text", "Sending a real test…");
+    try {
+      const r = await fetch("/api/brain/phone-test", { method: "POST" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || "Could not send.");
+      const delivered = Array.isArray(d.delivered) ? d.delivered : [];
+      if (delivered.includes("telegram")) {
+        set("phone-text", "Test sent to Telegram. Check your phone.");
+      } else if (delivered.length) {
+        set("phone-text", "No phone channel configured — delivered by " + delivered.join(", ") + " instead. Add Telegram for phone alerts.");
+      } else {
+        const failed = (d.failed || []).map((f) => f.channel + ": " + f.error).join(" · ");
+        set("phone-text", "Nothing delivered. " + (failed || d.skipped || "No channel configured."));
+      }
+    } catch (err) {
+      set("phone-text", "Test failed: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   tickClock();
   setInterval(tickClock, 1000);

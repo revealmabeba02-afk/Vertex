@@ -55,8 +55,17 @@ function noteWarden(ok, attempts, err) {
   wardenLoggedAt = now;
   const earlier = attempts.filter((a) => !a.startsWith("groq:"));
   const why = earlier.length ? earlier[earlier.length - 1] : "no earlier provider configured";
-  if (ok) logAgentEvent("003", true, "Warden took over — " + why);
-  else logAgentEvent("003", false, "Warden could not answer: " + String(err?.message || why).slice(0, 180));
+  if (ok) {
+    const fromGemini = /gemini/i.test(why);
+    const detail = /429/.test(why)
+      ? "quota 429"
+      : /cooldown/i.test(why)
+      ? "still in quota cooldown"
+      : why;
+    logAgentEvent("003", true, `Took over${fromGemini ? " from Gemini" : ""} — ${detail}. Answering on Groq.`);
+  } else {
+    logAgentEvent("003", false, "Could not answer: " + String(err?.message || why).slice(0, 180));
+  }
 }
 
 const GEMINI_MODEL = (
@@ -274,10 +283,14 @@ async function callGemini({ system, messages, maxTokens, temperature, timeoutMs 
     }
     console.error("AI text error (gemini/" + model + "):", res.status, data?.error?.message || data);
     if (res.status === 404 || res.status === 429 || res.status === 503) {
-      lastError = new Error("Gemini " + res.status);
+      const e = new Error("Gemini " + res.status);
+      e.status = res.status;
+      lastError = e;
       continue;
     }
-    throw new Error(data?.error?.message || "Gemini error " + res.status);
+    const failure = new Error(data?.error?.message || "Gemini error " + res.status);
+    failure.status = res.status;
+    throw failure;
   }
   throw lastError || new Error("No Gemini model answered.");
 }
@@ -334,6 +347,57 @@ async function callAnthropic({ system, messages, maxTokens, temperature, timeout
   return text;
 }
 
+// ---- Provider usage --------------------------------------------------------
+// Counts per process, reset on deploy. Not a replacement for Google's quota
+// dashboard — it is the answer to "is Gemini still being hammered, and how
+// often is it returning 429?" without leaving the page.
+const PROVIDER_USAGE = {
+  opencodeGo: { attempts: 0, ok: 0, fail: 0, statuses: {} },
+  groq: { attempts: 0, ok: 0, fail: 0, statuses: {} },
+  gemini: { attempts: 0, ok: 0, fail: 0, statuses: {} },
+  anthropic: { attempts: 0, ok: 0, fail: 0, statuses: {} },
+  notrack: { attempts: 0, ok: 0, fail: 0, statuses: {} }
+};
+
+function trackProvider(name, ok, err) {
+  const u = PROVIDER_USAGE[name];
+  if (!u) return;
+  u.attempts += 1;
+  if (ok) {
+    u.ok += 1;
+  } else {
+    u.fail += 1;
+    const fromMessage = Number((/(\d{3})/.exec(String(err && err.message ? err.message : "")) || [])[1]) || 0;
+    const code = (err && err.status) || fromMessage;
+    if (code) u.statuses[code] = (u.statuses[code] || 0) + 1;
+  }
+  u.lastAt = new Date().toISOString();
+}
+
+function providerUsage() {
+  return JSON.parse(JSON.stringify(PROVIDER_USAGE));
+}
+
+// ---- Gemini quota cooldown ------------------------------------------------
+// A 429 from the free tier means the day's quota is gone, not that the next
+// call will work. Without this, every answer wasted a request on a provider
+// that could not answer, then fell through — slow and noisy. After a 429
+// Gemini is skipped for 30 minutes; after a 503 or a timeout, for 2 minutes.
+const GEMINI_QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
+const GEMINI_ERROR_COOLDOWN_MS = 2 * 60 * 1000;
+let geminiBlockedUntil = 0;
+
+function geminiCoolingDown() {
+  return Date.now() < geminiBlockedUntil;
+}
+
+function errorStatus(err) {
+  const direct = Number(err && err.status);
+  if (direct) return direct;
+  const m = /(\d{3})/.exec(String(err && err.message ? err.message : ""));
+  return m ? Number(m[1]) : 0;
+}
+
 /**
  * Generate text from whichever provider is configured and willing.
  *
@@ -360,39 +424,65 @@ async function generateText(opts = {}) {
   const attempts = [];
   if (OPENCODE_GO_API_KEY) {
     try {
-      return { text: await callOpenCodeGo(settings), provider: "opencode-go" };
+      const text = await callOpenCodeGo(settings);
+      trackProvider("opencodeGo", true);
+      return { text, provider: "opencode-go" };
     } catch (err) {
+      trackProvider("opencodeGo", false, err);
       attempts.push("opencode-go: " + err.message);
     }
   }
+  // Gemini first while it has quota. After a 429 it is put in a cooldown and
+  // skipped entirely, so a day of exhausted free-tier quota costs one failed
+  // request, not one per answer. When the quota resets, Gemini is tried again
+  // and the free provider comes back automatically.
   if (GEMINI_API_KEY) {
-    try {
-      return { text: await callGemini(settings), provider: "gemini" };
-    } catch (err) {
-      attempts.push("gemini: " + err.message);
+    if (geminiCoolingDown()) {
+      attempts.push("gemini: quota cooldown");
+    } else {
+      try {
+        const text = await callGemini(settings);
+        geminiBlockedUntil = 0;
+        trackProvider("gemini", true);
+        return { text, provider: "gemini" };
+      } catch (err) {
+        trackProvider("gemini", false, err);
+        const status = errorStatus(err);
+        if (status === 429) geminiBlockedUntil = Date.now() + GEMINI_QUOTA_COOLDOWN_MS;
+        else if (status === 503 || !status) geminiBlockedUntil = Date.now() + GEMINI_ERROR_COOLDOWN_MS;
+        attempts.push("gemini: " + err.message);
+      }
     }
   }
   if (GROQ_API_KEY) {
     try {
       const text = await callGroq(settings);
+      trackProvider("groq", true);
       noteWarden(true, attempts);
       return { text, provider: "groq" };
     } catch (err) {
+      trackProvider("groq", false, err);
       attempts.push("groq: " + err.message);
       noteWarden(false, attempts, err);
     }
   }
   if (ANTHROPIC_API_KEY) {
     try {
-      return { text: await callAnthropic(settings), provider: "anthropic" };
+      const text = await callAnthropic(settings);
+      trackProvider("anthropic", true);
+      return { text, provider: "anthropic" };
     } catch (err) {
+      trackProvider("anthropic", false, err);
       attempts.push("anthropic: " + err.message);
     }
   }
   if (NOTRACK_API_KEY) {
     try {
-      return { text: await callNotrack(settings), provider: "notrack" };
+      const text = await callNotrack(settings);
+      trackProvider("notrack", true);
+      return { text, provider: "notrack" };
     } catch (err) {
+      trackProvider("notrack", false, err);
       attempts.push("notrack: " + err.message);
     }
   }
@@ -403,4 +493,4 @@ async function generateText(opts = {}) {
   );
 }
 
-module.exports = { generateText, hasProvider, providerStatus, GEMINI_MODELS };
+module.exports = { generateText, hasProvider, providerStatus, providerUsage, GEMINI_MODELS };
