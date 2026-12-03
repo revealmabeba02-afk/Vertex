@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="ember">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,106 +8,205 @@
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<script>
+  try {
+    var p = localStorage.getItem("vertex-hunters-palette");
+    if (p) document.documentElement.setAttribute("data-palette", p);
+  } catch (e) {}
+</script>
 <style>
-  :root{
-    --bg:#050A12; --panel:#0A1424; --panel2:#0E1B2E; --line:#1A2E4A;
-    --text:#E9F0FF; --dim:#8EA2BF; --faint:#5B7291;
-    --ok:#3FBF8A; --bad:#E25C63; --warn:#E8B44A; --accent:#4C8DFF;
-    --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
-    --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  }
+  /* Ten palettes. One attribute on <html> changes the whole room. */
+  :root, [data-palette="ember"]{--bg:#0B0908;--panel:#14100D;--panel2:#1B1511;--line:#33261D;--text:#F6EFE7;--dim:#BBA998;--faint:#806E5E;--accent:#E8A24A;--ok:#5AC99A;--bad:#E2606A;--warn:#D9B44A}
+  [data-palette="cyan"]{--bg:#050B14;--panel:#0A1624;--panel2:#0E1D30;--line:#1B3350;--text:#E9F3FF;--dim:#8FA8C4;--faint:#5B7291;--accent:#38BDF8;--ok:#3FBF8A;--bad:#E25C63;--warn:#E8B44A}
+  [data-palette="violet"]{--bg:#0A0712;--panel:#130D20;--panel2:#191128;--line:#2E2148;--text:#F1EBFF;--dim:#A99BC4;--faint:#6F6288;--accent:#A78BFA;--ok:#4ADE80;--bad:#FB7185;--warn:#FBBF24}
+  [data-palette="phosphor"]{--bg:#030704;--panel:#08120A;--panel2:#0B180E;--line:#16351F;--text:#E6FFEE;--dim:#86B394;--faint:#4F7359;--accent:#4ADE80;--ok:#22C55E;--bad:#EF4444;--warn:#EAB308}
+  [data-palette="crimson"]{--bg:#0B0607;--panel:#150C0E;--panel2:#1C1013;--line:#3A1D22;--text:#FFECEE;--dim:#C39AA0;--faint:#7E5A60;--accent:#F43F5E;--ok:#34D399;--bad:#F87171;--warn:#F59E0B}
+  [data-palette="teal"]{--bg:#05100F;--panel:#0A1B19;--panel2:#0D2421;--line:#1B3A36;--text:#EAF7F4;--dim:#93B8B1;--faint:#5E807A;--accent:#2DD4BF;--ok:#4ADE80;--bad:#FB7185;--warn:#F59E0B}
+  [data-palette="ice"]{--bg:#07090C;--panel:#0F1319;--panel2:#141A22;--line:#232B36;--text:#F4F7FB;--dim:#9AA7B8;--faint:#66738A;--accent:#E2E8F0;--ok:#4ADE80;--bad:#F87171;--warn:#FBBF24}
+  [data-palette="coral"]{--bg:#060B16;--panel:#0C1829;--panel2:#102036;--line:#1E3552;--text:#EDF3FF;--dim:#93A7C2;--faint:#5E7391;--accent:#FF7A6B;--ok:#3FBF8A;--bad:#E25C63;--warn:#E8B44A}
+  [data-palette="brass"]{--bg:#070C08;--panel:#0F1811;--panel2:#131F15;--line:#243A29;--text:#F0F7EF;--dim:#9CB3A0;--faint:#647A69;--accent:#C9A227;--ok:#4ADE80;--bad:#F87171;--warn:#E8B44A}
+  [data-palette="lime"]{--bg:#080A07;--panel:#11150E;--panel2:#161C12;--line:#2A3320;--text:#F4F8EC;--dim:#A6B394;--faint:#6D7A5D;--accent:#A3E635;--ok:#22C55E;--bad:#F87171;--warn:#FACC15}
+
+  :root{--mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   *{box-sizing:border-box}
   body{margin:0;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;
-       background:radial-gradient(1000px 520px at 50% -12%,#0C1B31 0%,var(--bg) 62%);}
+       background:radial-gradient(1000px 520px at 50% -12%, color-mix(in srgb, var(--accent) 7%, var(--panel)) 0%, var(--bg) 62%);
+       transition:background .25s ease,color .25s ease}
   a{color:inherit}
   .wrap{max-width:1120px;margin:0 auto;padding:18px 16px 64px}
 
-  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.01em}
-  .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(160deg,#12233d,#0a1526);
-        border:1px solid #1f3a5f;display:grid;place-items:center;font-weight:900;color:#9dc1ff}
+  .mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:900;color:var(--accent);
+        background:color-mix(in srgb, var(--accent) 10%, var(--panel2));border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line))}
   .head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;
        padding:9px 13px;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit}
-  .btn:hover{border-color:#2b4d7a}
+  .btn:hover{border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
   .btn--ghost{background:transparent}
 
+  .palettes{display:flex;align-items:center;gap:5px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  .swatch{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.16);cursor:pointer;padding:0}
+  .swatch[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:2px}
+
   h1{font-size:30px;line-height:1.1;margin:2px 0 6px;letter-spacing:-.02em}
-  .sub{color:var(--dim);font-size:14px;line-height:1.55;margin:0 0 22px;max-width:640px}
+  .sub{color:var(--dim);font-size:14px;line-height:1.55;margin:0 0 20px;max-width:660px}
   .sub b{color:var(--text)}
 
-  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:22px}
-  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-align:left;font-family:inherit;color:inherit}
+  button.stat{cursor:pointer;position:relative;transition:border-color .15s ease,transform .15s ease}
+  button.stat:hover{border-color:color-mix(in srgb, var(--accent) 55%, var(--line));transform:translateY(-1px)}
   .stat__k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:600}
   .stat__v{font-size:23px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat__hint{position:absolute;right:10px;top:10px;font-size:9.5px;font-family:var(--mono);color:var(--accent);letter-spacing:.04em}
 
-  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:26px 0 10px}
-  .section-head h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:700}
-  .section-head span{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:22px 0 9px}
+  .section-head h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:700}
+  .section-head span{font-size:11px;color:var(--faint);font-family:var(--mono)}
 
-  .agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px}
-  .agent{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));
-         border:1px solid var(--line);border-left:2px solid #2b4d7a;border-radius:10px;padding:15px 15px 14px;
-         display:flex;flex-direction:column;min-height:190px}
-  .agent.ok{border-left-color:var(--ok)}
-  .agent.bad{border-left-color:var(--bad)}
-  .agent.idle{border-left-color:var(--warn)}
-  .agent__top{display:flex;align-items:center;gap:9px;margin-bottom:3px}
-  .badge{font-family:var(--mono);font-size:10.5px;font-weight:600;color:#a9c8ff;background:#102341;
-         border:1px solid #22406a;border-radius:5px;padding:2px 6px;letter-spacing:.06em}
-  .agent__name{font-size:17px;font-weight:800;letter-spacing:-.01em}
-  .status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;
-          letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
-  .status.ok{color:var(--ok)} .status.bad{color:var(--bad)} .status.idle{color:var(--warn)}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
-  .dot.ok{background:var(--ok);box-shadow:0 0 9px rgba(63,191,138,.75)}
-  .dot.bad{background:var(--bad);box-shadow:0 0 9px rgba(226,92,99,.75)}
-  .dot.idle{background:var(--warn);box-shadow:0 0 9px rgba(232,180,74,.55)}
-  .agent__role{color:var(--dim);font-size:13px;line-height:1.45;margin:2px 0 10px}
-  .agent__meta{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:.01em}
-  .agent__last{margin-top:auto;padding-top:12px;border-top:1px solid #12233c;margin-top:12px;
-               font-size:12.5px;line-height:1.45;color:var(--dim)}
-  .agent__last b{color:var(--text);font-weight:600}
-  .agent__time{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  /* ---- Cockpit ---------------------------------------------------------- */
+  .cockpit{position:relative;height:560px;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    background:
+      radial-gradient(620px 320px at 50% 44%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
+      var(--panel);
+    margin-bottom:12px}
+  .cockpit::before{content:"";position:absolute;inset:0;
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:46px 46px;opacity:.22;
+    -webkit-mask-image:radial-gradient(circle at 50% 44%, #000 38%, transparent 80%);
+    mask-image:radial-gradient(circle at 50% 44%, #000 38%, transparent 80%)}
+  .wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+  .wires line{stroke:var(--line);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:5 9;animation:flow 2.6s linear infinite}
+  .wires line.ok{stroke:var(--ok);opacity:.6}
+  .wires line.bad{stroke:var(--bad);opacity:.85}
+  .wires line.idle{stroke:var(--faint);opacity:.38}
+  @keyframes flow{to{stroke-dashoffset:-28}}
 
-  .chain{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 15px}
+  .core{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:3;display:grid;place-items:center;text-align:center;pointer-events:none}
+  .core__orb{position:relative;width:116px;height:116px;border-radius:50%;display:grid;place-items:center;
+    border:1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+    background:radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%);
+    box-shadow:0 0 44px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 0 26px color-mix(in srgb, var(--accent) 12%, transparent)}
+  .core__orb::before{content:"";position:absolute;inset:-13px;border-radius:50%;
+    border:1px solid color-mix(in srgb, var(--accent) 24%, transparent);animation:ring 3.2s ease-out infinite}
+  .core__orb::after{content:"";position:absolute;inset:-30px;border-radius:50%;
+    border:1px solid color-mix(in srgb, var(--accent) 12%, transparent);animation:ring 3.2s ease-out .9s infinite}
+  @keyframes ring{0%{transform:scale(.92);opacity:.85}70%{opacity:.18}100%{transform:scale(1.16);opacity:0}}
+  .core__sweep{position:absolute;inset:-1px;border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0 296deg, color-mix(in srgb, var(--accent) 65%, transparent) 360deg);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    animation:spin 6.5s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .core__v{font-size:32px;font-weight:900;letter-spacing:.02em;color:var(--text);text-shadow:0 0 26px color-mix(in srgb, var(--accent) 55%, transparent)}
+  .core__label{font-family:var(--mono);font-size:10px;letter-spacing:.24em;color:var(--dim);margin-top:12px}
+  .core__sub{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:4px;letter-spacing:.08em}
+
+  .node{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:4;width:172px;
+    background:color-mix(in srgb, var(--panel2) 94%, transparent);border:1px solid var(--line);border-radius:10px;
+    padding:9px 11px;text-align:left;font-family:inherit;color:inherit;cursor:pointer;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+  .node:hover{border-color:color-mix(in srgb, var(--accent) 55%, var(--line));transform:translate(-50%,-50%) translateY(-2px)}
+  .node.is-selected{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),0 0 24px color-mix(in srgb, var(--accent) 16%, transparent)}
+  .node__top{display:flex;align-items:center;gap:7px}
+  .node__id{font-family:var(--mono);font-size:9.5px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:1px 5px;letter-spacing:.06em}
+  .node__name{font-weight:700;font-size:13px;letter-spacing:-.01em}
+  .node__role{display:block;font-size:10.5px;line-height:1.35;color:var(--faint);margin-top:3px;height:28px;overflow:hidden}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;margin-left:auto}
+  .dot.ok{background:var(--ok);box-shadow:0 0 9px color-mix(in srgb, var(--ok) 75%, transparent)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 9px color-mix(in srgb, var(--bad) 75%, transparent)}
+  .dot.idle{background:var(--warn);box-shadow:0 0 9px color-mix(in srgb, var(--warn) 55%, transparent)}
+
+  .hud{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 15px}
+  .hud__top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .hud__id{font-family:var(--mono);font-size:10.5px;color:var(--accent);border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));border-radius:5px;padding:2px 6px}
+  .hud__name{font-weight:800;font-size:15px}
+  .hud__status{margin-left:auto;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;font-family:var(--mono)}
+  .hud__status.ok{color:var(--ok)} .hud__status.bad{color:var(--bad)} .hud__status.idle{color:var(--warn)}
+  .hud__role{color:var(--dim);font-size:13px;margin-top:6px;line-height:1.45}
+  .hud__meta{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:4px}
+  .hud__last{margin-top:9px;padding-top:9px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px;line-height:1.5}
+  .hud__last b{color:var(--text);font-weight:600}
+
+  /* ---- Chain ------------------------------------------------------------ */
+  .chain{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 14px}
   .chain__row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
   .chip{font-family:var(--mono);font-size:11px;border:1px solid var(--line);background:var(--panel2);
         border-radius:999px;padding:5px 10px;color:var(--faint);white-space:nowrap}
   .chip b{color:var(--dim);font-weight:600}
-  .chip.on{color:#bfe8d6;border-color:rgba(63,191,138,.4);background:rgba(63,191,138,.06)}
-  .chip.on b{color:#dff5ea}
+  .chip.on{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 38%, var(--line));background:color-mix(in srgb, var(--ok) 7%, transparent)}
+  .chip.on b{color:var(--text)}
   .arrow{color:var(--faint);font-size:12px}
   .chain__note{margin:10px 0 0;color:var(--faint);font-size:12px;line-height:1.5}
+  .chain__note b{color:var(--dim)}
 
+  /* ---- Feed ------------------------------------------------------------- */
   .feed{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
   .feed__h{padding:11px 14px;border-bottom:1px solid var(--line);font-size:10.5px;letter-spacing:.12em;
            text-transform:uppercase;color:var(--faint);font-weight:700}
-  .ev{display:grid;grid-template-columns:70px 52px 1fr;gap:10px;padding:10px 14px;border-bottom:1px solid #102039;
+  .ev{display:grid;grid-template-columns:70px 52px 1fr;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);
       font-size:12.5px;align-items:start}
   .ev:last-child{border-bottom:0}
   .ev__t{font-family:var(--mono);color:var(--faint);font-size:10.5px;padding-top:2px}
   .ev__a{font-family:var(--mono);color:var(--dim);font-size:10.5px;padding-top:2px;letter-spacing:.02em}
   .ev__x{color:var(--dim);line-height:1.45}
-  .ev.bad .ev__x{color:#f3b3b7}
+  .ev.bad .ev__x{color:var(--bad)}
   .empty{padding:24px 14px;color:var(--faint);font-size:13px;text-align:center;line-height:1.6}
 
-  .foot{margin-top:22px;color:var(--faint);font-size:11.5px;line-height:1.6}
+  .foot{margin-top:20px;color:var(--faint);font-size:11.5px;line-height:1.6}
   .updated{font-family:var(--mono);font-size:11px;color:var(--faint)}
+
+  /* ---- Users modal ------------------------------------------------------ */
+  .modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px}
+  .modal[hidden]{display:none}
+  .modal__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(4px)}
+  .modal__panel{position:relative;width:min(760px,100%);max-height:82vh;display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.55)}
+  .modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .modal__head h3{margin:0;font-size:15px}
+  .modal__head span{display:block;font-size:11px;color:var(--faint);margin-top:2px;font-weight:400}
+  .modal__close{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:7px;
+    width:32px;height:32px;font-size:18px;line-height:1;cursor:pointer;font-family:inherit}
+  .modal__body{overflow:auto;padding:4px 16px 16px}
+  .u{display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .u:last-child{border-bottom:0}
+  .u__email{font-weight:600;font-size:13.5px;word-break:break-all}
+  .u__paid{font-family:var(--mono);font-size:11px;color:var(--ok);white-space:nowrap}
+  .u__meta{grid-column:1 / -1;font-size:11.5px;color:var(--faint);line-height:1.5}
+  .u__meta b{color:var(--dim);font-weight:500}
+  .modal__note{padding:10px 16px 14px;border-top:1px solid var(--line);color:var(--faint);font-size:11.5px;line-height:1.5}
+  .modal__empty{padding:26px 4px;color:var(--dim);font-size:13px;line-height:1.6}
+  .modal__empty a{color:var(--accent)}
 
   @media (max-width:760px){
     .wrap{padding:14px 12px 52px}
     h1{font-size:26px}
     .sub{font-size:13.5px}
     .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .agents{grid-template-columns:1fr}
-    .agent{min-height:0}
+    .palettes{gap:4px;padding:5px 7px}
+    .swatch{width:12px;height:12px}
+
+    /* The radial map becomes a vertical command stack: core on top, hunters
+       underneath, no wires to misalign. */
+    .cockpit{height:auto;padding:16px 12px 14px;display:flex;flex-direction:column;gap:9px}
+    .cockpit::before{opacity:.12}
+    .wires{display:none}
+    .core{position:static;transform:none;order:-1;margin:4px auto 12px}
+    .core__orb{width:84px;height:84px}
+    .core__v{font-size:24px}
+    .node{position:static;transform:none;width:auto;display:block}
+    .node:hover{transform:none}
+    .node__role{height:auto}
+
     .ev{grid-template-columns:54px 1fr;gap:5px}
     .ev__a{grid-column:2}
     .ev__x{grid-column:1 / -1;font-size:12.5px}
-    .chain__row{gap:6px}
-    .chip{font-size:10.5px;padding:5px 9px}
+    .u{grid-template-columns:1fr}
+    .u__paid{justify-self:start}
   }
 </style>
 </head>
@@ -116,6 +215,7 @@
   <header>
     <div class="brand"><span class="mark">V</span> Vertex Hunters</div>
     <div class="head-actions">
+      <div class="palettes" id="palettes" aria-label="Colour palette"></div>
       <span class="updated" id="updated">connecting…</span>
       <button class="btn btn--ghost" id="refresh" type="button">Refresh</button>
       <a class="btn" href="/admin">Admin</a>
@@ -124,22 +224,73 @@
 
   <h1>All your hunters, one page</h1>
   <p class="sub">
-    Every agent, what it does, when it last ran, and what it actually said.
-    <b>Live runs and real failures only</b> — nothing on this page is generated for display.
+    The brain in the middle, the hunters around it. Click one to read its job and its last run.
+    <b>Live runs and real failures only</b> — nothing here is generated for display.
   </p>
 
   <div class="stats">
-    <div class="stat"><div class="stat__k">Users</div><div class="stat__v" id="s-users">—</div></div>
+    <button class="stat" id="stat-users" type="button" aria-label="View signed-in users">
+      <div class="stat__k">Users</div>
+      <div class="stat__v" id="s-users">—</div>
+      <div class="stat__hint">VIEW EMAILS</div>
+    </button>
     <div class="stat"><div class="stat__k">Paying</div><div class="stat__v" id="s-paying">—</div></div>
     <div class="stat"><div class="stat__k">Revenue</div><div class="stat__v" id="s-rev">—</div></div>
     <div class="stat"><div class="stat__k">Scans (14d)</div><div class="stat__v" id="s-scans">—</div></div>
   </div>
 
   <div class="section-head">
-    <h2>The crew</h2>
+    <h2>The brain and the crew</h2>
     <span id="agent-count"></span>
   </div>
-  <div class="agents" id="agents"></div>
+
+  <div class="cockpit" id="cockpit">
+    <svg class="wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <line id="wire-001" x1="50" y1="44" x2="16" y2="17" />
+      <line id="wire-002" x1="50" y1="44" x2="13" y2="76" />
+      <line id="wire-003" x1="50" y1="44" x2="84" y2="17" />
+      <line id="wire-q2" x1="50" y1="44" x2="87" y2="76" />
+      <line id="wire-q3" x1="50" y1="44" x2="50" y2="88" />
+    </svg>
+
+    <div class="core">
+      <div class="core__orb"><div class="core__sweep"></div><div class="core__v">V</div></div>
+      <div class="core__label">VERTEX · BRAIN</div>
+      <div class="core__sub" id="core-sub">connecting…</div>
+    </div>
+
+    <div class="node" data-agent="001" style="--x:16%;--y:17%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">001</span><span class="node__name">Operator</span><span class="dot idle" data-dot="001"></span></span>
+      <span class="node__role">support · health · money</span>
+    </div>
+    <div class="node" data-agent="002" style="--x:13%;--y:76%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">002</span><span class="node__name">Intel</span><span class="dot idle" data-dot="002"></span></span>
+      <span class="node__role">daily research · 09:00 UTC</span>
+    </div>
+    <div class="node" data-agent="003" style="--x:84%;--y:17%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">003</span><span class="node__name">Warden</span><span class="dot idle" data-dot="003"></span></span>
+      <span class="node__role">backup brain · Groq</span>
+    </div>
+    <div class="node" data-agent="q2" style="--x:87%;--y:76%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">Q2</span><span class="node__name">Assistant</span><span class="dot idle" data-dot="q2"></span></span>
+      <span class="node__role">strategy · drafting</span>
+    </div>
+    <div class="node is-selected" data-agent="q3" style="--x:50%;--y:88%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">Q3</span><span class="node__name">Scan explainer</span><span class="dot idle" data-dot="q3"></span></span>
+      <span class="node__role">answers inside a scan</span>
+    </div>
+  </div>
+
+  <div class="hud" id="hud">
+    <div class="hud__top">
+      <span class="hud__id" id="hud-id">—</span>
+      <span class="hud__name" id="hud-name">Select a hunter</span>
+      <span class="hud__status idle" id="hud-status"></span>
+    </div>
+    <div class="hud__role" id="hud-role">Click any card in the map to see what that hunter does.</div>
+    <div class="hud__meta" id="hud-meta"></div>
+    <div class="hud__last" id="hud-last" hidden></div>
+  </div>
 
   <div class="section-head">
     <h2>How they back each other up</h2>
@@ -147,7 +298,7 @@
   </div>
   <div class="chain">
     <div class="chain__row" id="chain"></div>
-    <p class="chain__note">Green means a key is set, not that the provider is answering — <b>Test API</b> in admin does the live handshake. 003 Warden is the safety net: when Gemini is overloaded, the next question is answered by Groq instead of failing. Paid providers are only reached when the free ones cannot answer.</p>
+    <p class="chain__note">Green means a key is set, not that the provider is answering — <b>Test API</b> in admin does the live handshake. 003 Warden is the safety net: when Gemini is overloaded, the next question is answered by Groq instead of failing.</p>
   </div>
 
   <div class="section-head">
@@ -165,10 +316,35 @@
   </p>
 </div>
 
+<!-- Users drawer: real emails, admin session only. -->
+<div class="modal" id="users-modal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="users-title">
+    <div class="modal__head">
+      <div>
+        <h3 id="users-title">Signed-in users</h3>
+        <span id="users-sub">Real accounts from the database</span>
+      </div>
+      <button class="modal__close" id="users-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal__body" id="users-body"><div class="modal__empty">Loading…</div></div>
+    <div class="modal__note">Only the signed-in admin can load this list. Emails are never shown on the public site.</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/auth-client.js"></script>
 <script>
-(async () => {
+(() => {
   const $ = (id) => document.getElementById(id);
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v == null ? "—" : String(v); };
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
 
   const NAMES = { "001": "Operator", "002": "Intel", "003": "Warden", q2: "Assistant", q3: "Scan explainer" };
   const ORDER = ["001", "002", "003", "q2", "q3"];
@@ -186,6 +362,20 @@
     ["anthropic", "Claude"],
     ["notrack", "NoTrack"]
   ];
+  const PALETTES = [
+    ["ember", "#E8A24A", "Obsidian & Ember"],
+    ["cyan", "#38BDF8", "Midnight Cyan"],
+    ["violet", "#A78BFA", "Royal Violet"],
+    ["phosphor", "#4ADE80", "Terminal Phosphor"],
+    ["crimson", "#F43F5E", "Slate & Crimson"],
+    ["teal", "#2DD4BF", "Deep Teal"],
+    ["ice", "#E2E8F0", "Black & Ice"],
+    ["coral", "#FF7A6B", "Navy & Coral"],
+    ["brass", "#C9A227", "Forest & Brass"],
+    ["lime", "#A3E635", "Graphite & Lime"]
+  ];
+
+  const state = { data: null, selected: "q3" };
 
   function ago(iso) {
     const ms = Date.now() - new Date(iso).getTime();
@@ -200,13 +390,75 @@
   function clock(iso) {
     return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
+  function dateShort(iso) {
+    if (!iso) return "never";
+    return new Date(iso).toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
   }
 
+  // ---- Palette picker -----------------------------------------------------
+  const palettes = $("palettes");
+  PALETTES.forEach(([key, hex, name]) => {
+    const b = el("button", "swatch");
+    b.type = "button";
+    b.style.background = hex;
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.setAttribute("aria-pressed", document.documentElement.getAttribute("data-palette") === key ? "true" : "false");
+    b.addEventListener("click", () => {
+      document.documentElement.setAttribute("data-palette", key);
+      try { localStorage.setItem("vertex-hunters-palette", key); } catch (e) {}
+      palettes.querySelectorAll(".swatch").forEach((s) => s.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true");
+    });
+    palettes.appendChild(b);
+  });
+
+  // ---- Node selection -----------------------------------------------------
+  function select(id) {
+    state.selected = id;
+    document.querySelectorAll(".node").forEach((n) => n.classList.toggle("is-selected", n.dataset.agent === id));
+    renderHud();
+  }
+  document.querySelectorAll(".node").forEach((n) => {
+    n.addEventListener("click", () => select(n.dataset.agent));
+    n.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.dataset.agent); }
+    });
+  });
+
+  function lastFor(id) {
+    const events = (state.data && state.data.events) || [];
+    return events.find((e) => e.agent === id) || null;
+  }
+
+  function renderHud() {
+    const d = state.data || {};
+    const agents = d.agents || {};
+    const id = state.selected;
+    const meta = agents[id] || {};
+    const last = lastFor(id);
+    const status = last ? (last.ok ? "ok" : "bad") : "idle";
+
+    set("hud-id", id.toUpperCase());
+    set("hud-name", NAMES[id] || id);
+    const s = $("hud-status");
+    s.className = "hud__status " + status;
+    s.textContent = last ? (last.ok ? "Last run OK" : "Last run failed") : "Standing by";
+    set("hud-role", meta.role || "");
+    set("hud-meta", meta.schedule || "");
+
+    const box = $("hud-last");
+    box.innerHTML = "";
+    box.hidden = false;
+    if (last) {
+      box.appendChild(el("b", null, clock(last.at) + " · " + ago(last.at) + " — "));
+      box.appendChild(document.createTextNode(last.text));
+    } else {
+      box.textContent = IDLE_TEXT[id] || "Waiting for its first run.";
+    }
+  }
+
+  // ---- Data ---------------------------------------------------------------
   async function load() {
     let data;
     try {
@@ -220,6 +472,7 @@
       $("feed").innerHTML = '<div class="empty">Could not reach the server.</div>';
       return;
     }
+    state.data = data;
 
     if (data.money) {
       set("s-users", data.money.users);
@@ -229,43 +482,26 @@
     }
 
     const events = Array.isArray(data.events) ? data.events : [];
-    const lastFor = (id) => events.find((e) => e.agent === id) || null;
     const agents = data.agents || {};
 
-    const wrap = $("agents");
-    wrap.innerHTML = "";
     ORDER.forEach((id) => {
-      const meta = agents[id] || {};
-      const last = lastFor(id);
-      const state = last ? (last.ok ? "ok" : "bad") : "idle";
-      const card = el("div", "agent " + state);
-
-      const top = el("div", "agent__top");
-      top.appendChild(el("span", "badge", id.toUpperCase()));
-      top.appendChild(el("span", "agent__name", NAMES[id] || id.toUpperCase()));
-      const status = el("span", "status " + state);
-      status.appendChild(el("span", "dot " + state));
-      status.appendChild(el("span", null, last ? (last.ok ? "OK" : "Failed") : "Standing by"));
-      top.appendChild(status);
-      card.appendChild(top);
-
-      card.appendChild(el("div", "agent__role", meta.role || ""));
-      card.appendChild(el("div", "agent__meta", meta.schedule || ""));
-
-      const lastBox = el("div", "agent__last");
-      if (last) {
-        const when = el("span", "agent__time", clock(last.at) + " · " + ago(last.at));
-        lastBox.appendChild(when);
-        lastBox.appendChild(document.createElement("br"));
-        lastBox.appendChild(el("b", null, "Last: "));
-        lastBox.appendChild(document.createTextNode(last.text));
-      } else {
-        lastBox.textContent = IDLE_TEXT[id] || "Waiting for its first run.";
-      }
-      card.appendChild(lastBox);
-      wrap.appendChild(card);
+      const last = events.find((e) => e.agent === id) || null;
+      const st = last ? (last.ok ? "ok" : "bad") : "idle";
+      const dot = document.querySelector('[data-dot="' + id + '"]');
+      if (dot) dot.className = "dot " + st;
+      const wire = $("wire-" + id);
+      if (wire) wire.setAttribute("class", st);
     });
+
+    const active = ORDER.filter((id) => events.some((e) => e.agent === id)).length;
+    set("core-sub", ORDER.length + " hunters · " + active + " with a run");
     set("agent-count", ORDER.length + " hunters");
+    if (!state.data.__selectedOnce) {
+      state.data.__selectedOnce = true;
+      select(events.length ? events[0].agent : "003");
+    } else {
+      renderHud();
+    }
 
     const providers = data.providers || {};
     const chain = $("chain");
@@ -293,8 +529,90 @@
       });
     }
 
-    $("updated").textContent = "updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    set("updated", "updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   }
+
+  // ---- Users drawer -------------------------------------------------------
+  const modal = $("users-modal");
+  const usersBody = $("users-body");
+
+  function openUsers() {
+    modal.hidden = false;
+    loadUsers();
+  }
+  function closeUsers() { modal.hidden = true; }
+
+  async function loadUsers() {
+    usersBody.innerHTML = '<div class="modal__empty">Loading real accounts…</div>';
+    try {
+      if (!window.Auth || !window.Auth.ready) {
+        throw new Error("Sign-in is not available on this page right now.");
+      }
+      const session = await window.Auth.getSession();
+      if (!session || !session.access_token) {
+        usersBody.innerHTML = "";
+        const p = el("div", "modal__empty");
+        p.appendChild(document.createTextNode("No admin session on this browser. "));
+        const a = el("a", null, "Open /admin and sign in");
+        a.href = "/admin";
+        p.appendChild(a);
+        p.appendChild(document.createTextNode(", then reload this page."));
+        usersBody.appendChild(p);
+        return;
+      }
+      const r = await fetch("/api/admin/users", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store"
+      });
+      const d = await r.json().catch(() => null);
+      if (r.status === 403) throw new Error("That account is not the admin.");
+      if (r.status === 503) throw new Error("Accounts are not configured on the server.");
+      if (!r.ok) throw new Error((d && d.error) || "Could not load users.");
+      const users = Array.isArray(d.users) ? d.users : [];
+      renderUsers(users, session.user && session.user.email);
+    } catch (err) {
+      usersBody.innerHTML = "";
+      const p = el("div", "modal__empty");
+      p.appendChild(document.createTextNode(err.message + " "));
+      const a = el("a", null, "Open /admin");
+      a.href = "/admin";
+      p.appendChild(a);
+      usersBody.appendChild(p);
+    }
+  }
+
+  function renderUsers(users, adminEmail) {
+    usersBody.innerHTML = "";
+    const sorted = users.slice().sort((a, b) => {
+      const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return tb - ta;
+    });
+    set("users-sub", sorted.length + " accounts · newest first" + (adminEmail ? " · " + adminEmail : ""));
+
+    if (!sorted.length) {
+      usersBody.appendChild(el("div", "modal__empty", "No users have signed up yet."));
+      return;
+    }
+
+    sorted.forEach((u) => {
+      const row = el("div", "u");
+      row.appendChild(el("div", "u__email", u.email || "(no email)"));
+      const paid = Number(u.paid_usd) || 0;
+      row.appendChild(el("div", "u__paid", paid > 0 ? "$" + paid.toFixed(2) : "free"));
+      const meta = el("div", "u__meta");
+      const name = el("b", null, u.full_name || "no name");
+      meta.appendChild(name);
+      meta.appendChild(document.createTextNode(" · joined " + dateShort(u.created_at) + " · last in " + dateShort(u.last_sign_in_at)));
+      row.appendChild(meta);
+      usersBody.appendChild(row);
+    });
+  }
+
+  $("stat-users").addEventListener("click", openUsers);
+  $("users-close").addEventListener("click", closeUsers);
+  modal.addEventListener("click", (e) => { if (e.target.dataset.close) closeUsers(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeUsers(); });
 
   $("refresh").addEventListener("click", load);
   load();
