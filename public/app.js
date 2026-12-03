@@ -1221,7 +1221,7 @@
       const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
       const side = (firstEntry?.type || "").toLowerCase();
       const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "NO TRADE";
-      const entryLine = firstEntry?.entry || firstEntry?.zone || "—";
+      const entryLine = firstEntry?.entry_zone || firstEntry?.entry || "—";
       const sl = a.stop_loss?.suggestion || "—";
       const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
       const tpLine = targets.length > 0 ? targets.map((t) => t.target).join("  ·  ") : "—";
@@ -1382,7 +1382,7 @@
       const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
       const side = (firstEntry?.type || "").toLowerCase();
       const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "NO TRADE";
-      const entryLine = firstEntry?.entry || firstEntry?.zone || "—";
+      const entryLine = firstEntry?.entry_zone || firstEntry?.entry || "—";
       const sl = a.stop_loss?.suggestion || "—";
       const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
       const tpLine = targets.length > 0 ? targets.map((t) => t.target).join("  ·  ") : "—";
@@ -1624,7 +1624,7 @@
         const bullColor = "#2BE0A6";
         const bearColor = "#FF5F7E";
         const signalColor = side === "long" ? bullColor : side === "short" ? bearColor : "#C0AB96";
-        const entryLine = firstEntry?.entry || firstEntry?.zone || "—";
+        const entryLine = firstEntry?.entry_zone || firstEntry?.entry || "—";
         const sl = a.stop_loss?.suggestion || "—";
         const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
         const tpLine = targets.length > 0 ? targets.map((t) => t.target).join("  ·  ") : "—";
