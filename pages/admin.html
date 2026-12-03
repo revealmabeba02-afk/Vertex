@@ -153,6 +153,29 @@
   .system-alert__text strong { display: block; margin-bottom: 2px; color: var(--text); }
   .system-alert__text span { color: var(--text-dim); }
 
+  /* Global session banner. The per-panel alert only helped if King happened to
+     be on Overview; on the 001 screen the page just looked dead. This sits at
+     the top of every panel and offers the one action that fixes it. */
+  .session-banner {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 18px;
+    background: color-mix(in srgb, var(--accent) 16%, #1A0F03);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 55%, #000);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .session-banner[hidden] { display: none; }
+  .session-banner b { color: var(--accent); }
+  .session-banner .btn { padding: 6px 12px; font-size: 12px; }
+
   /* Wrong-account gate. Same shape as the system alert but calmer (accent,
      not red): nothing is broken, the page is just signed in as the wrong
      person. */
@@ -1151,6 +1174,11 @@
 </head>
 <body>
 
+<div class="session-banner" id="session-expired" hidden>
+  <span><b>Session expired.</b> The PIN unlocked the page, but admin data needs you to sign in again.</span>
+  <a class="btn btn--primary" href="/login?next=/admin">Sign in again</a>
+</div>
+
 
 <header class="topbar">
   <div class="topbar__pill">
@@ -2115,6 +2143,28 @@
     // ready before anything else can possibly run.
     const PLATFORM_NAMES = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook" };
 
+    // Any 401 from an admin endpoint means the token is stale, not that the
+    // server is down. Raise one global banner from every panel instead of
+    // letting 001 look like a dead screen.
+    const showSessionExpired = () => {
+      const el = document.getElementById("session-expired");
+      if (el) el.hidden = false;
+      window.__adminSessionExpired = true;
+    };
+    window.__adminShowSessionExpired = showSessionExpired;
+    if (!window.__adminFetchGuarded) {
+      window.__adminFetchGuarded = true;
+      const baseFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const res = await baseFetch(input, init);
+        try {
+          const url = typeof input === "string" ? input : (input && input.url) || "";
+          if (res.status === 401 && url.indexOf("/api/admin") === 0) showSessionExpired();
+        } catch {}
+        return res;
+      };
+    }
+
     const session = await Auth.getSession();
     if (!session) {
       location.replace("/login?next=/admin");
@@ -2131,6 +2181,7 @@
       try {
         const probe = await fetch("/api/admin/stats", { headers: authHeader, signal: AbortSignal.timeout(10000) });
         if (probe.status === 401) {
+          showSessionExpired();
           // The PIN unlocked the page, but the account token behind every data
           // request has expired. Without this, each panel just sat on
           // "Loading…" forever and the whole admin looked fake.
@@ -4427,7 +4478,11 @@
 
     async function ask(command) {
       const auth = window.__adminAuthHeader;
-      if (!auth) return;
+      if (!auth) {
+        if (window.__adminShowSessionExpired) window.__adminShowSessionExpired();
+        addMsg("Session expired — open /login, sign in as the admin, then come back here.", "");
+        return;
+      }
       const text = String(command || "").trim();
       if (!text) return;
 
