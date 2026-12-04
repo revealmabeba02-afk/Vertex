@@ -3879,6 +3879,29 @@ app.delete("/api/admin/content-posts/:id", requireUser, async (req, res) => {
   }
 });
 
+// Full scan record for the owner. admin_recent_scans() re-checks the admin
+// email inside Postgres; this route also requires the PIN so the PIN and the
+// login stay two separate locks.
+app.get("/api/admin/scans/recent", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) {
+    return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  }
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "This account is not the admin." });
+  }
+  const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+  try {
+    const rows = await supabaseRpc("admin_recent_scans", { p_limit: limit }, req.user.token);
+    res.json({ scans: Array.isArray(rows) ? rows : [] });
+  } catch (err) {
+    console.error("Admin recent scans error:", err.message);
+    res.status(502).json({ error: "Could not load scan history. Has supabase/admin_recent_scans.sql been run?" });
+  }
+});
+
 // Same admin-only pattern as /api/admin/stats, but the actual user list
 // (name, email, signup date). admin_list_users() in Postgres re-checks the
 // admin email independently — see supabase/admin_setup.sql.

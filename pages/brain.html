@@ -614,12 +614,12 @@
     <div class="modal__head">
       <div>
         <h3 id="scans-title">Recent scans</h3>
-        <span id="scans-sub">Live since the last restart</span>
+        <span id="scans-sub">Every recorded scan</span>
       </div>
       <button class="modal__close" id="scans-close" type="button" aria-label="Close">×</button>
     </div>
     <div class="modal__body" id="scans-body"></div>
-    <div class="modal__note">Live view since the last restart. The 14-day total and the bar chart come from the database.</div>
+    <div class="modal__note">Full record from scan_history. Live scans appear as they happen; the 14-day total is from the database.</div>
   </div>
 </div>
 
@@ -957,7 +957,6 @@
       set("s-scans", data.money.scans14);
     }
     renderWeek();
-    if (scansModal && !scansModal.hidden) renderScans();
 
     const events = Array.isArray(data.events) ? data.events : [];
     ORDER.forEach((id) => {
@@ -1242,17 +1241,13 @@
   // ---- Recent scans -------------------------------------------------------
   const scansModal = $("scans-modal");
 
-  function renderScans() {
-    const list = (state.data && state.data.scans) || [];
+  function renderScanRows(list, subtitle, emptyText) {
     const body = $("scans-body");
     if (!body) return;
-    const total = state.data && state.data.money ? state.data.money.scans14 : null;
-    set("scans-sub", list.length + " since restart" + (total != null ? " · " + total + " in 14 days" : ""));
+    set("scans-sub", subtitle);
     body.innerHTML = "";
     if (!list.length) {
-      body.appendChild(
-        el("div", "modal__empty", "No scans since the last restart. The 14-day total is still real; this live feed only covers this process.")
-      );
+      body.appendChild(el("div", "modal__empty", emptyText || "No scans recorded yet."));
       return;
     }
     list.forEach((s) => {
@@ -1261,7 +1256,7 @@
       row.appendChild(el("div", "scan__time", clock(s.at) + " · " + ago(s.at)));
       const meta = el("div", "scan__meta");
       meta.appendChild(el("span", "scan__pair", (s.pair || "—") + " · " + (s.timeframe || "—")));
-      meta.appendChild(document.createTextNode(" · " + (s.source === "image" ? "image" : "pair")));
+      if (s.source) meta.appendChild(document.createTextNode(" · " + (s.source === "image" ? "image" : "pair")));
       if (s.confidence != null) meta.appendChild(document.createTextNode(" · " + s.confidence + "%"));
       meta.appendChild(document.createTextNode(" · "));
       const side = el(
@@ -1276,9 +1271,55 @@
     });
   }
 
+  async function loadScanHistory() {
+    const body = $("scans-body");
+    if (body) body.innerHTML = '<div class="modal__empty">Loading the record…</div>';
+    try {
+      const session = window.Auth ? await window.Auth.getSession().catch(() => null) : null;
+      if (!session || !session.access_token) {
+        set("scans-sub", "Sign in required");
+        if (body) {
+          body.innerHTML =
+            '<div class="modal__empty">Your admin login has expired. <a href="/login?next=/brain">Sign in again</a>, then reopen this.</div>';
+        }
+        return;
+      }
+      const r = await fetch("/api/admin/scans/recent?limit=100", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store"
+      });
+      const d = await r.json().catch(() => null);
+      if (r.status === 401 || r.status === 403) {
+        set("scans-sub", "Sign in required");
+        if (body) {
+          body.innerHTML =
+            '<div class="modal__empty">Admin data needs your login. <a href="/login?next=/brain">Sign in again</a>, then reopen this.</div>';
+        }
+        return;
+      }
+      if (!r.ok) throw new Error((d && d.error) || "Could not load the record.");
+      const rows = (Array.isArray(d.scans) ? d.scans : []).map((x) => ({
+        at: x.created_at,
+        email: x.email,
+        pair: x.pair,
+        timeframe: x.timeframe,
+        bias: x.bias,
+        side: x.signal === "buy" ? "long" : x.signal === "sell" ? "short" : ""
+      }));
+      renderScanRows(rows, rows.length + " scans · full record", "No scans recorded yet. The first customer scan will appear here.");
+    } catch (err) {
+      const live = (state.data && state.data.scans) || [];
+      renderScanRows(
+        live,
+        live.length + " since restart · history unavailable",
+        "No scans since the restart. The full record needs supabase/admin_recent_scans.sql — run it once in Supabase."
+      );
+    }
+  }
+
   function openScans() {
     scansModal.hidden = false;
-    renderScans();
+    loadScanHistory();
   }
   function closeScans() { scansModal.hidden = true; }
 
