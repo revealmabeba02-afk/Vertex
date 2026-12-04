@@ -2299,8 +2299,8 @@
       const statusEl = document.getElementById("sys-status");
       try {
         const [tRes, kRes] = await Promise.all([
-          fetch("/api/admin/truth", { signal: AbortSignal.timeout(15000) }),
-          fetch("/api/admin/key-check", { signal: AbortSignal.timeout(30000) }).catch(() => null)
+          fetch("/api/admin/truth", { headers: window.__adminAuthHeader || {}, signal: AbortSignal.timeout(15000) }),
+          fetch("/api/admin/key-check", { headers: window.__adminAuthHeader || {}, signal: AbortSignal.timeout(30000) }).catch(() => null)
         ]);
         const t = await tRes.json().catch(() => null);
         if (!t || !t.money) throw new Error(t?.note || "no money data");

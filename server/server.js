@@ -39,7 +39,11 @@ function signAdminPinToken(expiresAt) {
 }
 
 function adminPinCookieIsValid(cookieHeader) {
-  if (!ADMIN_PIN) return true; // no PIN configured — gate is off
+  // Fail closed. The old behaviour was `if (!ADMIN_PIN) return true` — a
+  // missing env var silently turned the admin gate off and served the whole
+  // dashboard to anyone who opened /admin. No PIN configured now means no
+  // access, never open access.
+  if (!ADMIN_PIN) return false;
   if (!cookieHeader) return false;
   const match = cookieHeader.match(/(?:^|;\s*)vx_admin_pin=([^;]+)/);
   if (!match) return false;
@@ -1076,9 +1080,12 @@ const KEY_CHECK_PNG =
 let KEY_CHECK_CACHE = { at: 0, data: null };
 const KEY_CHECK_TTL_MS = 5 * 60 * 1000;
 
-app.get("/api/admin/key-check", async (req, res) => {
+app.get("/api/admin/key-check", requireUser, async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "This account is not the admin." });
   }
 
   const fresh = String(req.query.fresh || "") === "1";
@@ -1299,9 +1306,12 @@ app.get("/api/admin/key-check", async (req, res) => {
 // badge — every field is either a number from Postgres or a boolean from the
 // server's own environment. For a live provider handshake use
 // /api/admin/key-check, which spends a real request.
-app.get("/api/admin/truth", async (req, res) => {
+app.get("/api/admin/truth", requireUser, async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "This account is not the admin." });
   }
 
   let money = null;
@@ -1407,9 +1417,12 @@ app.get("/api/sample", async (req, res) => {
 // but a stale ADMIN_EMAIL in the host's environment silently wins, and then the
 // owner gets charged like any customer with no visible reason. PIN-gated, and
 // it never returns a key.
-app.get("/api/admin/whoami", async (req, res) => {
+app.get("/api/admin/whoami", requireUser, async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "This account is not the admin." });
   }
   const asked = String(req.query?.email || "").trim().toLowerCase();
   res.json({
@@ -1436,9 +1449,12 @@ app.get("/brain", (req, res) => {
   sendFreshPage(res, "brain.html");
 });
 
-app.get("/api/brain", async (req, res) => {
+app.get("/api/brain", requireUser, async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "This account is not the admin." });
   }
   const money = await readMoneyUnattended().catch(() => null);
   res.json({
@@ -1486,9 +1502,12 @@ app.get("/api/brain", async (req, res) => {
 // verified fact rather than a key that looks present. PIN-gated; the same door
 // as /brain. Fifteen-second guard so a double tap cannot spam the phone.
 let lastPhoneTestAt = 0;
-app.post("/api/brain/phone-test", async (req, res) => {
+app.post("/api/brain/phone-test", requireUser, async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "This account is not the admin." });
   }
   if (Date.now() - lastPhoneTestAt < 15000) {
     return res.status(429).json({ error: "Wait a few seconds, then try again." });
