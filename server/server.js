@@ -108,9 +108,21 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
     display: grid; place-items: center;
     border: 1px solid rgba(232,162,74,0.35);
     background: radial-gradient(circle at 50% 35%, rgba(232,162,74,0.18), rgba(10,7,5,0.9) 70%);
-    box-shadow: 0 0 34px rgba(232,162,74,0.18);
+    box-shadow: 0 0 42px rgba(232,162,74,0.30), inset 0 0 18px rgba(232,162,74,0.10);
   }
-  .mark svg { width: 38px; height: 38px; display: block; filter: drop-shadow(0 0 8px rgba(232,162,74,0.35)); }
+  .mark svg {
+    width: 38px; height: 38px; display: block;
+    filter: drop-shadow(0 0 9px rgba(232,162,74,0.65)) drop-shadow(0 0 26px rgba(232,162,74,0.28));
+    animation: vglow 3.8s ease-in-out infinite;
+  }
+  @keyframes vglow {
+    0%, 100% {
+      filter: drop-shadow(0 0 8px rgba(232,162,74,0.50)) drop-shadow(0 0 22px rgba(232,162,74,0.20));
+    }
+    50% {
+      filter: drop-shadow(0 0 15px rgba(232,162,74,0.95)) drop-shadow(0 0 40px rgba(232,162,74,0.48));
+    }
+  }
   .eyebrow {
     font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
     font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase;
