@@ -4160,6 +4160,7 @@
           },
           body: JSON.stringify({
             amount,
+            bundle,
             note: `PayPal ${PAYPAL_BUNDLES[bundle]?.label || bundle} · $${amount.toFixed(2)}`
           })
         });

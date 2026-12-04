@@ -2820,11 +2820,31 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
     return res.status(503).json({ error: "PayPal isn't switched on yet — use Binance Pay for now." });
   }
   const orderId = String(req.body?.orderId || "").trim();
+  const bundle = String(req.body?.bundle || "").trim();
   const note = String(req.body?.note || "").trim().slice(0, 300);
   // The amount is what the buyer was shown on their own screen. It is a hint
   // for King to check against PayPal, never a source of truth — nothing is
   // credited from this request.
   const shownAmount = Number(req.body?.amount);
+  // Create a real pending order for the bundle. Before this, a PayPal claim
+  // only wrote a support ticket, so it never appeared in Pending payments and
+  // there was no "Mark as paid" button to credit. The order amount comes from
+  // Postgres, not the client, so the buyer cannot edit the price.
+  let claimOrder = null;
+  if (bundle) {
+    try {
+      claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+    } catch (err) {
+      console.error("PayPal claim order failed:", err.message);
+    }
+  }
+  const orderRef = (claimOrder && claimOrder.id) || orderId || "";
+  const orderAmount =
+    claimOrder && Number.isFinite(Number(claimOrder.amount_usd))
+      ? Number(claimOrder.amount_usd)
+      : Number.isFinite(shownAmount) && shownAmount > 0
+      ? shownAmount
+      : null;
   try {
     notify({
       title: "001: PayPal payment claimed",
@@ -2832,11 +2852,13 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
         "Someone says they paid with PayPal.",
         "",
         `Account: ${req.user.email}`,
-        orderId ? `Order: ${orderId}` : "Order: not specified",
-        Number.isFinite(shownAmount) && shownAmount > 0 ? `They say they sent: $${shownAmount.toFixed(2)}` : "",
+        orderRef ? `Order: ${orderRef}` : "Order: not created — check the bundle",
+        orderAmount ? `Amount: $${orderAmount.toFixed(2)}` : "",
         note ? `Their note: ${note}` : "",
         "",
-        "Check PayPal, then confirm the order in /admin so the credits are added.",
+        orderRef
+          ? "Check PayPal, then Mark as paid in /admin → Pending payments so the credits are added."
+          : "Check PayPal, then add the credits from /admin. The order could not be created automatically.",
         SELF_URL + "/admin"
       ].filter(Boolean).join("\n")
     }).catch((err) => console.error("PayPal claim notice failed:", err.message));
@@ -2849,17 +2871,22 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
         p_message:
           "PAYPAL PAYMENT CLAIM\n" +
           `Account: ${req.user.email}\n` +
-          (orderId ? `Order: ${orderId}\n` : "") +
-          (Number.isFinite(shownAmount) && shownAmount > 0 ? `Amount shown: $${shownAmount.toFixed(2)}\n` : "") +
+          (orderRef ? `Order: ${orderRef}\n` : "") +
+          (orderAmount ? `Amount: $${orderAmount.toFixed(2)}\n` : "") +
           (note ? `Buyer note: ${note}\n` : "") +
-          "Check PayPal, then add the credits from /admin."
+          (orderRef
+            ? "Order is in /admin → Pending payments. Check PayPal, then Mark as paid."
+            : "Order was not created. Add the credits manually from /admin.")
       },
       req.user.token
     ).catch((err) => console.error("PayPal claim ticket failed:", err.message));
 
     res.json({
       ok: true,
-      message: "Thanks — the owner has been told. Credits are usually added within a few hours once the payment is checked."
+      orderId: orderRef || null,
+      message: orderRef
+        ? "Claim received and the order is in Pending payments. Credits are added as soon as the owner confirms the payment — usually the same day."
+        : "Claim received. The owner has been told; credits are added once the payment is checked."
     });
   } catch (err) {
     console.error("PayPal claim error:", err.message);

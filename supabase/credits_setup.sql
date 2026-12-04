@@ -88,7 +88,7 @@ $$;
 revoke all on function public.my_credit_balance() from public;
 grant execute on function public.my_credit_balance() to authenticated;
 
--- Starts a new order for one of the three bundles. Price and scan count are
+-- Starts a new order for one of the four bundles. Price and scan count are
 -- fixed here, never taken from the client, so nobody can order "150 scans
 -- for $0.01" by editing a request.
 create or replace function public.create_credit_order(p_bundle text)
@@ -106,7 +106,9 @@ begin
     raise exception 'Not authenticated';
   end if;
 
-  if p_bundle = 'starter' then
+  if p_bundle = 'quick' then
+    v_scans := 10; v_amount := 4.99;
+  elsif p_bundle = 'starter' then
     v_scans := 20; v_amount := 8.99;
   elsif p_bundle = 'trader' then
     v_scans := 60; v_amount := 12.99;
