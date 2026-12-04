@@ -299,21 +299,21 @@
       <p class="lsection__lede">The four things every trader wants to know before signing up.</p>
     </div>
     <div style="max-width: 780px; margin: 0 auto; display: grid; gap: 10px;">
-      <details class="settings-card" style="padding: 16px 20px;">
-        <summary style="cursor: pointer; font-weight: 700;">Is this financial advice?</summary>
-        <p style="margin: 10px 0 0; color: var(--text-dim);">No. Vertex gives a technical read from live price bars — bias, structure, levels, a plan. The confidence figure shows how well the plan and the higher timeframes line up. It is not a win rate, a promise, or a recommendation to trade.</p>
+      <details class="settings-card faq-item" open>
+        <summary>Is this financial advice?</summary>
+        <p>No. Vertex gives a technical read from live price bars — bias, structure, levels, a plan. The confidence figure shows how well the plan and the higher timeframes line up. It is not a win rate, a promise, or a recommendation to trade.</p>
       </details>
-      <details class="settings-card" style="padding: 16px 20px;">
-        <summary style="cursor: pointer; font-weight: 700;">What happens if a scan fails?</summary>
-        <p style="margin: 10px 0 0; color: var(--text-dim);">Nothing is charged. A failed scan is refunded automatically — the free scan or the credit goes straight back to your account.</p>
+      <details class="settings-card faq-item">
+        <summary>What happens if a scan fails?</summary>
+        <p>Nothing is charged. A failed scan is refunded automatically — the free scan or the credit goes straight back to your account.</p>
       </details>
-      <details class="settings-card" style="padding: 16px 20px;">
-        <summary style="cursor: pointer; font-weight: 700;">Which pairs and timeframes?</summary>
-        <p style="margin: 10px 0 0; color: var(--text-dim);">Major forex pairs, metals (Gold, Silver) and indices (US30, NAS100), from 1 minute up to weekly. Type any symbol you trade.</p>
+      <details class="settings-card faq-item">
+        <summary>Which pairs and timeframes?</summary>
+        <p>Major forex pairs, metals (Gold, Silver) and indices (US30, NAS100), from 1 minute up to weekly. Type any symbol you trade.</p>
       </details>
-      <details class="settings-card" style="padding: 16px 20px;">
-        <summary style="cursor: pointer; font-weight: 700;">Do I need to connect my broker?</summary>
-        <p style="margin: 10px 0 0; color: var(--text-dim);">No. Nothing to install, no account linking. Open the site, pick a pair, read the result. Broker connection is optional and separate.</p>
+      <details class="settings-card faq-item">
+        <summary>Do I need to connect my broker?</summary>
+        <p>No. Nothing to install, no account linking. Open the site, pick a pair, read the result. Broker connection is optional and separate.</p>
       </details>
     </div>
   </section>
@@ -413,6 +413,17 @@
       if (callEl) callEl.dataset.call = String(s.call || "").toLowerCase();
     } catch {}
   })();
+
+  // One answer at a time, so the FAQ stays short and the open item is obvious.
+  const faqItems = [...document.querySelectorAll("#faq details")];
+  faqItems.forEach((item) => {
+    item.addEventListener("toggle", () => {
+      if (!item.open) return;
+      faqItems.forEach((other) => {
+        if (other !== item) other.open = false;
+      });
+    });
+  });
 </script><a class="dm-fab" href="https://wa.me/27679146550?text=Hi%20Vertex%20%E2%80%94%20I%20have%20a%20question" target="_blank" rel="noopener" aria-label="Message Vertex on WhatsApp">
   <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.2s-.8 1-.9 1.1c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.3-.4.1-.2 0-.4 0-.5C10.4 9 10 8 9.8 7.6c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-1 1-1 2.3 0 1.4 1 2.7 1.1 2.9.1.2 2 3 4.8 4.2.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4z"/><path d="M12 2a10 10 0 00-8.5 15.2L2 22l4.9-1.5A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.1l-.3-.2-3 1 1-2.9-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
   <span class="dm-fab__label">Message us</span>

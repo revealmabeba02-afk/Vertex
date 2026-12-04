@@ -456,6 +456,48 @@
   color: var(--text-faint);
 }
 
+/* Landing FAQ: native details, styled so it is obviously interactive. */
+.faq-item {
+  margin-top: 0 !important;
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--accent);
+  flex: none;
+}
+.faq-item[open] summary::after { content: "−"; }
+.faq-item summary:hover { color: var(--accent); }
+.faq-item:hover,
+.faq-item[open] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: 0 0 30px -16px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.faq-item p {
+  margin: 0;
+  padding: 0 20px 18px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
 @media (max-width: 900px) {
   .tiers { grid-template-columns: 1fr; max-width: 440px; gap: 22px; }
   .tier--featured { order: -1; }

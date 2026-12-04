@@ -2842,6 +2842,60 @@ html.lightbox-open body { overflow: hidden; }
   color: var(--text-dim);
 }
 
+/* Phone layout: an email plus an action button on one line is what pushed the
+   Settings card past the screen edge. Let the row wrap, let the text break, and
+   never let the card be wider than the phone. */
+@media (max-width: 700px) {
+  .settings {
+    width: 100%;
+    max-width: 540px;
+    box-sizing: border-box;
+  }
+  .settings-card {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .settings-row {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px;
+  }
+  .settings-row > div:first-child {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .settings-row .btn,
+  .settings-row .scan-btn {
+    max-width: 100%;
+    margin-left: auto;
+    white-space: normal;
+  }
+  .settings-row--column .btn,
+  .settings-row--column .scan-btn {
+    margin-left: 0;
+  }
+  .settings-row__title,
+  .settings-row__desc {
+    overflow-wrap: anywhere;
+  }
+  .settings-actions {
+    padding: 4px 16px 18px;
+  }
+  .settings-inline-form {
+    padding: 0 16px 18px;
+  }
+  .settings-card__head {
+    padding: 16px 16px 12px;
+  }
+  .settings-note {
+    padding: 12px 16px 16px;
+  }
+  .settings .lsection__head,
+  .settings p {
+    max-width: 100%;
+  }
+}
+
 .theme-switch {
   position: relative;
   flex: 0 0 auto;
