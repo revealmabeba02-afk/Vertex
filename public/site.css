@@ -350,6 +350,18 @@
   background: color-mix(in srgb, var(--panel) 68%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+
+.tier:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    color-mix(in srgb, var(--panel) 78%, transparent);
+  box-shadow:
+    0 30px 80px -46px color-mix(in srgb, var(--accent) 60%, transparent),
+    0 0 34px -12px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .tier--featured {
@@ -358,6 +370,17 @@
     radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
     color-mix(in srgb, var(--panel) 80%, transparent);
   box-shadow: 0 40px 100px -50px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.tier--featured:hover {
+  box-shadow:
+    0 40px 110px -50px color-mix(in srgb, var(--accent) 75%, transparent),
+    0 0 46px -12px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tier { transition: none; }
+  .tier:hover { transform: none; }
 }
 
 .tier__badge {
