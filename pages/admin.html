@@ -46,6 +46,33 @@
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
   }
+  .stat-card--link {
+    position: relative;
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .stat-card--link::after {
+    content: "↗";
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+  .stat-card--link:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 26px -14px color-mix(in srgb, var(--accent) 70%, transparent);
+    transform: translateY(-1px);
+  }
+  .stat-card--link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .stat-card__label {
     font-size: 12.5px;
     color: var(--text-dim);
@@ -1660,11 +1687,11 @@
          endpoints, so it works even when the login session has expired. -->
     <div style="margin-top: 18px;">
       <div class="admin-stats" id="sys-stats" style="margin-top: 0;">
-        <div class="stat-card"><div class="stat-card__label">Users</div><div class="stat-card__value" id="sys-users">—</div></div>
-        <div class="stat-card"><div class="stat-card__label">Paying</div><div class="stat-card__value" id="sys-paying">—</div></div>
-        <div class="stat-card"><div class="stat-card__label">Revenue</div><div class="stat-card__value" id="sys-revenue">—</div></div>
-        <div class="stat-card"><div class="stat-card__label">Scans (14d)</div><div class="stat-card__value" id="sys-scans">—</div></div>
-        <div class="stat-card"><div class="stat-card__label">Pending orders</div><div class="stat-card__value" id="sys-pending">—</div></div>
+        <button type="button" class="stat-card stat-card--link" data-goto="users"><div class="stat-card__label">Users</div><div class="stat-card__value" id="sys-users">—</div></button>
+        <button type="button" class="stat-card stat-card--link" data-goto="buyers"><div class="stat-card__label">Paying</div><div class="stat-card__value" id="sys-paying">—</div></button>
+        <button type="button" class="stat-card stat-card--link" data-goto="money"><div class="stat-card__label">Revenue</div><div class="stat-card__value" id="sys-revenue">—</div></button>
+        <button type="button" class="stat-card stat-card--link" data-goto="analytics"><div class="stat-card__label">Scans (14d)</div><div class="stat-card__value" id="sys-scans">—</div></button>
+        <button type="button" class="stat-card stat-card--link" data-goto="orders"><div class="stat-card__label">Pending orders</div><div class="stat-card__value" id="sys-pending">—</div></button>
       </div>
       <div style="margin-top: 14px;">
         <div class="users-card__head" style="padding: 0 0 6px;">AI providers</div>
@@ -2005,6 +2032,17 @@
         showPanel(name);
         history.replaceState(null, "", "#" + name);
         link.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    // The 001 stat cards are shortcuts too: Users, Paying, Revenue, Scans and
+    // Pending all open their panel instead of sitting there looking clickable.
+    document.querySelectorAll(".stat-card--link[data-goto]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const name = card.getAttribute("data-goto");
+        showPanel(name);
+        history.replaceState(null, "", "#" + name);
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
