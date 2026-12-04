@@ -69,44 +69,136 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0B0908" />
 <title>Admin · Vertex Chart Scanner</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: #06100B; color: #EAF7F0;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+    background:
+      radial-gradient(900px 520px at 50% -10%, rgba(232,162,74,0.14), transparent 62%),
+      radial-gradient(700px 420px at 85% 110%, rgba(232,162,74,0.06), transparent 70%),
+      #0B0908;
+    color: #F6EFE7;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(232,162,74,0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,162,74,0.055) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(circle at 50% 42%, #000 30%, transparent 78%);
+    mask-image: radial-gradient(circle at 50% 42%, #000 30%, transparent 78%);
   }
   .card {
-    width: 100%; max-width: 340px; padding: 32px 28px; border-radius: 18px;
-    border: 1px solid #1E3A2C; background: #0B1A13;
+    position: relative; width: 100%; max-width: 380px; padding: 34px 30px 26px;
+    border-radius: 18px; border: 1px solid #33261D;
+    background: linear-gradient(180deg, #17110C 0%, #100C09 100%);
+    box-shadow: 0 34px 90px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.045);
     text-align: center;
   }
-  h1 { font-size: 18px; margin: 0 0 6px; }
-  p { margin: 0 0 22px; font-size: 13.5px; color: #8FA89B; }
+  .mark {
+    width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 16px;
+    display: grid; place-items: center;
+    border: 1px solid rgba(232,162,74,0.35);
+    background: radial-gradient(circle at 50% 35%, rgba(232,162,74,0.18), rgba(10,7,5,0.9) 70%);
+    box-shadow: 0 0 34px rgba(232,162,74,0.18);
+  }
+  .mark svg { width: 38px; height: 38px; display: block; filter: drop-shadow(0 0 8px rgba(232,162,74,0.35)); }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    font-size: 9px; letter-spacing: 0.28em; text-transform: uppercase;
+    color: #E8A24A; margin-bottom: 8px;
+  }
+  h1 { font-size: 21px; letter-spacing: -0.02em; margin: 0 0 6px; font-weight: 800; }
+  p { margin: 0 0 22px; font-size: 13px; line-height: 1.55; color: #BBA998; }
   input {
-    width: 100%; font-size: 22px; letter-spacing: 6px; text-align: center;
-    padding: 14px 10px; border-radius: 10px; border: 1px solid #2A4B3A;
-    background: #0E2118; color: #EAF7F0; margin-bottom: 14px;
+    width: 100%; font-size: 20px; letter-spacing: 8px; text-align: center;
+    padding: 14px 12px; border-radius: 10px; border: 1px solid #3B2B1F;
+    background: #0B0908; color: #F6EFE7; margin-bottom: 12px;
+    font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  input:focus { outline: none; border-color: #4FE3A0; }
+  input::placeholder { color: #5E4C3C; letter-spacing: 6px; }
+  input:focus {
+    outline: none; border-color: #E8A24A;
+    box-shadow: 0 0 0 4px rgba(232,162,74,0.14);
+  }
   button {
-    width: 100%; padding: 12px; border-radius: 10px; border: none;
-    background: #4FE3A0; color: #06281A; font-weight: 700; font-size: 15px; cursor: pointer;
+    width: 100%; padding: 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14);
+    background: linear-gradient(180deg, #F2B863 0%, #E8A24A 55%, #D18C34 100%);
+    color: #1A0F03; font-weight: 800; font-size: 14.5px; cursor: pointer;
+    font-family: inherit; letter-spacing: 0.01em;
+    box-shadow: 0 10px 26px rgba(232,162,74,0.22), inset 0 1px 0 rgba(255,255,255,0.35);
+    transition: filter 0.15s ease, transform 0.05s ease;
   }
+  button:hover { filter: brightness(1.05); }
+  button:active { transform: translateY(1px); }
   button:disabled { opacity: 0.6; cursor: default; }
-  .err { color: #E25C63; font-size: 13px; margin-top: 12px; min-height: 16px; }
+  .err { color: #E2606A; font-size: 12.5px; margin-top: 12px; min-height: 17px; line-height: 1.4; }
+  .foot {
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid #241A13;
+    font-size: 11px; line-height: 1.6; color: #806E5E;
+  }
+  .foot a { color: #BBA998; text-decoration: none; }
+  .foot a:hover { color: #E8A24A; }
+  @media (max-width: 420px) {
+    .card { padding: 28px 20px 22px; }
+    h1 { font-size: 19px; }
+  }
 </style>
 </head>
 <body>
   <form class="card" id="pin-form">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="lk-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFF3E2" />
+            <stop offset="35%" stop-color="#E8A24A" />
+            <stop offset="70%" stop-color="#7A4A1F" />
+            <stop offset="100%" stop-color="#E8A24A" />
+          </linearGradient>
+          <linearGradient id="lk-steel" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="45%" stop-color="#D7DEE0" />
+            <stop offset="60%" stop-color="#8E9A9D" />
+            <stop offset="100%" stop-color="#C7D1D3" />
+          </linearGradient>
+          <linearGradient id="lk-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFD9A0" />
+            <stop offset="35%" stop-color="#E8A24A" />
+            <stop offset="75%" stop-color="#C9822F" />
+            <stop offset="100%" stop-color="#8A5320" />
+          </linearGradient>
+          <radialGradient id="lk-bg" cx="50%" cy="35%" r="75%">
+            <stop offset="0%" stop-color="#1A120C" />
+            <stop offset="100%" stop-color="#050302" />
+          </radialGradient>
+          <clipPath id="lk-clip"><rect x="6" y="6" width="188" height="188" rx="42" /></clipPath>
+        </defs>
+        <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#lk-bg)" />
+        <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#lk-ring)" stroke-width="6" />
+        <g clip-path="url(#lk-clip)">
+          <path d="M56,50 L100,152" fill="none" stroke="url(#lk-steel)" stroke-width="24" stroke-linecap="round" />
+          <path d="M100,152 L144,50" fill="none" stroke="url(#lk-gold)" stroke-width="24" stroke-linecap="round" />
+        </g>
+      </svg>
+    </div>
+    <div class="eyebrow">The King's door</div>
     <h1>Admin access</h1>
-    <p>Enter the PIN to continue.</p>
-    <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="12" autofocus />
+    <p>Enter your PIN to open the control room.</p>
+    <label class="sr-only" for="pin-input" style="position:absolute;left:-9999px;">PIN</label>
+    <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="12" autofocus aria-label="Admin PIN" />
     <button type="submit" id="pin-submit">Unlock</button>
-    <div class="err" id="pin-err"></div>
+    <div class="err" id="pin-err" role="status" aria-live="polite"></div>
+    <div class="foot">PIN is separate from your login. <a href="/">Back to site</a></div>
   </form>
   <script>
     var form = document.getElementById("pin-form");
@@ -117,6 +209,7 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
       e.preventDefault();
       err.textContent = "";
       btn.disabled = true;
+      btn.textContent = "Opening…";
       try {
         var res = await fetch("/api/admin/unlock", {
           method: "POST",
@@ -130,9 +223,10 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
         var data = await res.json().catch(function () { return {}; });
         err.textContent = data.error || "Wrong PIN.";
       } catch (e2) {
-        err.textContent = "Something went wrong. Try again.";
+        err.textContent = "Could not reach the server. Try again.";
       }
       btn.disabled = false;
+      btn.textContent = "Unlock";
       input.value = "";
       input.focus();
     });
