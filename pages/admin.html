@@ -1032,6 +1032,42 @@
   }
   .command-main .admin-stats { margin-top: 18px; }
 
+  /* A back door that never scrolls away. The topbar already has one on
+     desktop; on a phone in landscape that bar can be off-screen, so this pill
+     stays fixed at the bottom-left. */
+  .admin-back {
+    display: none;
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    z-index: 70;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--border));
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    color: var(--accent);
+    text-decoration: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px -14px rgba(0,0,0,0.7);
+  }
+  .admin-back:hover { border-color: var(--accent); }
+
+  /* Landscape phones and small tablets get the desktop admin until 760px.
+     This middle step keeps the 001 panel readable without waiting for portrait. */
+  @media (max-width: 1100px) {
+    .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ops-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #sys-providers > div { flex-wrap: wrap; word-break: break-word; }
+    .ops-hero__state { flex: 1 1 100%; order: 3; }
+    .ops-quick { flex-wrap: wrap; }
+    .admin-back { display: inline-flex; }
+  }
+
   /* Every clickable thing in the admin area gets a consistent glow + lift
      on hover, so it reads as "this is alive, touch it" — per King's ask
      that "everything I wanna touch must glow". Scoped to .command-main so
@@ -1100,6 +1136,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
+    .ops-facts { grid-template-columns: 1fr; }
     .stat-card { padding: 12px; }
     .stat-card__value { font-size: 20px; }
 
@@ -1173,6 +1210,8 @@
 </style>
 </head>
 <body>
+
+<a class="admin-back" href="/app" aria-label="Back to scanner">← Scanner</a>
 
 <div class="session-banner" id="session-expired" hidden>
   <span><b>Session expired.</b> The PIN unlocked the page, but admin data needs you to sign in again.</span>
