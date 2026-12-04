@@ -59,6 +59,49 @@ function adminPinCookieIsValid(cookieHeader) {
   }
 }
 
+// --- Hidden admin entry ----------------------------------------------------
+// The PIN protects the door; this hides the door. /admin and /brain return 404
+// to anyone without the entry cookie, and the only way to get that cookie is
+// the private path below. Set ADMIN_ENTRY_KEY to one long random segment
+// (letters, numbers, dashes). If it is not set, the admin stays closed — a
+// missing secret must never mean open access.
+const ADMIN_ENTRY_KEY = (process.env.ADMIN_ENTRY_KEY || "").trim().replace(/^\/+|\/+$/g, "");
+const ADMIN_ENTRY_COOKIE = "vx_admin_entry";
+const ADMIN_ENTRY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function signEntryToken(expiresAt) {
+  const hmac = crypto
+    .createHmac("sha256", (ADMIN_PIN || "no-pin-set") + ":entry")
+    .update(String(expiresAt))
+    .digest("hex");
+  return `${expiresAt}.${hmac}`;
+}
+
+function entryCookieIsValid(cookieHeader) {
+  if (!ADMIN_ENTRY_KEY) return false;
+  if (!cookieHeader) return false;
+  const match = cookieHeader.match(/(?:^|;\s*)vx_admin_entry=([^;]+)/);
+  if (!match) return false;
+  const value = decodeURIComponent(match[1]);
+  const [expiresAtStr, hmac] = value.split(".");
+  const expiresAt = Number(expiresAtStr);
+  if (!expiresAt || !hmac || Date.now() > expiresAt) return false;
+  const expected = signEntryToken(expiresAt);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(value), Buffer.from(expected));
+  } catch {
+    return false;
+  }
+}
+
+function adminEntryOpen(req) {
+  return Boolean(ADMIN_ENTRY_KEY) && entryCookieIsValid(req.headers.cookie);
+}
+
+function denyAdmin(res) {
+  res.status(404).type("text").send("Not found");
+}
+
 const adminPinLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 10,
@@ -1061,6 +1104,7 @@ app.get("/status", (req, res) => sendFreshPage(res, "status.html"));
 app.get("/mentorship", (req, res) => sendFreshPage(res, "mentorship.html"));
 app.get("/maintenance", (req, res) => sendFreshPage(res, "maintenance.html"));
 app.get("/admin", (req, res) => {
+  if (!adminEntryOpen(req)) return denyAdmin(res);
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     res.set("Cache-Control", "no-store");
     return res.type("html").send(ADMIN_PIN_LOCK_HTML);
@@ -1076,6 +1120,7 @@ function pinMatches(given, candidate) {
 }
 
 app.post("/api/admin/unlock", adminPinLimiter, (req, res) => {
+  if (!adminEntryOpen(req)) return denyAdmin(res);
   if (!ADMIN_PIN) return res.status(400).json({ error: "No admin PIN is configured." });
   const pin = String((req.body && req.body.pin) || "").trim();
   const ok = pinMatches(pin, ADMIN_PIN) || pinMatches(pin, ADMIN_PIN_BACKUP);
@@ -1472,6 +1517,7 @@ app.get("/api/admin/whoami", requireUser, async (req, res) => {
 // too: when 003 takes over from a dead provider, that shows up here with its
 // own node. See that module for why it is deliberately not persisted.
 app.get("/brain", (req, res) => {
+  if (!adminEntryOpen(req)) return denyAdmin(res);
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     res.set("Cache-Control", "no-store");
     return res.type("html").send(ADMIN_PIN_LOCK_HTML);
@@ -5904,6 +5950,34 @@ if ((process.env.OPS_AGENT_ENABLED || "true") !== "false" && opsAgent.renderRead
 
 // Unknown API routes get JSON; unknown pages go back to the landing page.
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
+
+// The hidden door. Only this exact path sets the entry cookie; /admin and
+// /brain stay 404 for everyone else. One path segment, compared in constant
+// time, no redirect from anywhere public.
+app.get("/:entryKey", (req, res, next) => {
+  if (!ADMIN_ENTRY_KEY) return next();
+  const given = String(req.params.entryKey || "");
+  let ok = false;
+  try {
+    ok =
+      given.length === ADMIN_ENTRY_KEY.length &&
+      crypto.timingSafeEqual(Buffer.from(given), Buffer.from(ADMIN_ENTRY_KEY));
+  } catch {
+    ok = false;
+  }
+  if (!ok) return next();
+  const expiresAt = Date.now() + ADMIN_ENTRY_MAX_AGE_MS;
+  const token = signEntryToken(expiresAt);
+  res.set("Cache-Control", "no-store");
+  res.set(
+    "Set-Cookie",
+    `${ADMIN_ENTRY_COOKIE}=${encodeURIComponent(token)}; Max-Age=${Math.floor(ADMIN_ENTRY_MAX_AGE_MS / 1000)}; Path=/; HttpOnly; SameSite=Lax${
+      req.secure ? "; Secure" : ""
+    }`
+  );
+  res.redirect(302, "/admin");
+});
+
 app.get("*", (req, res) => res.redirect("/"));
 
 // Last resort, so an unexpected error returns JSON rather than an HTML stack trace.
@@ -5921,6 +5995,13 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`Vertex Chart Scanner running at http://localhost:${PORT}`);
   console.log(`Using provider: FXSynapse AI (${FXSYNAPSE_BASE_URL})`);
+  if (!ADMIN_ENTRY_KEY) {
+    console.warn(
+      "Admin entry: ADMIN_ENTRY_KEY is not set — /admin and /brain return 404. Set a long random segment in Render to open the hidden door."
+    );
+  } else {
+    console.log("Admin entry: hidden entry configured; /admin and /brain are 404 without it.");
+  }
   watcher.start();
 });
 
