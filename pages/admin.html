@@ -1328,6 +1328,7 @@
   <a href="#overview" data-panel-link="overview" title="Overview">Overview</a>
   <a href="#money" data-panel-link="money" title="Revenue">Money</a>
   <a href="#users" data-panel-link="users" title="Users">Users</a>
+  <a href="#inbox" data-panel-link="inbox" title="Outreach inbox">Inbox</a>
   <a href="#orders" data-panel-link="orders" title="Pending payments">Payments</a>
   <a href="#support" data-panel-link="support" title="Support">Support</a>
 
@@ -1817,7 +1818,10 @@
 
 <div class="command-panel" data-panel="users">
   <div class="users-card" id="sec-users">
-    <div class="users-card__head">Users</div>
+    <div class="users-card__head" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      Users
+      <a href="#inbox" data-panel-link="inbox" style="font-size:12.5px;color:var(--accent);text-decoration:none;">Outreach inbox →</a>
+    </div>
     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
       <input type="text" id="users-filter" class="input" placeholder="Filter by name or email…" style="flex: 1 1 220px; margin-bottom: 0;">
       <select id="users-activity-filter" class="input" style="flex: 0 1 200px; margin-bottom: 0;">
@@ -1856,13 +1860,22 @@
       <div class="users-empty" id="users-empty">Loading…</div>
     </div>
 
-    <div class="first-scan" id="first-scan-card" hidden>
-      <div class="first-scan__head">Never scanned <span id="first-scan-count"></span></div>
-      <div id="first-scan-list"></div>
-      <p class="first-scan__note">001 found them and wrote the message. You press send — the agents never contact customers.</p>
-    </div>
   </div>
 
+</div>
+
+<div class="command-panel" data-panel="inbox">
+  <div class="users-card" id="sec-inbox">
+    <div class="users-card__head">Outreach inbox</div>
+    <p class="users-card__sub" style="margin: -8px 0 14px; color: var(--text-faint); font-size: 13px;">
+      People who signed up and haven't scanned. 001 writes the message; you press send. The agents never contact customers.
+    </p>
+    <div class="first-scan" id="first-scan-card">
+      <div class="first-scan__head">Never scanned <span id="first-scan-count"></span></div>
+      <div id="first-scan-list"><p class="first-scan__note" style="margin:0;">Loading…</p></div>
+      <p class="first-scan__note">Copied messages are yours to send. No automated DMs, no free reads.</p>
+    </div>
+  </div>
 </div>
 
 <div class="command-panel" data-panel="broker">
@@ -1970,7 +1983,7 @@
   })();
 
   (function () {
-    const links = document.querySelectorAll(".command-rail a[data-panel-link]");
+    const links = document.querySelectorAll("a[data-panel-link]");
     const panels = document.querySelectorAll(".command-panel[data-panel]");
     function showPanel(name) {
       let matched = false;
@@ -2618,9 +2631,11 @@
       return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    // 001's first-scan queue: people who joined, never scanned. It writes the
+    // 001's outreach inbox: people who joined and never scanned. It writes the
     // message but does not send it — a personal message from King converts and
-    // automated DMs would risk the accounts.
+    // automated DMs would risk the accounts. If the scan-count SQL is not
+    // installed, it falls back to everyone who joined more than a day ago and
+    // says so, so the inbox is never empty just because a migration is missing.
     function renderFirstScan(users) {
       const card = document.getElementById("first-scan-card");
       const list = document.getElementById("first-scan-list");
@@ -2629,27 +2644,22 @@
 
       const known = (v) => v !== null && v !== undefined;
       const countsKnown = users.some((u) => known(u.pair_scans) || known(u.image_scans));
-      if (!countsKnown) {
-        card.hidden = false;
-        if (count) count.textContent = "";
-        list.innerHTML =
-          '<p class="first-scan__note" style="margin:0;">Scan counts are unavailable. Run <code>supabase/admin_user_scan_counts.sql</code> in Supabase once, then reload — this queue will fill itself.</p>';
-        return;
-      }
-
       const now = Date.now();
       const day = 24 * 60 * 60 * 1000;
       const isTest = (email) =>
         /^(qa\.|test|demo)/i.test(String(email || "")) ||
         /\+flowtest@/i.test(String(email || "")) ||
         /^reve+a+lmabeba/i.test(String(email || ""));
+      const joinedLongEnough = (u) => {
+        const joined = u.created_at ? new Date(u.created_at).getTime() : 0;
+        return joined && now - joined > day && !isTest(u.email);
+      };
+
       const candidates = users
         .filter((u) => {
-          const joined = u.created_at ? new Date(u.created_at).getTime() : 0;
+          if (!joinedLongEnough(u)) return false;
+          if (!countsKnown) return true;
           return (
-            joined &&
-            !isTest(u.email) &&
-            now - joined > day &&
             known(u.pair_scans) &&
             known(u.image_scans) &&
             Number(u.pair_scans) === 0 &&
@@ -2659,20 +2669,34 @@
         .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
         .slice(0, 12);
 
+      card.hidden = false;
+      if (count) count.textContent = candidates.length ? "(" + candidates.length + ")" : "";
+      list.innerHTML = "";
+
+      if (!countsKnown) {
+        const note = document.createElement("p");
+        note.className = "first-scan__note";
+        note.style.margin = "0 0 4px";
+        note.textContent =
+          "Scan counts aren't installed, so this list may include people who already scanned. Run supabase/admin_user_scan_counts.sql once for the exact never-scanned queue.";
+        list.appendChild(note);
+      }
+
       if (!candidates.length) {
-        card.hidden = true;
+        const empty = document.createElement("p");
+        empty.className = "first-scan__note";
+        empty.style.margin = "0";
+        empty.textContent = "No one is waiting right now. Everyone has scanned or joined in the last day.";
+        list.appendChild(empty);
         return;
       }
-      card.hidden = false;
-      if (count) count.textContent = "(" + candidates.length + ")";
-      list.innerHTML = "";
 
       candidates.forEach((u) => {
         const first = (u.full_name || "").trim().split(/\s+/)[0] || "there";
         const msg =
           `Hey ${first} — you signed up for Vertex but haven't run a scan yet. ` +
-          "What pair do you trade, and do you look at H1 or H4? If you're not sure, " +
-          "I'll run Gold on H4 for you and send the read. Free, no catch.";
+          "The Taster is R99 for 10 scans. If you want it, reply with your pair and timeframe " +
+          "and I'll send the payment details. No subscription.";
 
         const row = document.createElement("div");
         row.className = "first-scan__row";
@@ -2684,7 +2708,9 @@
         email.textContent = u.email || "(no email)";
         const meta = document.createElement("div");
         meta.className = "first-scan__meta";
-        meta.textContent = `${u.full_name || "no name"} · joined ${(u.created_at || "").slice(0, 10)} · 0 scans`;
+        meta.textContent = `${u.full_name || "no name"} · joined ${(u.created_at || "").slice(0, 10)} · ${
+          countsKnown ? "0 scans" : "scans unknown"
+        }`;
         const preview = document.createElement("div");
         preview.className = "first-scan__msg";
         preview.textContent = msg;
@@ -2712,7 +2738,7 @@
           "mailto:" +
           encodeURIComponent(u.email || "") +
           "?subject=" +
-          encodeURIComponent("Your free Vertex read") +
+          encodeURIComponent("Your Vertex Taster — R99 for 10 scans") +
           "&body=" +
           encodeURIComponent(msg);
         actions.append(copy, mail);
