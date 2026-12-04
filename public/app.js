@@ -3980,9 +3980,14 @@
   const bankCopyBtn = document.getElementById("bank-copy-btn");
   let bankDetailsData = null;
 
-  if (PAYPAL_HANDLE || Object.values(PAYPAL_CHECKOUT).some(Boolean)) {
-    document.querySelectorAll(".bundle-card__paypal").forEach((btn) => { btn.hidden = false; });
-  }
+  // Only offer PayPal when that bundle has a branded Vertex checkout link.
+  // The old paypal.me/handle page showed the owner's personal name, which is a
+  // trust problem and a dead end on a phone. No branded link means the Buy
+  // button goes to bank transfer instead.
+  document.querySelectorAll(".bundle-card__paypal").forEach((btn) => {
+    const bundle = btn.dataset.paypalBundle;
+    btn.hidden = !(bundle && PAYPAL_CHECKOUT[bundle]);
+  });
 
   let currentBalance = null;
   let orderPollTimer = null;
@@ -4089,8 +4094,8 @@
     const info = PAYPAL_BUNDLES[bundle];
     const checkout = PAYPAL_CHECKOUT[bundle] || "";
     if (!info || !paypalPanel) return;
-    if (!checkout && !PAYPAL_HANDLE) {
-      showCreditsStatus("PayPal isn't set up right now — use bank transfer below.", true);
+    if (!checkout) {
+      openBankPanel(bundle);
       return;
     }
     const session = await Auth.getSession();
@@ -4102,9 +4107,9 @@
     paypalPanel.dataset.bundle = bundle;
     paypalPanel.dataset.amount = amount;
     paypalPanelAmount.textContent = `$${amount}`;
-    paypalPanelHandle.textContent = checkout ? "the Vertex checkout" : `paypal.me/${PAYPAL_HANDLE}`;
+    paypalPanelHandle.textContent = "the Vertex checkout";
     paypalPanelEmail.textContent = session.user?.email || "your Vertex email";
-    paypalPanelLink.href = checkout || `https://paypal.me/${encodeURIComponent(PAYPAL_HANDLE)}/${amount}`;
+    paypalPanelLink.href = checkout;
     paypalPanelStatus.hidden = true;
     paypalPanelStatus.textContent = "";
     paypalPanelStatus.classList.remove("credits-status--error");
@@ -4326,11 +4331,11 @@
       const bundle = btn.dataset.bundle;
       const link = CHECKOUT_LINKS[bundle];
       if (!link) {
-        // Card links aren't created yet, so send the click to the PayPal panel
-        // that already exists for this bundle — it carries the exact amount and
-        // the "I've paid" claim. A working payment path beats a dead button or
-        // a fake waitlist.
-        openPaypalPanel(bundle);
+        // No card link. Use the branded PayPal checkout if one exists; if not,
+        // go straight to bank transfer. Never send a buyer to the old
+        // paypal.me page — it shows the owner's personal name.
+        if (PAYPAL_CHECKOUT[bundle]) openPaypalPanel(bundle);
+        else openBankPanel(bundle);
         return;
       }
       window.open(link, "_blank", "noopener");
