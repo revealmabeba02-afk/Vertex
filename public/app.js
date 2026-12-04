@@ -3949,6 +3949,7 @@
   const payDone = document.getElementById("pay-done");
 
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
+  const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
   const PAYPAL_BUNDLES = {
     quick: { amount: 4.99, label: "Quick · 10 scans" },
     starter: { amount: 8.99, label: "Starter · 20 scans" },
@@ -3965,12 +3966,21 @@
   const paypalPanelStatus = document.getElementById("paypal-panel-status");
   const bankPanel = document.getElementById("bank-panel");
   const bankPanelAmount = document.getElementById("bank-panel-amount");
+  const bankPanelHint = document.getElementById("bank-panel-hint");
   const bankRequestBtn = document.getElementById("bank-request-btn");
   const bankPaidBtn = document.getElementById("bank-paid-btn");
   const bankCancelBtn = document.getElementById("bank-cancel-btn");
   const bankPanelStatus = document.getElementById("bank-panel-status");
+  const bankDetails = document.getElementById("bank-details");
+  const bankDetailBank = document.getElementById("bank-detail-bank");
+  const bankDetailName = document.getElementById("bank-detail-name");
+  const bankDetailNumber = document.getElementById("bank-detail-number");
+  const bankDetailBranch = document.getElementById("bank-detail-branch");
+  const bankDetailReference = document.getElementById("bank-detail-reference");
+  const bankCopyBtn = document.getElementById("bank-copy-btn");
+  let bankDetailsData = null;
 
-  if (PAYPAL_HANDLE) {
+  if (PAYPAL_HANDLE || Object.values(PAYPAL_CHECKOUT).some(Boolean)) {
     document.querySelectorAll(".bundle-card__paypal").forEach((btn) => { btn.hidden = false; });
   }
 
@@ -4077,7 +4087,12 @@
 
   async function openPaypalPanel(bundle) {
     const info = PAYPAL_BUNDLES[bundle];
-    if (!info || !PAYPAL_HANDLE || !paypalPanel) return;
+    const checkout = PAYPAL_CHECKOUT[bundle] || "";
+    if (!info || !paypalPanel) return;
+    if (!checkout && !PAYPAL_HANDLE) {
+      showCreditsStatus("PayPal isn't set up right now — use bank transfer below.", true);
+      return;
+    }
     const session = await Auth.getSession();
     if (!session) {
       showCreditsStatus("Please log in first.", true);
@@ -4087,9 +4102,9 @@
     paypalPanel.dataset.bundle = bundle;
     paypalPanel.dataset.amount = amount;
     paypalPanelAmount.textContent = `$${amount}`;
-    paypalPanelHandle.textContent = `paypal.me/${PAYPAL_HANDLE}`;
+    paypalPanelHandle.textContent = checkout ? "the Vertex checkout" : `paypal.me/${PAYPAL_HANDLE}`;
     paypalPanelEmail.textContent = session.user?.email || "your Vertex email";
-    paypalPanelLink.href = `https://paypal.me/${encodeURIComponent(PAYPAL_HANDLE)}/${amount}`;
+    paypalPanelLink.href = checkout || `https://paypal.me/${encodeURIComponent(PAYPAL_HANDLE)}/${amount}`;
     paypalPanelStatus.hidden = true;
     paypalPanelStatus.textContent = "";
     paypalPanelStatus.classList.remove("credits-status--error");
@@ -4105,11 +4120,12 @@
     });
   }
 
-  function openBankPanel(bundle) {
+  async function openBankPanel(bundle) {
     const info = PAYPAL_BUNDLES[bundle];
     if (!info || !bankPanel) return;
     bankPanel.dataset.bundle = bundle;
     bankPanel.dataset.amount = info.amount.toFixed(2);
+    bankPanel.dataset.zar = "";
     bankPanelAmount.textContent = `$${info.amount.toFixed(2)}`;
     bankPanelStatus.hidden = true;
     bankPanelStatus.textContent = "";
@@ -4118,13 +4134,51 @@
     bankPaidBtn.disabled = false;
     bankRequestBtn.textContent = "Request bank details";
     bankPaidBtn.textContent = "I've paid";
+    bankRequestBtn.hidden = false;
+    bankDetailsData = null;
+    if (bankDetails) bankDetails.hidden = true;
+    if (bankPanelHint) bankPanelHint.textContent = "Request the bank details, pay in rand, then tap I've paid.";
     bankPanel.hidden = false;
     bankPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+
+    // The owner's bank details live behind login, not in the public config.
+    // If they are set on the server, show them here and hide the request
+    // button. If not, the old request-a-ticket flow stays.
+    try {
+      const session = await Auth.getSession();
+      if (!session) return;
+      const res = await fetch("/api/credits/bank-details", {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data || !data.configured) return;
+      bankDetailsData = data;
+      const zar = Number(data.zar && data.zar[bundle]);
+      if (zar > 0) {
+        bankPanel.dataset.zar = String(zar);
+        bankPanelAmount.textContent = `R${zar}`;
+      }
+      if (bankDetailBank) bankDetailBank.textContent = data.bankName;
+      if (bankDetailName) bankDetailName.textContent = data.accountName;
+      if (bankDetailNumber) bankDetailNumber.textContent = data.accountNumber;
+      if (bankDetailBranch) bankDetailBranch.textContent = data.branchCode;
+      if (bankDetailReference) bankDetailReference.textContent = session.user?.email || data.referenceHint;
+      if (bankDetails) bankDetails.hidden = false;
+      bankRequestBtn.hidden = true;
+      if (bankPanelHint) {
+        bankPanelHint.textContent =
+          "Pay the amount above into this account, then tap I've paid. The owner checks the bank and adds your credits.";
+      }
+    } catch {
+      // Leave the request button in place; the ticket path still works.
+    }
   }
 
   async function sendBankTicket(kind) {
     const amount = Number(bankPanel.dataset.amount);
     const bundle = bankPanel.dataset.bundle || "bundle";
+    const zar = Number(bankPanel.dataset.zar);
     const label = PAYPAL_BUNDLES[bundle]?.label || bundle;
     const session = await Auth.getSession();
     if (!session) {
@@ -4133,14 +4187,34 @@
       bankPanelStatus.classList.add("credits-status--error");
       return;
     }
-    const message = kind === "request"
-      ? `BANK TRANSFER REQUEST\nBundle: ${label}\nAmount: $${amount.toFixed(2)}\nPlease send the bank details.`
-      : `BANK TRANSFER CLAIM\nBundle: ${label}\nAmount shown: $${amount.toFixed(2)}\nI have sent the bank transfer. Please check and add the credits.`;
     const btn = kind === "request" ? bankRequestBtn : bankPaidBtn;
     btn.disabled = true;
     btn.textContent = "Sending…";
     bankPanelStatus.hidden = true;
     try {
+      if (kind === "paid") {
+        const res = await fetch("/api/credits/bank-claim", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            bundle,
+            amount,
+            note: `Bank transfer ${label} · ${zar > 0 ? "R" + zar : "$" + amount.toFixed(2)}`
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || "Could not send that just now.");
+        bankPanelStatus.hidden = false;
+        bankPanelStatus.textContent = data.message || "Claim sent. The owner will check the bank and add your credits.";
+        bankPanelStatus.classList.remove("credits-status--error");
+        btn.textContent = "Claim sent";
+        return;
+      }
+
+      const message = `BANK TRANSFER REQUEST\nBundle: ${label}\nAmount: ${zar > 0 ? "R" + zar : "$" + amount.toFixed(2)}\nPlease send the bank details.`;
       const res = await fetch("/api/support", {
         method: "POST",
         headers: {
@@ -4152,11 +4226,9 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || "Could not send that just now.");
       bankPanelStatus.hidden = false;
-      bankPanelStatus.textContent = kind === "request"
-        ? "Request sent. Check Help for the bank details."
-        : "Claim sent. The owner will check the bank and add your credits.";
+      bankPanelStatus.textContent = "Request sent. Check Help for the bank details.";
       bankPanelStatus.classList.remove("credits-status--error");
-      btn.textContent = kind === "request" ? "Request sent" : "Claim sent";
+      btn.textContent = "Request sent";
     } catch (err) {
       bankPanelStatus.hidden = false;
       bankPanelStatus.textContent = err.message || "Could not send that just now.";
@@ -4164,6 +4236,29 @@
       btn.disabled = false;
       btn.textContent = kind === "request" ? "Request bank details" : "I've paid";
     }
+  }
+
+  if (bankCopyBtn) {
+    bankCopyBtn.addEventListener("click", async () => {
+      if (!bankDetailsData) return;
+      const reference = bankDetailReference ? bankDetailReference.textContent : "";
+      const amount = bankPanelAmount.textContent;
+      const text = [
+        `Bank: ${bankDetailsData.bankName}`,
+        `Account name: ${bankDetailsData.accountName}`,
+        `Account number: ${bankDetailsData.accountNumber}`,
+        `Branch code: ${bankDetailsData.branchCode}`,
+        `Amount: ${amount}`,
+        `Reference: ${reference}`
+      ].join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        bankCopyBtn.textContent = "Copied";
+        setTimeout(() => { bankCopyBtn.textContent = "Copy details"; }, 1800);
+      } catch {
+        bankCopyBtn.textContent = "Select the details above";
+      }
+    });
   }
 
   if (bankRequestBtn) bankRequestBtn.addEventListener("click", () => sendBankTicket("request"));

@@ -795,10 +795,17 @@
         <p class="paypal-panel__title">Pay by bank transfer</p>
         <p class="paypal-panel__amount" id="bank-panel-amount">$0.00</p>
       </div>
-      <p class="paypal-panel__hint">
-        Bank details are never stored in Vertex. Request them and the owner will send the account details for your country.
-        Use your Vertex email as the payment reference.
+      <p class="paypal-panel__hint" id="bank-panel-hint">
+        Request the bank details, pay in rand, then tap I've paid.
       </p>
+      <div class="bank-details" id="bank-details" hidden>
+        <div class="bank-details__row"><span>Bank</span><strong id="bank-detail-bank">—</strong></div>
+        <div class="bank-details__row"><span>Account name</span><strong id="bank-detail-name">—</strong></div>
+        <div class="bank-details__row"><span>Account number</span><strong id="bank-detail-number">—</strong></div>
+        <div class="bank-details__row"><span>Branch code</span><strong id="bank-detail-branch">—</strong></div>
+        <div class="bank-details__row"><span>Reference</span><strong id="bank-detail-reference">—</strong></div>
+        <button type="button" class="btn btn--ghost bank-details__copy" id="bank-copy-btn">Copy details</button>
+      </div>
       <div class="paypal-panel__actions">
         <button type="button" class="btn btn--primary" id="bank-request-btn">Request bank details</button>
         <button type="button" class="btn btn--ghost" id="bank-paid-btn">I've paid</button>

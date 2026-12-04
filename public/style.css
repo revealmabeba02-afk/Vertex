@@ -3462,6 +3462,40 @@ html.lightbox-open body { overflow: hidden; }
   margin-top: 0;
 }
 
+.bank-details {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--panel-alt);
+}
+
+.bank-details__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.bank-details__row:last-of-type {
+  border-bottom: 0;
+}
+
+.bank-details__row strong {
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+}
+
+.bank-details__copy {
+  margin-top: 10px;
+}
+
 .custom-amount-card {
   position: relative;
   margin-top: 16px;

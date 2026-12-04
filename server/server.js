@@ -484,6 +484,15 @@ const BINANCE_PAY_ID = (process.env.BINANCE_PAY_ID || "1283803211").trim();
 // countries and Whop needs a store review — a payment method that can't be
 // switched on is not a payment method.
 const PAYPAL_ME_HANDLE = (process.env.PAYPAL_ME_HANDLE || "").trim().replace(/^@/, "");
+// Optional branded PayPal payment links, one per bundle, created in the PayPal
+// dashboard. When a bundle has one, the app opens that exact checkout instead
+// of paypal.me/handle/amount, so the buyer sees "Vertex AI" and a fixed price.
+const PAYPAL_CHECKOUT_LINKS = {
+  quick: (process.env.PAYPAL_CHECKOUT_QUICK || "").trim(),
+  starter: (process.env.PAYPAL_CHECKOUT_STARTER || "").trim(),
+  trader: (process.env.PAYPAL_CHECKOUT_TRADER || "").trim(),
+  pro: (process.env.PAYPAL_CHECKOUT_PRO || "").trim()
+};
 // The agent's own key to the money numbers. It is not a database key: it only
 // unlocks agent_money(), a read-only summary function. That is deliberate —
 // the alternative (service_role on the server) would let one process read and
@@ -504,6 +513,34 @@ const CREDIT_BUNDLES = {
   starter: { scans: 20, amount: 8.99, label: "Starter" },
   trader: { scans: 60, amount: 12.99, label: "Trader" },
   pro: { scans: 150, amount: 19.99, label: "Pro" }
+};
+
+// Bank transfer details. Supplied through Render env vars so the owner's
+// account number never lives in the repo, and shown only to signed-in buyers
+// (not in the public /config.js). If the details are not set, the app falls
+// back to the old "request the details" ticket.
+function bankZarPrice(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+const BANK_TRANSFER = {
+  bankName: (process.env.BANK_TRANSFER_BANK_NAME || "").trim(),
+  accountName: (process.env.BANK_TRANSFER_ACCOUNT_NAME || "").trim(),
+  accountNumber: (process.env.BANK_TRANSFER_ACCOUNT_NUMBER || "").trim(),
+  branchCode: (process.env.BANK_TRANSFER_BRANCH_CODE || "").trim(),
+  referenceHint: (process.env.BANK_TRANSFER_REFERENCE_HINT || "Use your Vertex email as the reference").trim()
+};
+const BANK_TRANSFER_READY = Boolean(
+  BANK_TRANSFER.bankName &&
+  BANK_TRANSFER.accountName &&
+  BANK_TRANSFER.accountNumber &&
+  BANK_TRANSFER.branchCode
+);
+const BANK_TRANSFER_ZAR = {
+  quick: bankZarPrice(process.env.BANK_TRANSFER_ZAR_QUICK),
+  starter: bankZarPrice(process.env.BANK_TRANSFER_ZAR_STARTER),
+  trader: bankZarPrice(process.env.BANK_TRANSFER_ZAR_TRADER),
+  pro: bankZarPrice(process.env.BANK_TRANSFER_ZAR_PRO)
 };
 
 if (!CREDITS_READY) {
@@ -1965,6 +2002,9 @@ app.get("/config.js", (req, res) => {
         imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY),
         // Public PayPal.Me handle. It is a pay link, not a secret.
         paypalHandle: PAYPAL_ME_HANDLE || "",
+        // Optional branded checkout links, one per bundle. Payment URLs are
+        // meant to be public; the buyer is sent straight to PayPal.
+        paypalCheckout: PAYPAL_CHECKOUT_LINKS,
         // Card checkout links (Yoco). Empty until the owner creates them in the
         // Yoco dashboard, so the app can say "card checkout isn't live yet"
         // instead of opening a checkout that doesn't exist.
@@ -2779,6 +2819,28 @@ app.get("/api/credits/orders", requireUser, async (req, res) => {
   }
 });
 
+// Bank details for a signed-in buyer. Deliberately not in /config.js: the
+// owner's account number should not be public, and a buyer only needs it after
+// logging in. Returns configured:false when the env vars are not set, so the
+// app can keep the old request-the-details flow.
+app.get("/api/credits/bank-details", requireUser, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!BANK_TRANSFER_READY) return res.json({ configured: false });
+  const zar = {};
+  for (const [key, value] of Object.entries(BANK_TRANSFER_ZAR)) {
+    if (value > 0) zar[key] = value;
+  }
+  res.json({
+    configured: true,
+    bankName: BANK_TRANSFER.bankName,
+    accountName: BANK_TRANSFER.accountName,
+    accountNumber: BANK_TRANSFER.accountNumber,
+    branchCode: BANK_TRANSFER.branchCode,
+    referenceHint: BANK_TRANSFER.referenceHint,
+    zar
+  });
+});
+
 app.post("/api/credits/order", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if (!CREDITS_READY) return res.status(503).json({ error: "Buying credits is not set up on this server yet." });
@@ -2890,6 +2952,78 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
     });
   } catch (err) {
     console.error("PayPal claim error:", err.message);
+    res.status(502).json({ error: "Could not send that just now. If you already paid, it will still be credited." });
+  }
+});
+
+// "I've paid" on the bank transfer path. Like the PayPal claim, this creates a
+// pending order at the database's price and rings the owner's bell. Nothing is
+// credited until the owner confirms the money landed in the bank.
+app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  const bundle = String(req.body?.bundle || "").trim().toLowerCase();
+  if (!CREDIT_BUNDLES[bundle]) {
+    return res.status(400).json({ error: "Unknown credit bundle." });
+  }
+  const note = String(req.body?.note || "").trim().slice(0, 300);
+  const shownAmount = Number(req.body?.amount);
+  let claimOrder = null;
+  try {
+    claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+  } catch (err) {
+    console.error("Bank claim order failed:", err.message);
+  }
+  const orderRef = (claimOrder && claimOrder.id) || "";
+  const orderAmount =
+    claimOrder && Number.isFinite(Number(claimOrder.amount_usd))
+      ? Number(claimOrder.amount_usd)
+      : Number.isFinite(shownAmount) && shownAmount > 0
+      ? shownAmount
+      : CREDIT_BUNDLES[bundle].amount;
+  try {
+    notify({
+      title: "001: Bank transfer claimed",
+      text: [
+        "Someone says they paid by bank transfer.",
+        "",
+        `Account: ${req.user.email}`,
+        orderRef ? `Order: ${orderRef}` : "Order: not created — add the credits by hand",
+        `Amount: $${orderAmount.toFixed(2)}`,
+        note ? `Their note: ${note}` : "",
+        "",
+        orderRef
+          ? "Check your bank, then Mark as paid in /admin → Payments so the credits are added."
+          : "Check your bank, then add the credits from /admin → Users → Adjust credits.",
+        SELF_URL + "/admin"
+      ].filter(Boolean).join("\n")
+    }).catch((err) => console.error("Bank claim notice failed:", err.message));
+
+    // A ticket as well, so a missed push/email can never lose a real payment.
+    supabaseRpc(
+      "create_support_message",
+      {
+        p_message:
+          "BANK TRANSFER CLAIM\n" +
+          `Account: ${req.user.email}\n` +
+          (orderRef ? `Order: ${orderRef}\n` : "") +
+          `Amount: $${orderAmount.toFixed(2)}\n` +
+          (note ? `Buyer note: ${note}\n` : "") +
+          (orderRef
+            ? "Order is in /admin → Payments. Check your bank, then Mark as paid."
+            : "Order could not be created. Add the credits by hand from /admin.")
+      },
+      req.user.token
+    ).catch((err) => console.error("Bank claim ticket failed:", err.message));
+
+    res.json({
+      ok: true,
+      orderId: orderRef || null,
+      message: orderRef
+        ? "Claim received. The order is in Pending payments; credits are added as soon as the owner confirms the money."
+        : "Claim received. The owner has been told; credits are added once the payment is checked."
+    });
+  } catch (err) {
+    console.error("Bank claim error:", err.message);
     res.status(502).json({ error: "Could not send that just now. If you already paid, it will still be credited." });
   }
 });
