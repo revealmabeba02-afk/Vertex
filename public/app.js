@@ -64,12 +64,11 @@
       nextBtn.textContent = step === ONBOARD_STEPS.length - 1 ? "Let's go" : "Next";
 
       if (target) {
-        target.classList.add("onboard-tour__highlight");
+        // Scroll it into view behind the dimmed backdrop, but do NOT lift it
+        // above the tour. The old z-index 601 highlight put the scanner on top
+        // of this card, which is why two screens looked stacked.
         target.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-      // Card just sits centered — keeping this simple rather than
-      // positioning it relative to the (possibly off-screen-until-scrolled)
-      // target avoids a layout fight on very small screens.
       card.classList.remove("onboard-tour__card--in");
       requestAnimationFrame(() => card.classList.add("onboard-tour__card--in"));
     }

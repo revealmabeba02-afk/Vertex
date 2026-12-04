@@ -2195,11 +2195,11 @@ html.lightbox-open body { overflow: hidden; }
 .onboard-tour {
   position: fixed;
   inset: 0;
-  z-index: 600;
+  z-index: 1300; /* above the WhatsApp button (1200) so the tour is one clean layer */
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 16px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
 }
 @media (min-width: 640px) {
   .onboard-tour { align-items: center; }
@@ -2237,13 +2237,13 @@ html.lightbox-open body { overflow: hidden; }
 .onboard-tour__actions { display: flex; justify-content: space-between; gap: 10px; }
 
 .onboard-tour__highlight {
+  /* Kept as a faint marker only. The old rule gave the target z-index 601 and
+     a 9999px shadow, which put the whole scanner on top of the tour card. The
+     backdrop now owns the dimming; the card sits above everything. */
   position: relative;
-  z-index: 601;
   outline: 2px solid var(--accent);
   outline-offset: 4px;
   border-radius: 10px;
-  box-shadow: 0 0 0 9999px color-mix(in srgb, black 55%, transparent);
-  animation: onboard-pulse 1.6s ease-in-out infinite;
 }
 @keyframes onboard-pulse {
   0%, 100% { outline-color: color-mix(in srgb, var(--accent) 70%, transparent); }
