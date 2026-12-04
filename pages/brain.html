@@ -1098,7 +1098,12 @@
     const owner = String(adminEmail || "").toLowerCase();
     const isOwnerAccount = (email) => {
       const e = String(email || "").toLowerCase();
-      return e === owner || /^reve+a+lmabeba/.test(e);
+      return (
+        e === owner ||
+        /^reve+a+lmabeba/.test(e) ||
+        /^(qa\.|test|demo)/.test(e) ||
+        /\+flowtest@/.test(e)
+      );
     };
     const visible = users.filter((u) => !isOwnerAccount(u.email));
     const hidden = users.length - visible.length;
@@ -1109,7 +1114,7 @@
     });
     set(
       "users-sub",
-      sorted.length + " shown" + (hidden ? " · " + hidden + " owner account" + (hidden === 1 ? "" : "s") + " hidden" : "") + " · newest first"
+      sorted.length + " shown" + (hidden ? " · " + hidden + " owner/test account" + (hidden === 1 ? "" : "s") + " hidden" : "") + " · newest first"
     );
     if (!sorted.length) {
       usersBody.appendChild(

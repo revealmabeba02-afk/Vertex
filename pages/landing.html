@@ -136,25 +136,19 @@
       <div class="sample-read" aria-label="Example of a Vertex scan result">
         <div class="sample-read__head">
         <span class="sample-read__pair" id="sample-pair">XAUUSD · H4</span>
-        <span class="sample-read__call" id="sample-call">SELL</span>
-        <span class="sample-read__bias" id="sample-bias" data-tone="bear">Bearish</span>
-        <span class="sample-read__conf" id="sample-conf">86% confidence</span>
+        <span class="sample-read__call" id="sample-call">—</span>
+        <span class="sample-read__bias" id="sample-bias">—</span>
+        <span class="sample-read__conf" id="sample-conf">Live read</span>
       </div>
-      <div class="sample-read__structure" id="sample-structure">Downtrend market structure, measured directly from live price bars.</div>
+      <div class="sample-read__structure" id="sample-structure">Waiting for the live read…</div>
       <div class="keyline">
-        <div class="keyline__item keyline__item--entry"><span class="keyline__label">Entry</span><span class="keyline__value" id="sample-entry">3573.50</span></div>
-        <div class="keyline__item keyline__item--stop"><span class="keyline__label">Stop</span><span class="keyline__value" id="sample-stop">3674.59</span></div>
-        <div class="keyline__item keyline__item--target"><span class="keyline__label">Target</span><span class="keyline__value" id="sample-target">3421.87</span></div>
+        <div class="keyline__item keyline__item--entry"><span class="keyline__label">Entry</span><span class="keyline__value" id="sample-entry">—</span></div>
+        <div class="keyline__item keyline__item--stop"><span class="keyline__label">Stop</span><span class="keyline__value" id="sample-stop">—</span></div>
+        <div class="keyline__item keyline__item--target"><span class="keyline__label">Target</span><span class="keyline__value" id="sample-target">—</span></div>
         <div class="keyline__item keyline__item--level"><span class="keyline__label">Key level</span><span class="keyline__value" id="sample-level">—</span></div>
-        <div class="keyline__item keyline__item--high"><span class="keyline__label">Risk / reward</span><span class="keyline__value" id="sample-rr">1 : 1.5</span></div>
+        <div class="keyline__item keyline__item--high"><span class="keyline__label">Risk / reward</span><span class="keyline__value" id="sample-rr">—</span></div>
       </div>
-      <div class="sample-read__chips">
-        <span class="sample-read__chip">Downtrend structure</span>
-        <span class="sample-read__chip">Lower highs &amp; lower lows</span>
-        <span class="sample-read__chip">Supply zone holding</span>
-        <span class="sample-read__chip" id="sample-invalidation">Invalidated above 3674.59</span>
-      </div>
-        <p class="sample-read__note">Live example, refreshed from real prices. Tool output, not advice.</p>
+        <p class="sample-read__note">Example read from live prices. If the provider is unavailable, no numbers are shown. Tool output, not advice.</p>
       </div>
     </div>
   </section>
@@ -387,7 +381,11 @@
     try {
       const res = await fetch("/api/sample", { headers: { Accept: "application/json" } });
       const s = await res.json();
-      if (!s || !s.ok) return;
+      if (!s || !s.ok) {
+        set("sample-structure", "Live sample unavailable right now. Open the scanner for a fresh read.");
+        set("sample-conf", "—");
+        return;
+      }
 
       const set = (id, text) => {
         const el = document.getElementById(id);
@@ -402,7 +400,6 @@
       set("sample-target", s.target);
       set("sample-level", s.level);
       set("sample-rr", s.rr);
-      if (s.invalidation) set("sample-invalidation", s.invalidation);
 
       const biasEl = document.getElementById("sample-bias");
       if (biasEl) {

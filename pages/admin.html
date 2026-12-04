@@ -1818,6 +1818,9 @@
 </div>
 
 <div class="command-panel" data-panel="analytics">
+  <p class="users-empty" style="padding: 0 0 10px; text-align: left; font-size: 12px; color: var(--text-faint);">
+    All scans, including the owner and test accounts. Not a customer-only count.
+  </p>
   <div class="pattern-card">
     <div class="users-card__head">Scans per day (last 14 days)</div>
     <div id="analytics-perday-empty" class="users-empty">Loading…</div>
@@ -2661,11 +2664,16 @@
 
       const now = Date.now();
       const day = 24 * 60 * 60 * 1000;
+      const isTest = (email) =>
+        /^(qa\.|test|demo)/i.test(String(email || "")) ||
+        /\+flowtest@/i.test(String(email || "")) ||
+        /^reve+a+lmabeba/i.test(String(email || ""));
       const candidates = users
         .filter((u) => {
           const joined = u.created_at ? new Date(u.created_at).getTime() : 0;
           return (
             joined &&
+            !isTest(u.email) &&
             now - joined > day &&
             known(u.pair_scans) &&
             known(u.image_scans) &&
