@@ -102,13 +102,39 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
     background: linear-gradient(180deg, #17110C 0%, #100C09 100%);
     box-shadow: 0 34px 90px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.045);
     text-align: center;
+    animation: cardIn 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.99); }
+    to { opacity: 1; transform: none; }
+  }
+  .card.shake { animation: shake 0.4s ease; }
+  @keyframes shake {
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
   }
   .mark {
+    position: relative;
     width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 16px;
     display: grid; place-items: center;
     border: 1px solid rgba(232,162,74,0.35);
     background: radial-gradient(circle at 50% 35%, rgba(232,162,74,0.18), rgba(10,7,5,0.9) 70%);
     box-shadow: 0 0 42px rgba(232,162,74,0.30), inset 0 0 18px rgba(232,162,74,0.10);
+  }
+  .sheen {
+    position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  }
+  .sheen::before {
+    content: ""; position: absolute; top: -60%; bottom: -60%; left: -80%; width: 55%;
+    transform: rotate(18deg);
+    background: linear-gradient(90deg, transparent, rgba(255,240,210,0.32), transparent);
+    animation: sweep 6s ease-in-out infinite;
+  }
+  @keyframes sweep {
+    0%, 55% { left: -80%; }
+    85%, 100% { left: 140%; }
   }
   .mark svg {
     width: 38px; height: 38px; display: block;
@@ -130,6 +156,16 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
   }
   h1 { font-size: 21px; letter-spacing: -0.02em; margin: 0 0 6px; font-weight: 800; }
   p { margin: 0 0 22px; font-size: 13px; line-height: 1.55; color: #BBA998; }
+  .secure {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    margin: -8px 0 18px;
+    font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase; color: #806E5E;
+  }
+  .secure i {
+    width: 5px; height: 5px; border-radius: 50%; display: inline-block;
+    background: #5AC99A; box-shadow: 0 0 8px rgba(90,201,154,0.8);
+  }
   input {
     width: 100%; font-size: 20px; letter-spacing: 8px; text-align: center;
     padding: 14px 12px; border-radius: 10px; border: 1px solid #3B2B1F;
@@ -202,10 +238,12 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
           <path d="M100,152 L144,50" fill="none" stroke="url(#lk-gold)" stroke-width="24" stroke-linecap="round" />
         </g>
       </svg>
+      <span class="sheen"></span>
     </div>
     <div class="eyebrow">The King's door</div>
     <h1>Admin access</h1>
     <p>Enter your PIN to open the control room.</p>
+    <div class="secure"><i></i>Secure entry · owner only</div>
     <label class="sr-only" for="pin-input" style="position:absolute;left:-9999px;">PIN</label>
     <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="12" autofocus aria-label="Admin PIN" />
     <button type="submit" id="pin-submit">Unlock</button>
@@ -217,6 +255,7 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
     var input = document.getElementById("pin-input");
     var btn = document.getElementById("pin-submit");
     var err = document.getElementById("pin-err");
+    var card = document.querySelector(".card");
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
       err.textContent = "";
@@ -234,6 +273,9 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
         }
         var data = await res.json().catch(function () { return {}; });
         err.textContent = data.error || "Wrong PIN.";
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
       } catch (e2) {
         err.textContent = "Could not reach the server. Try again.";
       }
