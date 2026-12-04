@@ -83,6 +83,7 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
     background:
       radial-gradient(900px 520px at 50% -10%, rgba(232,162,74,0.14), transparent 62%),
+      radial-gradient(760px 440px at 8% 108%, rgba(240,138,60,0.11), transparent 70%),
       radial-gradient(700px 420px at 85% 110%, rgba(232,162,74,0.06), transparent 70%),
       #0B0908;
     color: #F6EFE7;
@@ -101,7 +102,7 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
     mask-image: radial-gradient(circle at 50% 42%, #000 30%, transparent 78%);
   }
   .card {
-    position: relative; width: 100%; max-width: 380px; padding: 34px 30px 26px;
+    position: relative; z-index: 1; width: 100%; max-width: 380px; padding: 34px 30px 26px;
     border-radius: 18px; border: 1px solid #33261D;
     background: linear-gradient(180deg, #17110C 0%, #100C09 100%);
     box-shadow: 0 34px 90px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.045);
@@ -204,9 +205,25 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
     .card { padding: 28px 20px 22px; }
     h1 { font-size: 19px; }
   }
+  /* An orange lamp that follows the pointer on desktop. On touch it stays
+     hidden; the static background glows already carry the warmth there. */
+  .cursor-light {
+    position: fixed; left: 0; top: 0; width: 620px; height: 620px; border-radius: 50%;
+    pointer-events: none; z-index: 0; opacity: 0;
+    background: radial-gradient(circle, rgba(240,138,60,0.20) 0%, rgba(240,138,60,0.075) 42%, transparent 70%);
+    mix-blend-mode: screen;
+    filter: blur(6px);
+    transform: translate3d(-1200px, -1200px, 0);
+    transition: opacity 0.4s ease, transform 0.16s ease-out;
+    will-change: transform;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cursor-light { opacity: 1; }
+  }
 </style>
 </head>
 <body>
+  <div class="cursor-light" id="cursor-light" aria-hidden="true"></div>
   <form class="card" id="pin-form">
     <div class="mark" aria-hidden="true">
       <svg viewBox="0 0 200 200">
@@ -288,6 +305,19 @@ const ADMIN_PIN_LOCK_HTML = `<!DOCTYPE html>
       input.value = "";
       input.focus();
     });
+    var light = document.getElementById("cursor-light");
+    if (light && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      var lx = 0, ly = 0, queued = false;
+      window.addEventListener("pointermove", function (e) {
+        lx = e.clientX; ly = e.clientY;
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+          light.style.transform = "translate3d(" + (lx - 310) + "px," + (ly - 310) + "px,0)";
+          queued = false;
+        });
+      }, { passive: true });
+    }
   </script>
 </body>
 </html>`;
