@@ -4167,8 +4167,9 @@
       if (bankDetails) bankDetails.hidden = false;
       bankRequestBtn.hidden = true;
       if (bankPanelHint) {
-        bankPanelHint.textContent =
-          "Pay the amount above into this account, then tap I've paid. The owner checks the bank and adds your credits.";
+        bankPanelHint.textContent = zar > 0
+          ? `Rand price for the $${info.amount.toFixed(2)} pack. Pay into the account below, then tap I've paid.`
+          : "Pay the amount above into this account, then tap I've paid. The owner checks the bank and adds your credits.";
       }
     } catch {
       // Leave the request button in place; the ticket path still works.

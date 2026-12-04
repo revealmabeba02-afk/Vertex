@@ -2878,8 +2878,8 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
 // not credit anything — it only rings the bell, loudly enough that the buyer
 // isn't left waiting. Crediting still happens by a human in /admin.
 app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
-  if (!PAYPAL_ME_HANDLE) {
-    return res.status(503).json({ error: "PayPal isn't switched on yet — use Binance Pay for now." });
+  if (!PAYPAL_ME_HANDLE && !Object.values(PAYPAL_CHECKOUT_LINKS).some(Boolean)) {
+    return res.status(503).json({ error: "PayPal isn't switched on yet — use bank transfer for now." });
   }
   const orderId = String(req.body?.orderId || "").trim();
   const bundle = String(req.body?.bundle || "").trim();
