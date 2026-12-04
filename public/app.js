@@ -203,6 +203,39 @@
   const settingsLogoutBtn = document.getElementById("settings-logout-btn");
   if (settingsLogoutBtn) settingsLogoutBtn.addEventListener("click", () => Auth.signOut());
 
+  // Open admin from a phone. /admin is hidden behind the private-door cookie;
+  // this asks the server for that cookie using the owner's existing login, so
+  // the Settings button works on a new device without the secret URL. The PIN
+  // is still required on the lock screen.
+  const settingsAdminBtn = document.getElementById("settings-admin-btn");
+  if (settingsAdminBtn) {
+    settingsAdminBtn.addEventListener("click", async () => {
+      const desc = document.getElementById("settings-admin-desc");
+      const original = desc ? desc.textContent : "";
+      settingsAdminBtn.disabled = true;
+      settingsAdminBtn.textContent = "Opening…";
+      if (desc) desc.textContent = "Checking this device…";
+      try {
+        const session = await Auth.getSession();
+        if (!session) return toLogin();
+        const res = await fetch("/api/admin/enter", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not open the admin.");
+        location.href = "/admin";
+      } catch (err) {
+        settingsAdminBtn.disabled = false;
+        settingsAdminBtn.textContent = "Open admin";
+        if (desc) desc.textContent = err.message || "Could not open the admin. Try again.";
+        setTimeout(() => {
+          if (desc) desc.textContent = original;
+        }, 6000);
+      }
+    });
+  }
+
   // Export my data: one JSON file of everything scoped to this account —
   // scans, journal, support and feedback history. Straight from the same
   // authenticated endpoints the app already uses, just bundled together.

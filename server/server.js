@@ -5999,6 +5999,30 @@ if ((process.env.OPS_AGENT_ENABLED || "true") !== "false" && opsAgent.renderRead
   console.log("Ops agent: off (no RENDER_API_KEY or OPS_AGENT_ENABLED=false)");
 }
 
+// Open the hidden door from inside the app. The owner is already signed in
+// with his Supabase account, so this gives that account the same 7-day entry
+// cookie the private path sets. It means "Open admin" works on a new phone
+// without remembering the secret URL. It does NOT bypass the PIN — the admin
+// page still asks for it — and non-owner accounts get a 403.
+app.post("/api/admin/enter", requireUser, (req, res) => {
+  if (!ADMIN_ENTRY_KEY) {
+    return res.status(503).json({ error: "Admin entry is not configured." });
+  }
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: "Not authorized." });
+  }
+  const expiresAt = Date.now() + ADMIN_ENTRY_MAX_AGE_MS;
+  const token = signEntryToken(expiresAt);
+  res.set("Cache-Control", "no-store");
+  res.set(
+    "Set-Cookie",
+    `${ADMIN_ENTRY_COOKIE}=${encodeURIComponent(token)}; Max-Age=${Math.floor(ADMIN_ENTRY_MAX_AGE_MS / 1000)}; Path=/; HttpOnly; SameSite=Lax${
+      req.secure ? "; Secure" : ""
+    }`
+  );
+  res.json({ ok: true });
+});
+
 // Unknown API routes get JSON; unknown pages go back to the landing page.
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
