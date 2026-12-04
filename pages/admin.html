@@ -1540,35 +1540,9 @@
       <div class="stat-card__value" id="money-month">—</div>
     </div>
     <div class="stat-card">
-      <div class="stat-card__label">Revenue last month</div>
-      <div class="stat-card__value" id="money-last-month">—</div>
-    </div>
-    <div class="stat-card">
       <div class="stat-card__label">Paying buyers</div>
       <div class="stat-card__value" id="money-buyers">—</div>
     </div>
-    <div class="stat-card">
-      <div class="stat-card__label">Total users</div>
-      <div class="stat-card__value" id="money-users">—</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-card__label">Avg per paying buyer</div>
-      <div class="stat-card__value" id="money-avg">—</div>
-    </div>
-  </div>
-
-  <!-- Wealth chart: revenue month by month, built in the browser from the
-       buyers list (every paid order already carries paid_at + amount_usd).
-       Deliberately needs no new SQL function, so it starts working the moment
-       King is logged in with the admin email. -->
-  <div class="pattern-card">
-    <div style="padding:18px 22px 6px;">
-      <div class="q2-card__title" style="margin-bottom:4px;">Money over time</div>
-      <div class="q2-card__desc">Every paid order, bucketed by month. The green bar is your best month so far.</div>
-    </div>
-    <div id="wealth-empty" class="users-empty" style="padding:16px 22px;">Loading…</div>
-    <div id="wealth-bars" class="pattern-card" style="margin:0;border:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;" hidden></div>
-    <p class="pattern-card__note" id="wealth-note" hidden></p>
   </div>
 
   <p class="admin-status" style="margin-top:16px;">Full detail: <a href="#stats" data-panel-link="stats" style="color:var(--accent);text-decoration:none;">Stats</a> · <a href="#buyers" data-panel-link="buyers" style="color:var(--accent);text-decoration:none;">Buyers</a> · <a href="#orders" data-panel-link="orders" style="color:var(--accent);text-decoration:none;">Orders</a> · <a href="#analytics" data-panel-link="analytics" style="color:var(--accent);text-decoration:none;">Analytics</a></p>
@@ -3960,31 +3934,22 @@
     function wireMoney(authHeader) {
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       (async () => {
-        const [statsRes, monthRes, buyersRes] = await Promise.all([
+        const [statsRes, monthRes] = await Promise.all([
           fetch("/api/admin/stats", { headers: authHeader }),
-          fetch("/api/admin/month-comparison", { headers: authHeader }),
-          fetch("/api/admin/buyers", { headers: authHeader }).catch(() => null)
+          fetch("/api/admin/month-comparison", { headers: authHeader })
         ]);
         const stats = await statsRes.json().catch(() => null);
         const month = await monthRes.json().catch(() => null);
-        const buyersData = buyersRes ? await buyersRes.json().catch(() => null) : null;
         const total = stats && Number.isFinite(stats.totalRevenue) ? stats.totalRevenue : null;
         const paying = stats && Number.isFinite(stats.payingUsers) ? stats.payingUsers : null;
-        const users = stats && Number.isFinite(stats.totalUsers) ? stats.totalUsers : null;
         const tm = month && month.this_month ? Number(month.this_month.revenue_usd || 0) : null;
-        const lm = month && month.last_month ? Number(month.last_month.revenue_usd || 0) : null;
 
         set("ov-money-total", total === null ? "—" : "$" + total.toFixed(2));
         set("ov-money-month", tm === null ? "—" : "$" + tm.toFixed(2));
         set("ov-money-buyers", paying === null ? "—" : String(paying));
         set("money-total", total === null ? "—" : "$" + total.toFixed(2));
         set("money-month", tm === null ? "—" : "$" + tm.toFixed(2));
-        set("money-last-month", lm === null ? "—" : "$" + lm.toFixed(2));
         set("money-buyers", paying === null ? "—" : String(paying));
-        set("money-users", users === null ? "—" : String(users));
-        set("money-avg", total !== null && paying ? "$" + (total / paying).toFixed(2) : "—");
-
-        renderWealthChart(buyersData && Array.isArray(buyersData.buyers) ? buyersData.buyers : null);
       })().catch(() => {});
     }
 
