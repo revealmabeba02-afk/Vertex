@@ -114,6 +114,44 @@
     font-size: 13.5px;
   }
 
+  /* 001's first-scan queue. The agents find the people who signed up and never
+     scanned, and write the personal message — but they never contact a
+     customer. King presses send. */
+  .first-scan {
+    margin-top: 18px;
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
+    padding: 14px 16px;
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
+  }
+  .first-scan__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .first-scan__head span { color: var(--text-faint); }
+  .first-scan__row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border-soft);
+  }
+  .first-scan__row:first-child { border-top: 0; padding-top: 10px; }
+  .first-scan__who { flex: 1 1 260px; min-width: 0; }
+  .first-scan__email { font-weight: 600; font-size: 13px; word-break: break-all; }
+  .first-scan__meta { font-size: 11.5px; color: var(--text-faint); margin-top: 2px; }
+  .first-scan__msg { font-size: 12px; color: var(--text-dim); line-height: 1.5; margin-top: 6px; }
+  .first-scan__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .first-scan__note { margin: 10px 0 0; font-size: 11.5px; color: var(--text-faint); line-height: 1.5; }
+
   .briefing-card {
     margin-top: 28px;
     padding: 20px 24px;
@@ -1812,6 +1850,12 @@
       </table>
       <div class="users-empty" id="users-empty">Loading…</div>
     </div>
+
+    <div class="first-scan" id="first-scan-card" hidden>
+      <div class="first-scan__head">Never scanned <span id="first-scan-count"></span></div>
+      <div id="first-scan-list"></div>
+      <p class="first-scan__note">001 found them and wrote the message. You press send — the agents never contact customers.</p>
+    </div>
   </div>
 
 </div>
@@ -2545,6 +2589,7 @@
 
       window.__usersCache = users;
       renderUsersTable();
+      renderFirstScan(users);
 
       statusEl.textContent = "Updated just now.";
     } catch {
@@ -2555,6 +2600,105 @@
 
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // 001's first-scan queue: people who joined, never scanned. It writes the
+    // message but does not send it — a personal message from King converts and
+    // automated DMs would risk the accounts.
+    function renderFirstScan(users) {
+      const card = document.getElementById("first-scan-card");
+      const list = document.getElementById("first-scan-list");
+      const count = document.getElementById("first-scan-count");
+      if (!card || !list) return;
+
+      const known = (v) => v !== null && v !== undefined;
+      const countsKnown = users.some((u) => known(u.pair_scans) || known(u.image_scans));
+      if (!countsKnown) {
+        card.hidden = false;
+        if (count) count.textContent = "";
+        list.innerHTML =
+          '<p class="first-scan__note" style="margin:0;">Scan counts are unavailable. Run <code>supabase/admin_user_scan_counts.sql</code> in Supabase once, then reload — this queue will fill itself.</p>';
+        return;
+      }
+
+      const now = Date.now();
+      const day = 24 * 60 * 60 * 1000;
+      const candidates = users
+        .filter((u) => {
+          const joined = u.created_at ? new Date(u.created_at).getTime() : 0;
+          return (
+            joined &&
+            now - joined > day &&
+            known(u.pair_scans) &&
+            known(u.image_scans) &&
+            Number(u.pair_scans) === 0 &&
+            Number(u.image_scans) === 0
+          );
+        })
+        .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+        .slice(0, 12);
+
+      if (!candidates.length) {
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      if (count) count.textContent = "(" + candidates.length + ")";
+      list.innerHTML = "";
+
+      candidates.forEach((u) => {
+        const first = (u.full_name || "").trim().split(/\s+/)[0] || "there";
+        const msg =
+          `Hey ${first} — you signed up for Vertex but haven't run a scan yet. ` +
+          "What pair do you trade, and do you look at H1 or H4? If you're not sure, " +
+          "I'll run Gold on H4 for you and send the read. Free, no catch.";
+
+        const row = document.createElement("div");
+        row.className = "first-scan__row";
+
+        const who = document.createElement("div");
+        who.className = "first-scan__who";
+        const email = document.createElement("div");
+        email.className = "first-scan__email";
+        email.textContent = u.email || "(no email)";
+        const meta = document.createElement("div");
+        meta.className = "first-scan__meta";
+        meta.textContent = `${u.full_name || "no name"} · joined ${(u.created_at || "").slice(0, 10)} · 0 scans`;
+        const preview = document.createElement("div");
+        preview.className = "first-scan__msg";
+        preview.textContent = msg;
+        who.append(email, meta, preview);
+
+        const actions = document.createElement("div");
+        actions.className = "first-scan__actions";
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "btn btn--ghost";
+        copy.textContent = "Copy message";
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(msg);
+            copy.textContent = "Copied";
+            setTimeout(() => { copy.textContent = "Copy message"; }, 1600);
+          } catch {
+            copy.textContent = "Copy failed";
+          }
+        });
+        const mail = document.createElement("a");
+        mail.className = "btn btn--ghost";
+        mail.textContent = "Email";
+        mail.href =
+          "mailto:" +
+          encodeURIComponent(u.email || "") +
+          "?subject=" +
+          encodeURIComponent("Your free Vertex read") +
+          "&body=" +
+          encodeURIComponent(msg);
+        actions.append(copy, mail);
+
+        row.append(who, actions);
+        list.appendChild(row);
+      });
     }
 
     async function loadMonthComparison(authHeader) {
