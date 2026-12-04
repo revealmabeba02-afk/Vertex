@@ -577,14 +577,15 @@
     </div>
     <div class="chat__log" id="chat-log">
       <div class="msg msg--agent">
-        <div class="msg__who">001 · operator</div>
-        Ask about errors, money, or what to fix first. 001 reads the live server; Q2 reads the business.
+        <div class="msg__who" id="chat-intro-who">Vertex assistant</div>
+        Ask 001 about errors, money or what to fix. Ask Q2 to draft a message or think strategy. 001 reads the live server; Q2 reads the business.
       </div>
     </div>
     <div class="chat__quick">
       <button type="button" data-q="What is broken right now? List every error, what caused it, and what I should do.">What's broken?</button>
       <button type="button" data-q="How many users, how much money, and is any payment waiting?">Money &amp; users</button>
       <button type="button" data-q="What should I fix first today?">What first?</button>
+      <button type="button" id="chat-draft-lungelo">Message Lungelo</button>
     </div>
     <form class="chat__form" id="chat-form">
       <input id="chat-input" placeholder="Ask 001…" autocomplete="off" />
@@ -1150,6 +1151,7 @@
     chatAgent = agent === "q2" ? "q2" : "001";
     chat.hidden = false;
     set("chat-title", chatAgent === "001" ? "001 · Operator" : "Q2 · Assistant");
+    set("chat-intro-who", chatAgent === "001" ? "001 · operator" : "Q2 · assistant");
     set(
       "chat-sub",
       chatAgent === "001"
@@ -1231,7 +1233,16 @@
     b.addEventListener("click", () => openChat(b.dataset.agent));
   });
   document.querySelectorAll(".chat__quick button").forEach((b) => {
-    b.addEventListener("click", () => sendChat(b.dataset.q));
+    b.addEventListener("click", () => {
+      if (!b.dataset.q) return;
+      sendChat(b.dataset.q);
+    });
+  });
+  $("chat-draft-lungelo").addEventListener("click", () => {
+    openChat("q2");
+    sendChat(
+      "Write a message to Lungelo, who signed up for Vertex but has never run a scan. Ask what pair and timeframe he trades and offer to run the first read free."
+    );
   });
   $("chat-form").addEventListener("submit", (e) => {
     e.preventDefault();
