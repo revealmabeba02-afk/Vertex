@@ -1316,7 +1316,7 @@
       if (perDay >= 5) { bundle = "pro"; label = "Pro (150 scans)"; }
       else if (perDay >= 2) { bundle = "trader"; label = "Trader (60 scans)"; }
       else if (perDay >= 0.5) { bundle = "starter"; label = "Starter (20 scans)"; }
-      else { bundle = "quick"; label = "Quick (10 scans)"; }
+      else { bundle = "quick"; label = "Taster (10 scans)"; }
 
       el.textContent = `Based on how often you've been scanning, ${label} should last you a while.`;
       el.hidden = false;
@@ -3951,7 +3951,7 @@
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
   const PAYPAL_BUNDLES = {
-    quick: { amount: 4.99, label: "Quick · 10 scans" },
+    quick: { amount: 4.99, label: "Taster · 10 scans" },
     starter: { amount: 8.99, label: "Starter · 20 scans" },
     trader: { amount: 12.99, label: "Trader · 60 scans" },
     pro: { amount: 19.99, label: "Pro · 150 scans" }

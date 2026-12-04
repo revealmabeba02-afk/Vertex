@@ -209,7 +209,7 @@ function analyse(m) {
   // now when the code has changed but the business has not.
   findings.push({
     level: "info",
-    text: "How Vertex earns: visitors land on the site → sign up free → get a few free scans → buy scan credits (Quick/Starter/Trader/Pro bundles) when those run out → top up again as they keep scanning. Mentorship applications are a second, smaller stream. Every dollar comes from a person who already used the scanner once and wanted more."
+    text: "How Vertex earns: visitors land on the site → sign up free → get a few free scans → buy scan credits (Taster/Starter/Trader/Pro bundles) when those run out → top up again as they keep scanning. Mentorship applications are a second, smaller stream. Every dollar comes from a person who already used the scanner once and wanted more."
   });
 
   return { conversion, avgOrder, findings };

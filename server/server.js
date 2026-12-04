@@ -509,7 +509,7 @@ if (!CREDIT_FULFILL_SECRET || CREDIT_FULFILL_SECRET === LEAKED_CREDIT_SECRET) {
 const CREDITS_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET && CREDIT_FULFILL_SECRET);
 
 const CREDIT_BUNDLES = {
-  quick: { scans: 10, amount: 4.99, label: "Quick" },
+  quick: { scans: 10, amount: 4.99, label: "Taster" },
   starter: { scans: 20, amount: 8.99, label: "Starter" },
   trader: { scans: 60, amount: 12.99, label: "Trader" },
   pro: { scans: 150, amount: 19.99, label: "Pro" }
@@ -607,7 +607,7 @@ if (!WHOP_READY) {
 // attempt can be checked against Render's logs and adjusted if needed.
 const WHOP_CUSTOM_PRODUCT_ID = (process.env.WHOP_CUSTOM_PRODUCT_ID || "").trim();
 const WHOP_CUSTOM_READY = Boolean(WHOP_API_KEY && WHOP_CUSTOM_PRODUCT_ID);
-const CUSTOM_PRICE_PER_SCAN = 0.5; // same per-scan rate as the Quick bundle ($4.99 / 10)
+const CUSTOM_PRICE_PER_SCAN = 0.5; // same per-scan rate as the Taster bundle ($4.99 / 10)
 const CUSTOM_MIN_AMOUNT = 5;
 const CUSTOM_MAX_AMOUNT = 500;
 
@@ -717,7 +717,7 @@ const SUPPORT_AI_SYSTEM_PROMPT = `You are the support triage assistant for Verte
 
 What Vertex does: users type a pair/symbol (e.g. EURUSD, XAUUSD, US30) and pick a timeframe, and get back a technical read calculated from live price bars — market bias, structure, key levels, a BUY/SELL/No-trade signal, stop loss, take-profit targets, and a confidence % (shown as an animated ring by the pair name and an animated bar in the trade stats — it reflects how aligned the plan, risk/reward and top-down timeframes are, not a win-rate promise). Users can also upload a chart screenshot; the pair scanner is faster and more reliable, so suggest it when an image scan is slow or fails. It is a technical read, not financial advice.
 
-Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Quick $4.99/10 scans, Starter $8.99/20 scans, Trader $12.99/60 scans, Pro $19.99/150 scans) or as a custom "name your price" amount from $5, at the same ~$0.50/scan rate. Card (Yoco), PayPal and bank transfer are all accepted; card, PayPal and bank payments are credited by hand, usually the same day. Credits never expire. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
+Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster $4.99/10 scans, Starter $8.99/20 scans, Trader $12.99/60 scans, Pro $19.99/150 scans) or as a custom "name your price" amount from $5, at the same ~$0.50/scan rate. Card (Yoco), PayPal and bank transfer are all accepted; card, PayPal and bank payments are credited by hand, usually the same day. Credits never expire. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
 
 News tab: a live economic calendar (NFP, CPI, PMIs, etc.) with a BUY/SELL tag per event once a clear bias shows. Small/medium events are fully free and unlimited, actual result included. Big ("High" importance) events are free to see on the calendar (time, forecast, previous) but the actual-vs-forecast result only unlocks after the event releases — 2 unlocks are free per user per calendar month, and after that each extra unlock costs 2 credits from the same balance used for scans.
 
@@ -2571,7 +2571,7 @@ async function sendAdminInboxAlert(kind, fromEmail, message) {
 // — not a payment confirmation from Whop/Binance themselves, just "here's
 // what you got". Reuses the same Resend wiring/shared sending address as
 // the admin link-click alerts above; best-effort, never blocks crediting.
-const BUNDLE_LABELS = { quick: "Quick", starter: "Starter", trader: "Trader", pro: "Pro", custom: "Custom" };
+const BUNDLE_LABELS = { quick: "Taster", starter: "Starter", trader: "Trader", pro: "Pro", custom: "Custom" };
 async function sendReceiptEmail(toEmail, bundle, scans, amountUsd) {
   if (!RESEND_API_KEY || !toEmail) return;
   const label = BUNDLE_LABELS[bundle] || bundle || "Credits";
