@@ -1989,6 +1989,14 @@
         if (radio) {
           radio.checked = true;
           timeframeSelect.value = timeframe;
+        } else {
+          // The simplified picker may not show this old timeframe. Fall back
+          // to H4 instead of leaving the scan button disabled with no choice.
+          const h4 = document.querySelector('input[name="tf"][value="H4"]');
+          if (h4) {
+            h4.checked = true;
+            timeframeSelect.value = "H4";
+          }
         }
       }
       updateScanBtnState();
