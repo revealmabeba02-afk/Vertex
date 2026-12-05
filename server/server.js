@@ -498,15 +498,17 @@ const PAYPAL_CHECKOUT_LINKS = {
 // the alternative (service_role on the server) would let one process read and
 // write every row in the database, and a summary is all the agents need.
 const AGENT_MONEY_SECRET = (process.env.AGENT_MONEY_SECRET || "").trim();
-// The old fulfilment secret was published in the public repo. It has been
-// rotated in Postgres; if Render still has the dead value, use the private
-// agent secret so credits and webhooks keep working until the env is updated.
-const LEAKED_CREDIT_SECRET = "5b43538659fe69465f251809e20f1ef73eb99a61ff6f4b57";
-let CREDIT_FULFILL_SECRET = (process.env.CREDIT_FULFILL_SECRET || "").trim();
-if (!CREDIT_FULFILL_SECRET || CREDIT_FULFILL_SECRET === LEAKED_CREDIT_SECRET) {
-  CREDIT_FULFILL_SECRET = (process.env.AGENT_MONEY_SECRET || "").trim();
-}
+// Credit fulfilment is fail-closed: if this secret is missing, payments are
+// not credited and the provider pollers stay off. Never fall back to another
+// secret — the old value was published in the public repo and must stay dead.
+const CREDIT_FULFILL_SECRET = (process.env.CREDIT_FULFILL_SECRET || "").trim();
 const CREDITS_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET && CREDIT_FULFILL_SECRET);
+if (!CREDIT_FULFILL_SECRET) {
+  console.warn(
+    "\n[WARN] CREDIT_FULFILL_SECRET is not set. Credit fulfilment, manual sales " +
+      "and payment webhooks will fail closed until it is configured.\n"
+  );
+}
 
 const CREDIT_BUNDLES = {
   quick: { scans: 10, amount: 4.99, label: "Taster" },
