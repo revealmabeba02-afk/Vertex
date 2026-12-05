@@ -716,11 +716,11 @@
     if (scanMode === "image") {
       swapModeCopy(modeEyebrow, "Chart photo read");
       swapModeCopy(modeTitle, "Upload a chart. Get a plan.");
-      swapModeCopy(modeLede, "Drop a screenshot and pick the timeframe. If you know the symbol, Pick a pair is faster.");
+      swapModeCopy(modeLede, "Upload a chart, pick the timeframe, then scan.");
     } else {
       swapModeCopy(modeEyebrow, "Live market read");
       swapModeCopy(modeTitle, "Scan a pair. Get a plan.");
-      swapModeCopy(modeLede, "Pick a pair and timeframe. Upload is optional — the pair scan is the fastest, most reliable read.");
+      swapModeCopy(modeLede, "Pick a pair and timeframe, then scan. Upload is optional.");
     }
 
     if (imageModeNote) {

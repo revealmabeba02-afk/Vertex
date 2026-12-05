@@ -364,6 +364,26 @@ body::after {
 }
 .navpill.is-active::before { background: var(--accent); opacity: 1; }
 
+/* Secondary sections, kept out of the first screen. */
+.sidenav__more {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-soft);
+}
+.sidenav__more summary {
+  list-style: none;
+  cursor: pointer;
+}
+.sidenav__more summary::-webkit-details-marker { display: none; }
+.sidenav__more summary::after {
+  content: "+";
+  margin-left: auto;
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+}
+.sidenav__more[open] summary::after { content: "–"; }
+.sidenav__more a { padding-left: 24px; font-size: 13px; }
+
 .sidebar__foot {
   margin-top: 0;
   padding-top: 4px;
@@ -3146,6 +3166,10 @@ html.lightbox-open body { overflow: hidden; }
   .app-shell { flex-direction: column; max-width: 100vw; }
 
   .mobile-topbar { display: flex; }
+
+  /* The market-session strip is useful, not essential, and it pushes the
+     actual scan form down on a phone. Keep it on desktop only. */
+  .session-clock { display: none; }
 
   .page { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 
