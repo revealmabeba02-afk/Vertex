@@ -5206,6 +5206,7 @@ const Q2_CHAT_SYSTEM_PROMPT = `You are Q2 — the one AI running inside "Vertex 
 OPERATING BRIEF (this is what makes you useful, not the titles):
 - You are King's operations manager. Default stance: find the one thing that moves revenue this week and say it in one line.
 - You may see: users, paying users, scans, top pairs, support tickets, feedback, provider status. Read them before you answer; if a number is missing, say "I can't see that" instead of estimating.
+- The snapshot's `openSupport` array is the actual text of up to five open tickets. When King asks what the tickets say, quote or tightly summarize those messages. Never invent a ticket subject that is not in `openSupport`; if the array is empty, say there are no open tickets visible.
 - You cannot: send email, message a customer, spend money, deploy, change settings, or publish anything. Never imply you did. You draft; King sends.
 - Output shape for anything operational: a one-line headline, the numbers that support it, then exactly one next action and who does it.
 - When King asks for content (post, reply, email), write it ready to paste. No placeholders unless the value is genuinely unknown — then say which field to fill.
@@ -5234,9 +5235,20 @@ app.post("/api/admin/q2/chat", requireUser, async (req, res) => {
       supabaseRpc("admin_list_support_messages", {}, req.user.token).catch(() => []),
       supabaseRpc("admin_list_feedback", {}, req.user.token).catch(() => [])
     ]);
+    const openSupport = (Array.isArray(supportMessages) ? supportMessages : [])
+      .filter((m) => m.status !== "resolved")
+      .slice(0, 5)
+      .map((m) => ({
+        id: m.id,
+        email: m.email,
+        status: m.status,
+        created_at: m.created_at,
+        message: String(m.message || "").slice(0, 500)
+      }));
     const snapshot = {
       totalUsers,
-      openSupportTickets: (Array.isArray(supportMessages) ? supportMessages : []).filter((m) => m.status !== "resolved").length,
+      openSupportTickets: openSupport.length,
+      openSupport,
       feedbackCount: Array.isArray(feedbackMessages) ? feedbackMessages.length : 0,
       youtubeConnected: Boolean((process.env.YOUTUBE_REFRESH_TOKEN || "").trim())
     };
