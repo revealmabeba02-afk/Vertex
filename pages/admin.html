@@ -1950,7 +1950,10 @@
 <div class="command-panel" data-panel="support">
   <div class="support-card" id="sec-support">
     <div class="users-card__head">Support messages</div>
-    <input type="text" id="support-filter" class="input" placeholder="Filter by email or message…" style="margin-bottom: 14px;">
+    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <input type="text" id="support-filter" class="input" placeholder="Filter by email or message…" style="flex:1 1 220px; margin-bottom:0;">
+      <button type="button" class="btn btn--ghost" id="support-reload-btn" style="flex:0 0 auto;">Reload</button>
+    </div>
     <div id="support-list"></div>
     <div class="users-empty" id="support-empty">Loading…</div>
   </div>
@@ -2560,6 +2563,7 @@
     safeCall("health", () => loadHealth(authHeader));
     safeCall("maintenance", () => wireMaintenanceToggle(authHeader));
     safeCall("support", () => loadSupport(authHeader));
+    safeCall("support reload", () => wireSupportReload());
     safeCall("feedback", () => loadFeedback(authHeader));
     safeCall("audit", () => loadAuditLog(authHeader));
     safeCall("q2 toggle", () => wireQ2Toggle(authHeader));
@@ -4373,20 +4377,40 @@
 
     let supportMessagesCache = [];
 
+    function wireSupportReload() {
+      const btn = document.getElementById("support-reload-btn");
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        const emptyEl = document.getElementById("support-empty");
+        if (emptyEl) {
+          emptyEl.textContent = "Loading…";
+          emptyEl.hidden = false;
+        }
+        loadSupport(window.__adminAuthHeader);
+      });
+    }
+
     async function loadSupport(authHeader) {
-      const listEl = document.getElementById("support-list");
       const emptyEl = document.getElementById("support-empty");
       try {
-        const res = await fetch("/api/admin/support", { headers: authHeader });
+        const res = await fetch("/api/admin/support", {
+          headers: authHeader,
+          signal: AbortSignal.timeout(20000)
+        });
         const data = await res.json().catch(() => null);
         if (!res.ok) {
           emptyEl.textContent = (data && data.error) || "Could not load support messages.";
+          emptyEl.hidden = false;
           return;
         }
         supportMessagesCache = (data && Array.isArray(data.messages)) ? data.messages : [];
         renderSupportList(authHeader);
-      } catch {
-        emptyEl.textContent = "Could not reach the server.";
+      } catch (err) {
+        emptyEl.textContent =
+          err && err.name === "AbortError"
+            ? "The server took too long. Tap Reload."
+            : "Could not reach the server. Tap Reload.";
+        emptyEl.hidden = false;
       }
     }
 
