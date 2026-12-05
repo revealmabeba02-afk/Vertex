@@ -3384,6 +3384,15 @@ html.lightbox-open body { overflow: hidden; }
   font-size: 30px;
   color: var(--text);
 }
+.bundle-card__usd {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-faint);
+  letter-spacing: 0;
+}
 .bundle-card__scans {
   margin-top: 2px;
   font-size: 12.5px;

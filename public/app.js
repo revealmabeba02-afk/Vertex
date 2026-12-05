@@ -3951,10 +3951,10 @@
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
   const PAYPAL_BUNDLES = {
-    quick: { amount: 4.99, label: "Taster · 10 scans" },
-    starter: { amount: 8.99, label: "Starter · 20 scans" },
-    trader: { amount: 12.99, label: "Trader · 60 scans" },
-    pro: { amount: 19.99, label: "Pro · 150 scans" }
+    quick: { amount: 4.99, zar: 99, label: "Taster · 10 scans" },
+    starter: { amount: 8.99, zar: 179, label: "Starter · 20 scans" },
+    trader: { amount: 12.99, zar: 259, label: "Trader · 60 scans" },
+    pro: { amount: 19.99, zar: 399, label: "Pro · 150 scans" }
   };
   const paypalPanel = document.getElementById("paypal-panel");
   const paypalPanelAmount = document.getElementById("paypal-panel-amount");
@@ -4130,8 +4130,8 @@
     if (!info || !bankPanel) return;
     bankPanel.dataset.bundle = bundle;
     bankPanel.dataset.amount = info.amount.toFixed(2);
-    bankPanel.dataset.zar = "";
-    bankPanelAmount.textContent = `$${info.amount.toFixed(2)}`;
+    bankPanel.dataset.zar = String(info.zar);
+    bankPanelAmount.textContent = `R${info.zar}`;
     bankPanelStatus.hidden = true;
     bankPanelStatus.textContent = "";
     bankPanelStatus.classList.remove("credits-status--error");
