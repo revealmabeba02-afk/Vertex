@@ -3971,6 +3971,7 @@
 
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
+  const PEACH_ENABLED = Boolean(window.APP_CONFIG && window.APP_CONFIG.peachEnabled);
   const PAYPAL_BUNDLES = {
     quick: { amount: 4.99, zar: 99, label: "Taster · 10 scans" },
     starter: { amount: 8.99, zar: 179, label: "Starter · 20 scans" },
@@ -4110,6 +4111,29 @@
   // URLs never live in this file. If a link hasn't been created yet the button
   // says so and points at PayPal / bank transfer instead of opening a dead page.
   const CHECKOUT_LINKS = (window.APP_CONFIG && window.APP_CONFIG.yoco) || {};
+
+  async function openPeachCheckout(bundle) {
+    const session = await Auth.getSession();
+    if (!session) return toLogin();
+    showCreditsStatus("Opening the secure card checkout…", false);
+    try {
+      const res = await fetch("/api/credits/peach-link", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ bundle })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) throw new Error(data.error || "Could not open the card checkout.");
+      window.open(data.url, "_blank", "noopener");
+      showCreditsStatus("Card checkout opened. Credits are added automatically after payment.", false);
+      startBalanceWatch();
+    } catch (err) {
+      showCreditsStatus(err.message || "Card checkout isn't available — use bank transfer below.", true);
+    }
+  }
 
   async function openPaypalPanel(bundle) {
     const info = PAYPAL_BUNDLES[bundle];
@@ -4350,6 +4374,11 @@
       const btn = e.target.closest(".bundle-card__btn");
       if (!btn) return;
       const bundle = btn.dataset.bundle;
+      if (PEACH_ENABLED) {
+        // Card / Capitec Pay through Peach. The webhook credits automatically.
+        openPeachCheckout(bundle);
+        return;
+      }
       const link = CHECKOUT_LINKS[bundle];
       if (!link) {
         // No card link. Use the branded PayPal checkout if one exists; if not,

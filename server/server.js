@@ -543,6 +543,57 @@ const BANK_TRANSFER_ZAR = {
   pro: bankZarPrice(process.env.BANK_TRANSFER_ZAR_PRO)
 };
 
+// --- Payments: Peach (card + Capitec Pay via Payment Links) -----------------
+// Peach accepts sole proprietors, sends payment links by email/SMS/WhatsApp,
+// settles daily, and supports signed webhooks. The webhook is the only part
+// that credits automatically; bank transfer stays manual.
+const PEACH_ENV = (process.env.PEACH_ENV || "live").trim().toLowerCase();
+const PEACH_CLIENT_ID = (process.env.PEACH_CLIENT_ID || "").trim();
+const PEACH_CLIENT_SECRET = (process.env.PEACH_CLIENT_SECRET || "").trim();
+const PEACH_MERCHANT_ID = (process.env.PEACH_MERCHANT_ID || "").trim();
+const PEACH_ENTITY_ID = (process.env.PEACH_ENTITY_ID || "").trim();
+const PEACH_WEBHOOK_SECRET = (process.env.PEACH_WEBHOOK_SECRET || "").trim();
+const PEACH_READY = Boolean(
+  PEACH_CLIENT_ID && PEACH_CLIENT_SECRET && PEACH_MERCHANT_ID && PEACH_ENTITY_ID && PEACH_WEBHOOK_SECRET
+);
+const PEACH_AUTH_URL = PEACH_ENV === "sandbox" ? "https://sandbox-dashboard.peachpayments.com" : "https://dashboard.peachpayments.com";
+const PEACH_LINKS_URL = PEACH_ENV === "sandbox" ? "https://sandbox-l.ppay.io" : "https://links.peachpayments.com";
+const PEACH_ZAR = {
+  quick: bankZarPrice(process.env.PEACH_ZAR_QUICK) || BANK_TRANSFER_ZAR.quick || 99,
+  starter: bankZarPrice(process.env.PEACH_ZAR_STARTER) || BANK_TRANSFER_ZAR.starter || 179,
+  trader: bankZarPrice(process.env.PEACH_ZAR_TRADER) || BANK_TRANSFER_ZAR.trader || 259,
+  pro: bankZarPrice(process.env.PEACH_ZAR_PRO) || BANK_TRANSFER_ZAR.pro || 399
+};
+let peachToken = { value: "", expiresAt: 0 };
+
+function peachWebhookUrl() {
+  return SELF_URL + "/api/webhooks/peach";
+}
+
+async function getPeachToken() {
+  if (!PEACH_READY) throw new Error("Peach is not configured.");
+  if (peachToken.value && Date.now() < peachToken.expiresAt - 60_000) return peachToken.value;
+  const res = await fetch(`${PEACH_AUTH_URL}/api/oauth/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      clientId: PEACH_CLIENT_ID,
+      clientSecret: PEACH_CLIENT_SECRET,
+      merchantId: PEACH_MERCHANT_ID
+    }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new Error(`Peach auth failed (${res.status}).`);
+  }
+  peachToken = {
+    value: data.access_token,
+    expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000
+  };
+  return peachToken.value;
+}
+
 if (!CREDITS_READY) {
   console.warn(
     "\n[WARN] Credits are not fully configured: missing one of BINANCE_API_KEY, " +
@@ -1041,6 +1092,141 @@ app.post("/api/webhooks/whop", express.raw({ type: "application/json", limit: "1
     }
   } catch (err) {
     console.error("Whop webhook: crediting failed:", err.message);
+  }
+});
+
+// Peach Payment Links webhook. Raw body first: the HMAC is calculated over
+// the exact bytes Peach sent. Peach retries non-200 responses for 30 days, so
+// a temporary database error is allowed to retry instead of losing a payment.
+app.post("/api/webhooks/peach", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
+  if (!PEACH_READY) return res.status(503).json({ error: "Peach is not configured." });
+  if (!PEACH_WEBHOOK_SECRET) return res.status(503).json({ error: "Peach webhook secret is not set." });
+
+  const rawBody = req.body instanceof Buffer ? req.body.toString("utf8") : "";
+  const timestamp = String(req.headers["x-webhook-timestamp"] || "");
+  const webhookId = String(req.headers["x-webhook-id"] || "");
+  const received = String(req.headers["x-webhook-signature"] || "");
+  const expected = crypto
+    .createHmac("sha256", PEACH_WEBHOOK_SECRET)
+    .update(`${timestamp}.${webhookId}.${peachWebhookUrl()}.${rawBody}`)
+    .digest("hex");
+  let signatureOk = false;
+  try {
+    signatureOk =
+      expected.length === received.length &&
+      crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(received));
+  } catch {
+    signatureOk = false;
+  }
+  if (!signatureOk) {
+    console.error("Peach webhook: signature verification failed.");
+    return res.status(401).json({ error: "Invalid signature." });
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return res.status(400).json({ error: "Invalid JSON." });
+  }
+
+  console.log("Peach webhook received:", JSON.stringify(event).slice(0, 1000));
+  if (event.status !== "completed") return res.json({ ok: true });
+
+  const paymentId = String(event.paymentId || "").trim();
+  if (!paymentId) return res.status(400).json({ error: "Missing payment id." });
+  if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+
+  try {
+    const token = await getPeachToken();
+    const detailRes = await fetch(`${PEACH_LINKS_URL}/api/payments/${encodeURIComponent(paymentId)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(15000)
+    });
+    const details = await detailRes.json().catch(() => ({}));
+    if (!detailRes.ok) throw new Error(`Peach payment lookup failed (${detailRes.status}).`);
+    console.log("Peach payment details:", JSON.stringify(details).slice(0, 1500));
+
+    const invoice = String(details.merchantInvoiceId || details.payment?.merchantInvoiceId || "").toUpperCase();
+    const email = String(details.customer?.email || details.customerEmail || details.email || "").trim();
+    const paidAmount = Number(details.amount ?? details.payment?.amount);
+    const paidCurrency = String(details.currency || details.payment?.currency || "ZAR").toUpperCase();
+    const code = invoice.slice(0, 3);
+    const bundleKey = { VXQ: "quick", VXS: "starter", VXT: "trader", VXP: "pro" }[code];
+    const bundle = bundleKey ? CREDIT_BUNDLES[bundleKey] : null;
+
+    if (!email || !bundle) {
+      notify({
+        title: "Peach payment needs a hand",
+        text: [
+          "A Peach payment completed, but the buyer or bundle could not be read.",
+          `Payment: ${paymentId}`,
+          `Invoice: ${invoice || "—"}`,
+          `Email: ${email || "—"}`,
+          paidAmount ? `Paid: ${paidCurrency} ${paidAmount.toFixed(2)}` : "",
+          "Check the Peach dashboard and credit the buyer manually."
+        ].filter(Boolean).join("\n")
+      }).catch(() => {});
+      return res.json({ ok: true, manual: true });
+    }
+
+    // Prefer the Peach-aware wrapper; fall back to the existing fulfilment
+    // function if supabase/peach_setup.sql has not been run yet.
+    let credited;
+    try {
+      credited = await supabaseRpc(
+        "peach_credit_by_email",
+        {
+          p_email: email,
+          p_bundle: bundleKey,
+          p_scans: bundle.scans,
+          p_amount_usd: bundle.amount,
+          p_external_id: paymentId,
+          p_secret: CREDIT_FULFILL_SECRET
+        },
+        SUPABASE_ANON_KEY
+      );
+    } catch (err) {
+      if (!/function|schema cache|does not exist/i.test(err.message || "")) throw err;
+      credited = await supabaseRpc(
+        "whop_credit_by_email",
+        {
+          p_email: email,
+          p_bundle: bundleKey,
+          p_scans: bundle.scans,
+          p_amount_usd: bundle.amount,
+          p_external_id: paymentId,
+          p_secret: CREDIT_FULFILL_SECRET
+        },
+        SUPABASE_ANON_KEY
+      );
+    }
+
+    console.log("Peach webhook credited:", credited);
+    sendReceiptEmail(email, bundleKey, bundle.scans, null).catch(() => {});
+    notify({
+      title: "Peach payment received",
+      text: [
+        `${email} paid for ${bundle.label} (${bundle.scans} scans).`,
+        paidAmount ? `Paid: ${paidCurrency} ${paidAmount.toFixed(2)}` : "",
+        "Credits were added automatically."
+      ].filter(Boolean).join("\n")
+    }).catch(() => {});
+
+    try {
+      await supabaseRpc(
+        "reward_referral_on_purchase",
+        { p_email: email, p_secret: CREDIT_FULFILL_SECRET },
+        SUPABASE_ANON_KEY
+      );
+    } catch (refErr) {
+      console.error("Peach referral reward check failed:", refErr.message);
+    }
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("Peach webhook error:", err.message);
+    return res.status(500).json({ error: "Could not process the payment." });
   }
 });
 
@@ -2005,6 +2191,9 @@ app.get("/config.js", (req, res) => {
         // Optional branded checkout links, one per bundle. Payment URLs are
         // meant to be public; the buyer is sent straight to PayPal.
         paypalCheckout: PAYPAL_CHECKOUT_LINKS,
+        // Peach Payment Links: when configured, the main Buy button creates a
+        // secure card/Capitec Pay link on the server and credits via webhook.
+        peachEnabled: PEACH_READY,
         // Card checkout links (Yoco). Empty until the owner creates them in the
         // Yoco dashboard, so the app can say "card checkout isn't live yet"
         // instead of opening a checkout that doesn't exist.
@@ -2839,6 +3028,79 @@ app.get("/api/credits/bank-details", requireUser, (req, res) => {
     referenceHint: BANK_TRANSFER.referenceHint,
     zar
   });
+});
+
+// Create a Peach Payment Link for one bundle. The link is returned to the app,
+// which opens it in a new tab. Peach sends the webhook that credits the buyer;
+// nothing is credited from this request.
+app.post("/api/credits/peach-link", requireUser, async (req, res) => {
+  if (!PEACH_READY) {
+    return res.status(503).json({ error: "Card checkout is not set up yet — use bank transfer." });
+  }
+  const bundleKey = String(req.body?.bundle || "").trim().toLowerCase();
+  const bundle = CREDIT_BUNDLES[bundleKey];
+  if (!bundle) return res.status(400).json({ error: "Unknown credit bundle." });
+
+  try {
+    const token = await getPeachToken();
+    const prefix = { quick: "VXQ", starter: "VXS", trader: "VXT", pro: "VXP" }[bundleKey];
+    const merchantInvoiceId = (
+      prefix +
+      Date.now().toString(36).slice(-6) +
+      crypto.randomBytes(2).toString("hex")
+    ).slice(0, 16).toUpperCase();
+    const localPart = String(req.user.email || "customer").split("@")[0].replace(/[^a-z0-9._-]/gi, "").slice(0, 50) || "Customer";
+
+    const linkRes = await fetch(`${PEACH_LINKS_URL}/api/channels/${encodeURIComponent(PEACH_ENTITY_ID)}/payments`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        payment: {
+          merchantInvoiceId,
+          amount: PEACH_ZAR[bundleKey],
+          currency: "ZAR",
+          notes: `Vertex ${bundle.label} — ${bundle.scans} scans`.slice(0, 140)
+        },
+        customer: {
+          givenName: localPart,
+          email: req.user.email
+        },
+        options: {
+          sendEmail: false,
+          sendSms: false,
+          sendWhatsapp: false,
+          expiryTime: 1440,
+          notificationUrl: peachWebhookUrl()
+        },
+        checkout: {
+          defaultPaymentMethod: "CARD",
+          forceDefaultMethod: false,
+          tokeniseCard: false,
+          paymentType: "DB"
+        }
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+    const linkData = await linkRes.json().catch(() => ({}));
+    if (!linkRes.ok || !linkData.url) {
+      console.error("Peach link error:", linkRes.status, JSON.stringify(linkData).slice(0, 600));
+      return res.status(502).json({ error: "Could not open the card checkout — use bank transfer below." });
+    }
+
+    res.json({
+      ok: true,
+      url: linkData.url,
+      id: linkData.id || null,
+      reference: merchantInvoiceId,
+      amount: PEACH_ZAR[bundleKey]
+    });
+  } catch (err) {
+    console.error("Peach link error:", err.message);
+    res.status(502).json({ error: "Could not open the card checkout — use bank transfer below." });
+  }
 });
 
 app.post("/api/credits/order", requireUser, async (req, res) => {
