@@ -130,11 +130,6 @@ label[for],
   --radius-lg:   18px;
   --form-w:      540px;
   --result-w:    920px;
-
-  /* Live light position. JS moves these with the pointer/finger; the default
-     keeps a warm pool near the top so touch screens still glow. */
-  --glow-x:      50%;
-  --glow-y:      22%;
 }
 
 /* Light mode: same hues, inverted for a bright surface. Accent, bull/bear/
@@ -206,19 +201,11 @@ body::before {
   inset: 0;
   z-index: -3;
   pointer-events: none;
-  background:
-    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
-    radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
-    radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 65%),
-    linear-gradient(180deg, #1A120C 0%, var(--bg) 45%, #050302 100%);
+  background: linear-gradient(180deg, #1A120C 0%, var(--bg) 45%, #050302 100%);
 }
 
 :root[data-theme="light"] body::before {
-  background:
-    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
-    radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-    radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 8%, transparent), transparent 65%),
-    linear-gradient(180deg, #F8FFFF 0%, var(--bg) 55%, #E4F6F6 100%);
+  background: linear-gradient(180deg, #F8FFFF 0%, var(--bg) 55%, #E4F6F6 100%);
 }
 
 /* Engineering grid + fine grain in one layer: the grid gives the app a

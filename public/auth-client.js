@@ -166,30 +166,4 @@
     isSigningOut: () => signingOut
   };
 
-  // Ambient room light. The CSS on body::before reads --glow-x/--glow-y, so
-  // the warm pool follows the pointer (or a finger) on every page that loads
-  // this file. Reduced-motion users keep the static top glow.
-  (function ambientGlow() {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var root = document.documentElement;
-    var frame = 0;
-    var next = null;
-    function paint() {
-      frame = 0;
-      if (!next) return;
-      var w = Math.max(window.innerWidth || 1, 1);
-      var h = Math.max(window.innerHeight || 1, 1);
-      root.style.setProperty("--glow-x", (next.x / w * 100).toFixed(2) + "%");
-      root.style.setProperty("--glow-y", (next.y / h * 100).toFixed(2) + "%");
-    }
-    function move(x, y) {
-      next = { x: x, y: y };
-      if (!frame) frame = window.requestAnimationFrame(paint);
-    }
-    window.addEventListener("pointermove", function (e) { move(e.clientX, e.clientY); }, { passive: true });
-    window.addEventListener("touchmove", function (e) {
-      var t = e.touches && e.touches[0];
-      if (t) move(t.clientX, t.clientY);
-    }, { passive: true });
-  })();
 })();
