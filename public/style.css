@@ -130,6 +130,11 @@ label[for],
   --radius-lg:   18px;
   --form-w:      540px;
   --result-w:    920px;
+
+  /* Live light position. JS moves these with the pointer/finger; the default
+     keeps a warm pool near the top so touch screens still glow. */
+  --glow-x:      50%;
+  --glow-y:      22%;
 }
 
 /* Light mode: same hues, inverted for a bright surface. Accent, bull/bear/
@@ -202,6 +207,7 @@ body::before {
   z-index: -3;
   pointer-events: none;
   background:
+    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
     radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
     radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 65%),
     linear-gradient(180deg, #1A120C 0%, var(--bg) 45%, #050302 100%);
@@ -209,6 +215,7 @@ body::before {
 
 :root[data-theme="light"] body::before {
   background:
+    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
     radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
     radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 8%, transparent), transparent 65%),
     linear-gradient(180deg, #F8FFFF 0%, var(--bg) 55%, #E4F6F6 100%);
@@ -4311,4 +4318,70 @@ html.lightbox-open body { overflow: hidden; }
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-dim);
+}
+
+/* ---------------------------------------------------------------
+   Warm edge light on every raised card, not just pricing.
+   The pointer/finger moves the room light (body::before); these
+   shadows make each panel feel like it is lit from the same source.
+   Kept subtle so text contrast never changes.
+   --------------------------------------------------------------- */
+.how__step,
+.how__credits-card,
+.settings-card,
+.bundle-card,
+.paypal-panel,
+.feature,
+.result-section,
+.scan-panel,
+.news-card,
+.briefing-card,
+.q2-card,
+.stat-card,
+.users-card,
+.support-card {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent),
+    0 16px 44px -30px color-mix(in srgb, var(--accent) 42%, transparent);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.how__step:hover,
+.how__credits-card:hover,
+.settings-card:hover,
+.bundle-card:hover,
+.paypal-panel:hover,
+.feature:hover,
+.result-section:hover,
+.scan-panel:hover,
+.news-card:hover,
+.briefing-card:hover,
+.q2-card:hover,
+.stat-card:hover,
+.users-card:hover,
+.support-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 0 34px -12px color-mix(in srgb, var(--accent) 30%, transparent),
+    0 18px 50px -32px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .how__step,
+  .how__credits-card,
+  .settings-card,
+  .bundle-card,
+  .paypal-panel,
+  .feature,
+  .result-section,
+  .scan-panel,
+  .news-card,
+  .briefing-card,
+  .q2-card,
+  .stat-card,
+  .users-card,
+  .support-card {
+    transition: none;
+  }
 }
