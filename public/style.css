@@ -3410,6 +3410,20 @@ html.lightbox-open body { overflow: hidden; }
   font-size: 12.5px;
   color: var(--text-dim);
 }
+.bundle-card__best {
+  margin: 12px 0 18px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.bundle-shared {
+  max-width: 720px;
+  margin: 14px auto 0;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
 .bundle-card__list {
   list-style: none;
   margin: 12px 0 18px;
