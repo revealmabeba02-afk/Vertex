@@ -18,7 +18,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "PayPal is available. Open Credits, pick a pack, then tap “Pay with PayPal”. It opens the exact amount at paypal.me/JThanos. Put your Vertex login email in the PayPal note, then tap “I've paid” so the owner can check it."
+        "PayPal isn't live right now. Use bank transfer: open Credits, pick a pack, tap “Bank transfer”, then “Request bank details”. The owner sends the account details privately."
     };
   }
   if (has("bank transfer", "bank details", "bank pay", "pay by bank")) {
@@ -39,7 +39,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "Open Scanner, upload a chart screenshot or switch to “Pick a pair”, choose the timeframe, then tap Scan. Vertex returns the bias, entry, stop, target and what would invalidate the idea."
+        "Open Scanner, upload a chart screenshot or switch to “Pick a pair”, choose the timeframe, then tap Scan. Pair and upload each use one scan. Vertex returns the bias, entry, stop, target and what would invalidate the idea."
     };
   }
   if (has("failed", "refund", "charged", "money back", "didn't work", "did not work")) {
