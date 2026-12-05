@@ -4127,9 +4127,8 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) throw new Error(data.error || "Could not open the card checkout.");
-      window.open(data.url, "_blank", "noopener");
-      showCreditsStatus("Card checkout opened. Credits are added automatically after payment.", false);
-      startBalanceWatch();
+      // Same-tab redirect: mobile Safari blocks pop-ups opened after an await.
+      window.location.href = data.url;
     } catch (err) {
       showCreditsStatus(err.message || "Card checkout isn't available — use bank transfer below.", true);
     }
