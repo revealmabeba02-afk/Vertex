@@ -32,7 +32,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20, Trader R259 (about $12.99) for 60, Pro R399 (about $19.99) for 150. Credits never expire. Bank transfer is the live payment path; card and PayPal appear only when they're enabled, and every payment is credited by hand, usually the same day."
+        "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20, Trader R259 (about $12.99) for 60, Pro R399 (about $19.99) for 150. Credits are added to your account after payment. Bank transfer is the live payment path; card and PayPal appear only when they're enabled, and every payment is credited by hand, usually the same day."
     };
   }
   if (has("how do i scan", "how to scan", "how does it work", "upload", "pick a pair", "timeframe")) {
