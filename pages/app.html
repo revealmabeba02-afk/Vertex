@@ -91,9 +91,10 @@
 <!-- Dims the page behind the slide-out drawer on mobile; click closes it. -->
 <div class="mobile-nav-backdrop" id="mobile-nav-backdrop" hidden></div>
 
-<!-- Bottom tab bar: mobile-only, the 5 sections people actually live in.
-     Reuses .navpill[data-view] so showView()'s existing active-state and
-     routing logic drives these for free — no extra JS needed. -->
+<!-- Bottom tab bar: mobile-only, the four daily sections. Settings stays in
+     the drawer so there is only one Settings entry. Reuses .navpill[data-view]
+     so showView()'s existing active-state and routing logic drives these for
+     free — no extra JS needed. -->
 <nav class="bottom-tabbar" id="bottom-tabbar" role="tablist" aria-label="Main sections">
   <a class="navpill bottom-tabbar__item" href="#scan" data-view="scan" role="tab" aria-selected="true" aria-controls="view-scan">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 011-1h3M17 3h3a1 1 0 011 1v3M21 17v3a1 1 0 01-1 1h-3M7 21H4a1 1 0 01-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>
@@ -111,10 +112,8 @@
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2a2.6 2.6 0 00-2.5-1.7c-1.4 0-2.5.9-2.5 2.1 0 1.3 1.1 1.9 2.5 2.2 1.5.4 2.7 1 2.7 2.3 0 1.3-1.2 2.2-2.7 2.2a2.7 2.7 0 01-2.6-1.8"/><path d="M12 6v12"/></svg>
     <span>Credits</span>
   </a>
-  <a class="navpill bottom-tabbar__item" href="#settings" data-view="settings" role="tab" aria-selected="false" aria-controls="view-settings">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-    <span>Settings</span>
-  </a>
+  <!-- Settings lives in the drawer only (one entry, not two). The four tabs
+       here are the daily actions: Scan, Watcher, History, Credits. -->
 </nav>
 
 <aside class="sidebar" id="sidebar">
