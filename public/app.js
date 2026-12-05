@@ -688,9 +688,17 @@
 
   // --------------------------------------------------------------
   // Scan mode: upload a chart screenshot, or name a pair. The timeframe
-  // stays shared because both paths need one. Upload is the default; the
-  // pair scanner is one tap away.
+  // stays shared because both paths need one. Pair is the default; upload
+  // is one tap away. The hero copy follows the selected tab.
   // --------------------------------------------------------------
+  function swapModeCopy(el, text) {
+    if (!el || el.textContent === text) return;
+    el.textContent = text;
+    el.classList.remove("mode-swap");
+    void el.offsetWidth;
+    el.classList.add("mode-swap");
+  }
+
   function setScanMode(mode) {
     scanMode = mode === "pair" ? "pair" : "image";
     scanModeBtns.forEach((btn) => {
@@ -701,6 +709,19 @@
     if (scanPairPanel) scanPairPanel.hidden = scanMode !== "pair";
     if (scanImagePanel) scanImagePanel.hidden = scanMode !== "image";
     if (scanFallbackNote) scanFallbackNote.hidden = true;
+
+    const modeTitle = document.getElementById("scan-mode-title");
+    const modeLede = document.getElementById("scan-mode-lede");
+    const modeEyebrow = document.getElementById("scan-mode-eyebrow");
+    if (scanMode === "image") {
+      swapModeCopy(modeEyebrow, "Chart photo read");
+      swapModeCopy(modeTitle, "Upload a chart. Get a plan.");
+      swapModeCopy(modeLede, "Drop a screenshot and pick the timeframe. If you know the symbol, Pick a pair is faster.");
+    } else {
+      swapModeCopy(modeEyebrow, "Live market read");
+      swapModeCopy(modeTitle, "Scan a pair. Get a plan.");
+      swapModeCopy(modeLede, "Pick a pair and timeframe. Upload is optional — the pair scan is the fastest, most reliable read.");
+    }
 
     if (imageModeNote) {
       if (scanMode === "image" && !imageScanEnabled) {

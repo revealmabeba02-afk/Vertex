@@ -207,7 +207,7 @@ body::before {
   z-index: -3;
   pointer-events: none;
   background:
-    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
     radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%),
     radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 65%),
     linear-gradient(180deg, #1A120C 0%, var(--bg) 45%, #050302 100%);
@@ -215,7 +215,7 @@ body::before {
 
 :root[data-theme="light"] body::before {
   background:
-    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+    radial-gradient(640px 640px at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
     radial-gradient(70% 42% at 50% -12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
     radial-gradient(55% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 8%, transparent), transparent 65%),
     linear-gradient(180deg, #F8FFFF 0%, var(--bg) 55%, #E4F6F6 100%);
@@ -523,14 +523,26 @@ body::after {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
 }
 .scan-mode:hover { color: var(--text); }
 .scan-mode.is-active {
   color: var(--action-ink);
-  background: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 70%, #fff);
-  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--accent) 70%, transparent);
+  background: linear-gradient(135deg, #F3B968, #D8892F);
+  border-color: transparent;
+  box-shadow: 0 2px 10px -8px rgba(232, 162, 74, 0.45);
+}
+
+/* Hero copy swaps with the selected scan tab. Short and subtle — the tab
+   itself is the control, this just stops the page saying "pair" while the
+   upload panel is open. */
+.mode-swap { animation: modeSwap 0.28s ease; }
+@keyframes modeSwap {
+  from { opacity: 0.35; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-swap { animation: none; }
 }
 
 .scan-panel[hidden] { display: none; }
@@ -4380,8 +4392,8 @@ html.lightbox-open body { overflow: hidden; }
 .users-card,
 .support-card {
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent),
-    0 16px 44px -30px color-mix(in srgb, var(--accent) 42%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--accent) 5%, transparent),
+    0 16px 44px -30px color-mix(in srgb, var(--accent) 30%, transparent);
   transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
@@ -4401,9 +4413,9 @@ html.lightbox-open body { overflow: hidden; }
 .support-card:hover {
   border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
-    0 0 34px -12px color-mix(in srgb, var(--accent) 30%, transparent),
-    0 18px 50px -32px color-mix(in srgb, var(--accent) 55%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 0 26px -12px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 18px 50px -32px color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
