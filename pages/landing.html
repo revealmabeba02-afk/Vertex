@@ -15,6 +15,14 @@
       document.documentElement.setAttribute("data-accent", savedAccent);
     }
   } catch (e) {}
+  // First visit in this browser session: show the welcome cover once.
+  // The cover sets this flag and returns to "/"; later visits go straight in.
+  try {
+    if (!sessionStorage.getItem("vx_welcome_seen")) {
+      sessionStorage.setItem("vx_welcome_seen", "1");
+      location.replace("/welcome");
+    }
+  } catch (e) {}
 </script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />

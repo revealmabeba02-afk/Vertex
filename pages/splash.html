@@ -2,277 +2,335 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vertex AI — Chart Scanner</title>
-<meta name="description" content="Vertex AI Chart Scanner — scan charts, find opportunities, trade smarter.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Welcome to Vertex</title>
+<meta name="description" content="Welcome to Vertex Scanner.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#050302">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg-0:#02100a;
-    --bg-1:#06201432;
-    --green:#4C8DFF;
-    --green-deep:#2F68C2;
-    --ink:#F7FFFA;
-    --ink-dim:#A9BFB5;
+    --gold:#E8A24A;
+    --gold-soft:#FFD9A0;
+    --ink:#F7EFE5;
+    --dim:#B9A58F;
+    --bg:#050302;
   }
   *{box-sizing:border-box;}
-  html,body{margin:0;padding:0;height:100%;background:var(--bg-0);}
+  html,body{height:100%;margin:0;background:var(--bg);}
   body{
-    min-height:100vh;
+    min-height:100dvh;
+    overflow:hidden;
+    font-family:'Inter','Helvetica Neue',Arial,sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .cover{
+    position:relative;
     min-height:100dvh;
     display:flex;
     align-items:center;
     justify-content:center;
     overflow:hidden;
-    position:relative;
-    font-family:'Inter','Helvetica Neue',Arial,sans-serif;
-    color:var(--ink);
+    padding:calc(28px + env(safe-area-inset-top)) 24px calc(34px + env(safe-area-inset-bottom));
+    background:radial-gradient(circle at 50% 32%, #1B120B 0%, #0B0806 42%, #030202 100%);
   }
-  .splash__bg{
+  .cover::after{
+    content:"";
     position:absolute;
     inset:0;
-    width:100%;
-    height:100%;
-    z-index:0;
+    z-index:1;
+    pointer-events:none;
+    background:
+      radial-gradient(circle at 50% 45%, transparent 0%, rgba(0,0,0,.18) 55%, rgba(0,0,0,.55) 100%),
+      linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 70%, rgba(0,0,0,.45));
   }
-  .splash__wrap{
+  .cover__glow{
+    position:absolute;
+    inset:0;
+    margin:auto;
+    z-index:0;
+    width:min(760px,130vw);
+    aspect-ratio:1;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(232,162,74,.20) 0%, rgba(232,162,74,.07) 38%, transparent 70%);
+    filter:blur(22px);
+    animation:glowPulse 5.5s ease-in-out infinite;
+  }
+  .cover__orbit{
+    position:absolute;
+    inset:0;
+    margin:auto;
+    z-index:0;
+    border:1px solid rgba(232,162,74,.14);
+    border-radius:50%;
+    pointer-events:none;
+  }
+  .cover__orbit--one{
+    width:min(430px,92vw);
+    aspect-ratio:1;
+    border-style:dashed;
+    animation:orbitSpin 26s linear infinite;
+  }
+  .cover__orbit--two{
+    width:min(620px,128vw);
+    aspect-ratio:1;
+    border-color:rgba(232,162,74,.08);
+    animation:orbitSpinReverse 38s linear infinite;
+  }
+  .cover__inner{
     position:relative;
     z-index:2;
     width:100%;
-    max-width:460px;
-    padding:0 28px;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
+    max-width:560px;
     text-align:center;
   }
-  .splash__badge{
-    width:128px;
-    height:128px;
-    filter:drop-shadow(0 0 28px rgba(79,227,160,0.35));
-    animation:splash-float 4.5s ease-in-out infinite;
+  .cover__mark{
+    position:relative;
+    width:clamp(142px, 30vw, 196px);
+    margin:0 auto 26px;
+    border-radius:32%;
+    overflow:hidden;
+    opacity:0;
+    transform:scale(.86);
+    filter:blur(8px) drop-shadow(0 0 0 rgba(232,162,74,0));
+    animation:markIn 1.15s cubic-bezier(.2,.7,.2,1) .1s forwards, markFloat 6s ease-in-out 1.5s infinite;
   }
-  @keyframes splash-float{
-    0%,100%{ transform:translateY(0); }
-    50%{ transform:translateY(-8px); }
-  }
-  .splash__wordmark{
-    margin:22px 0 6px;
-    font-weight:800;
-    font-size:34px;
-    letter-spacing:2px;
-    color:var(--ink);
-  }
-  .splash__wordmark span{ color:var(--green); }
-  .splash__tagline{
-    margin:0 0 20px;
-    font-weight:600;
-    font-size:13px;
-    letter-spacing:6px;
-    color:var(--ink-dim);
-    display:flex;
-    align-items:center;
-    gap:14px;
-  }
-  .splash__tagline::before,
-  .splash__tagline::after{
+  .cover__mark::before{
     content:"";
-    width:26px;
-    height:1px;
-    background:rgba(79,227,160,0.6);
+    position:absolute;
+    inset:-28%;
+    background:radial-gradient(circle, rgba(232,162,74,.38) 0%, rgba(232,162,74,.10) 45%, transparent 70%);
+    z-index:-1;
   }
-  .splash__features{
-    margin:0 0 34px;
-    font-size:12.5px;
-    color:var(--ink-dim);
-    letter-spacing:0.3px;
+  .cover__mark svg{
+    display:block;
+    width:100%;
+    height:auto;
   }
-  .splash__features span{ color:rgba(169,191,181,0.5); margin:0 10px; }
-  .splash__cta{
+  .cover__sheen{
+    position:absolute;
+    inset:0;
+    background:linear-gradient(115deg, transparent 34%, rgba(255,255,255,.42) 47%, transparent 60%);
+    transform:translateX(-170%) skewX(-18deg);
+    mix-blend-mode:screen;
+    pointer-events:none;
+    animation:sheenSweep 3.8s ease-in-out 1.15s infinite;
+  }
+  .cover__eyebrow{
+    margin:0 0 10px;
+    font-family:'Inter Tight',sans-serif;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.34em;
+    text-transform:uppercase;
+    color:var(--gold);
+    opacity:0;
+    animation:fadeUp .8s ease .55s forwards;
+  }
+  .cover__title{
+    margin:0;
+    font-family:'Inter Tight',sans-serif;
+    font-size:clamp(32px,7.2vw,54px);
+    font-weight:800;
+    letter-spacing:-.025em;
+    line-height:1.04;
+    opacity:0;
+    animation:fadeUp .9s ease .75s forwards;
+  }
+  .cover__title span{
+    color:var(--gold);
+    text-shadow:0 0 34px rgba(232,162,74,.35);
+  }
+  .cover__tagline{
+    margin:14px 0 30px;
+    font-size:clamp(13px,2.8vw,15px);
+    color:var(--dim);
+    letter-spacing:.04em;
+    opacity:0;
+    animation:fadeUp .9s ease .95s forwards;
+  }
+  .cover__enter{
     display:inline-flex;
     align-items:center;
     gap:10px;
-    padding:14px 30px;
+    padding:14px 28px;
+    border:1px solid rgba(232,162,74,.62);
     border-radius:999px;
-    background:linear-gradient(135deg,#4C8DFF,#2F68C2);
-    color:#06130D;
+    background:linear-gradient(135deg, rgba(232,162,74,.17), rgba(232,162,74,.03));
+    color:var(--gold-soft);
+    font-size:14px;
     font-weight:700;
-    font-size:15px;
+    letter-spacing:.04em;
     text-decoration:none;
-    box-shadow:0 10px 30px rgba(79,227,160,0.3);
-    transition:transform .15s ease, box-shadow .15s ease;
+    box-shadow:0 0 30px rgba(232,162,74,.12);
+    opacity:0;
+    animation:fadeUp .9s ease 1.15s forwards;
+    transition:background .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease;
+    -webkit-tap-highlight-color:transparent;
   }
-  .splash__cta:hover{ transform:translateY(-1px); box-shadow:0 14px 36px rgba(79,227,160,0.4); }
-  .splash__cta svg{ width:16px; height:16px; }
-  .splash__footer{
+  .cover__enter:hover,
+  .cover__enter:focus-visible{
+    background:linear-gradient(135deg, #F3B968, #D8892F);
+    color:#1A0F03;
+    box-shadow:0 0 38px rgba(232,162,74,.34);
+    transform:translateY(-1px);
+    outline:none;
+  }
+  .cover__enter svg{width:16px;height:16px;}
+  .cover__foot{
     position:absolute;
-    bottom:22px;
     left:0;
     right:0;
+    bottom:calc(18px + env(safe-area-inset-bottom));
     z-index:2;
+    margin:0;
     text-align:center;
-    font-size:10.5px;
-    line-height:1.7;
-    letter-spacing:3px;
-    color:rgba(169,191,181,0.5);
+    font-size:10px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:rgba(185,165,143,.45);
   }
-  @media (max-height: 640px){
-    .splash__badge{ width:100px; height:100px; }
-    .splash__wordmark{ font-size:28px; margin-top:16px; }
+  .cover__progress{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    height:2px;
+    background:rgba(232,162,74,.10);
+    z-index:3;
+  }
+  .cover__progress span{
+    display:block;
+    height:100%;
+    width:0;
+    background:linear-gradient(90deg, transparent, var(--gold), transparent);
+    animation:progress 3.5s linear .2s forwards;
+  }
+  @keyframes markIn{
+    to{opacity:1;transform:scale(1);filter:blur(0) drop-shadow(0 0 34px rgba(232,162,74,.42));}
+  }
+  @keyframes markFloat{
+    0%,100%{transform:translateY(0);}
+    50%{transform:translateY(-7px);}
+  }
+  @keyframes glowPulse{
+    0%,100%{opacity:.85;transform:scale(.98);}
+    50%{opacity:1;transform:scale(1.04);}
+  }
+  @keyframes orbitSpin{
+    to{transform:rotate(360deg);}
+  }
+  @keyframes orbitSpinReverse{
+    to{transform:rotate(-360deg);}
+  }
+  @keyframes fadeUp{
+    from{opacity:0;transform:translateY(14px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+  @keyframes sheenSweep{
+    0%{transform:translateX(-170%) skewX(-18deg);}
+    60%,100%{transform:translateX(170%) skewX(-18deg);}
+  }
+  @keyframes progress{
+    to{width:100%;}
+  }
+  @media (max-width:420px){
+    .cover__mark{width:132px;margin-bottom:20px;}
+    .cover__title{font-size:31px;}
+    .cover__tagline{margin-bottom:24px;}
+    .cover__enter{padding:13px 24px;font-size:13.5px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .cover__glow,.cover__orbit--one,.cover__orbit--two,
+    .cover__mark,.cover__sheen,.cover__eyebrow,.cover__title,
+    .cover__tagline,.cover__enter,.cover__progress span{
+      animation:none !important;
+    }
+    .cover__mark{opacity:1;transform:none;filter:drop-shadow(0 0 28px rgba(232,162,74,.4));}
+    .cover__eyebrow,.cover__title,.cover__tagline,.cover__enter{opacity:1;transform:none;}
+    .cover__progress{display:none;}
   }
 </style>
 </head>
 <body>
 
-  <svg class="splash__bg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <radialGradient id="sp-bg" cx="50%" cy="32%" r="80%">
-        <stop offset="0%" stop-color="#0E2A1C"/>
-        <stop offset="48%" stop-color="#061A11"/>
-        <stop offset="100%" stop-color="#010705"/>
-      </radialGradient>
-      <linearGradient id="sp-green" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#7EE8B9"/><stop offset="100%" stop-color="#2F68C2"/></linearGradient>
-      <linearGradient id="sp-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
-        <stop offset="35%" stop-color="#fff" stop-opacity="0.55"/>
-        <stop offset="70%" stop-color="#fff" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#fff" stop-opacity="0.15"/>
-      </linearGradient>
-      <mask id="sp-mask"><rect x="0" y="0" width="1000" height="1000" fill="url(#sp-fade-v)"/></mask>
-      <linearGradient id="sp-diag" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#4C8DFF" stop-opacity="0.16"/>
-        <stop offset="100%" stop-color="#4C8DFF" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-    <rect width="1000" height="1000" fill="url(#sp-bg)"/>
+<div class="cover">
+  <div class="cover__glow" aria-hidden="true"></div>
+  <div class="cover__orbit cover__orbit--one" aria-hidden="true"></div>
+  <div class="cover__orbit cover__orbit--two" aria-hidden="true"></div>
 
-    <!-- angular diagonal accent panels, top-right and bottom-left -->
-    <polygon points="650,0 1000,0 1000,420" fill="url(#sp-diag)"/>
-    <polygon points="700,0 1000,0 1000,260" fill="none" stroke="#4C8DFF" stroke-opacity="0.18" stroke-width="2"/>
-    <polygon points="0,560 0,1000 380,1000" fill="url(#sp-diag)" transform="rotate(180 500 500)"/>
-    <polygon points="0,740 0,1000 260,1000" fill="none" stroke="#4C8DFF" stroke-opacity="0.18" stroke-width="2"/>
+  <main class="cover__inner">
+    <div class="cover__mark" aria-hidden="true">
+      <svg viewBox="0 0 200 200" role="img" aria-label="Vertex">
+        <defs>
+          <linearGradient id="wv-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/>
+          </linearGradient>
+          <linearGradient id="wv-silver" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/>
+          </linearGradient>
+          <linearGradient id="wv-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/>
+          </linearGradient>
+          <linearGradient id="wv-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/>
+          </linearGradient>
+          <radialGradient id="wv-bg" cx="50%" cy="35%" r="75%">
+            <stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/>
+          </radialGradient>
+          <clipPath id="wv-clip"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+        </defs>
+        <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#wv-bg)"/>
+        <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#wv-ring)" stroke-width="6"/>
+        <g clip-path="url(#wv-clip)">
+          <g opacity="0.55" stroke="#E8A24A" stroke-width="1.2" fill="none">
+            <path d="M20,30 h25 v15 h20"/><path d="M20,170 h30 v-20 h15"/>
+            <path d="M180,40 h-22 v12 h-18"/><path d="M180,160 h-28 v-18 h-12"/>
+            <circle cx="45" cy="30" r="2" fill="#E8A24A"/><circle cx="155" cy="40" r="2" fill="#E8A24A"/>
+            <circle cx="50" cy="170" r="2" fill="#E8A24A"/><circle cx="152" cy="160" r="2" fill="#E8A24A"/>
+          </g>
+          <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#wv-sheen)" opacity="0.55"/>
+          <path d="M56,50 L100,152" fill="none" stroke="url(#wv-silver)" stroke-width="24" stroke-linecap="round"/>
+          <path d="M100,152 L144,50" fill="none" stroke="url(#wv-gold)" stroke-width="24" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <span class="cover__sheen"></span>
+    </div>
 
-    <g mask="url(#sp-mask)" opacity="0.85">
-      <!-- generated ascending candlestick band, stretched across the lower two-thirds -->
-      <g id="sp-candles"></g>
-      <path id="sp-priceline" fill="none" stroke="#DFFBEC" stroke-width="1.6" stroke-opacity="0.7"/>
-    </g>
-  </svg>
-
-  <main class="splash__wrap">
-    <svg class="splash__badge" viewBox="0 0 200 200" aria-hidden="true">
-      <defs>
-        <linearGradient id="vb-ring-splash" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#E8EFFF"/><stop offset="35%" stop-color="#4C8DFF"/><stop offset="70%" stop-color="#1E457F"/><stop offset="100%" stop-color="#4C8DFF"/></linearGradient>
-        <linearGradient id="vb-silver-splash" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
-        <linearGradient id="vb-green-splash" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#A9C8FF"/><stop offset="35%" stop-color="#4C8DFF"/><stop offset="75%" stop-color="#2F68C2"/><stop offset="100%" stop-color="#24518F"/></linearGradient>
-        <linearGradient id="vb-sheen-splash" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
-        <radialGradient id="vb-bg-splash" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#0A1322"/><stop offset="100%" stop-color="#04070E"/></radialGradient>
-        <radialGradient id="vb-outerglow-splash" cx="50%" cy="38%" r="65%"><stop offset="0%" stop-color="#4C8DFF" stop-opacity="0.5"/><stop offset="60%" stop-color="#4C8DFF" stop-opacity="0.1"/><stop offset="100%" stop-color="#4C8DFF" stop-opacity="0"/></radialGradient>
-        <filter id="vb-blur-splash" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
-        <clipPath id="vb-clip-splash"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
-      </defs>
-      <rect x="-20" y="-20" width="240" height="240" fill="url(#vb-outerglow-splash)"/>
-      <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-splash)"/>
-      <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#vb-ring-splash)" stroke-width="5"/>
-      <rect x="11" y="11" width="178" height="178" rx="38" fill="none" stroke="#4C8DFF" stroke-opacity="0.25" stroke-width="1"/>
-      <g clip-path="url(#vb-clip-splash)">
-<g opacity="0.55" stroke="#4C8DFF" stroke-width="1.2" fill="none"><path d="M20,30 h25 v15 h20"/><path d="M20,170 h30 v-20 h15"/><path d="M180,40 h-22 v12 h-18"/><path d="M180,160 h-28 v-18 h-12"/><circle cx="45" cy="30" r="2" fill="#4C8DFF"/><circle cx="155" cy="40" r="2" fill="#4C8DFF"/><circle cx="50" cy="170" r="2" fill="#4C8DFF"/><circle cx="152" cy="160" r="2" fill="#4C8DFF"/></g>
-        <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#vb-sheen-splash)" opacity="0.5"/>
-        <ellipse cx="100" cy="108" rx="70" ry="47" fill="none" stroke="#4C8DFF" stroke-width="7" opacity="0.35" filter="url(#vb-blur-splash)"/>
-        <ellipse cx="100" cy="108" rx="70" ry="47" fill="none" stroke="url(#vb-ring-splash)" stroke-width="2.5"/>
-        <rect x="40" y="94" width="7" height="36" rx="1.8" fill="url(#vb-green-splash)"/><line x1="43.5" y1="83" x2="43.5" y2="141" stroke="#2F68C2" stroke-width="1.6"/>
-        <rect x="55" y="74" width="7" height="50" rx="1.8" fill="url(#vb-green-splash)"/><line x1="58.5" y1="63" x2="58.5" y2="135" stroke="#2F68C2" stroke-width="1.6"/>
-        <rect x="137" y="100" width="7" height="30" rx="1.8" fill="url(#vb-green-splash)"/><line x1="140.5" y1="89" x2="140.5" y2="139" stroke="#2F68C2" stroke-width="1.6"/>
-        <rect x="151" y="68" width="7" height="54" rx="1.8" fill="url(#vb-green-splash)"/><line x1="154.5" y1="57" x2="154.5" y2="131" stroke="#2F68C2" stroke-width="1.6"/>
-        <path d="M56,50 L100,152" fill="none" stroke="url(#vb-silver-splash)" stroke-width="24" stroke-linecap="round"/>
-        <path d="M100,152 L144,50" fill="none" stroke="url(#vb-green-splash)" stroke-width="24" stroke-linecap="round"/>
-      </g>
-    </svg>
-
-    <p class="splash__wordmark">VERTEX <span>AI</span></p>
-    <p class="splash__tagline">CHART SCANNER</p>
-    <p class="splash__features">Scan Charts<span>|</span>Find Opportunities<span>|</span>Trade Smarter</p>
-
-    <a class="splash__cta" href="/">
-      Welcome to Vertex AI
+    <p class="cover__eyebrow">Vertex Scanner</p>
+    <h1 class="cover__title">Welcome to <span>Vertex</span></h1>
+    <p class="cover__tagline">Your next trade, already mapped.</p>
+    <a class="cover__enter" id="enter-vertex" href="/">
+      Enter Vertex
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
     </a>
   </main>
 
-  <p class="splash__footer">CHART SCANNER<br>VERSION 1.0</p>
+  <p class="cover__foot">Technical read, not advice.</p>
+  <div class="cover__progress" aria-hidden="true"><span></span></div>
+</div>
 
 <script>
 (function(){
-  // Procedurally generate an ascending candlestick band across the full-bleed background,
-  // same shape language as the landing hero chart but spanning the whole splash screen.
-  var n = 34;
-  var w = 1000, h = 1000;
-  var colW = w / n;
-  var rand = (function(seed){
-    return function(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-  })(42);
-
-  // Wave shape like the reference: a gentle dip through the first third,
-  // then a steady climb through the rest — not a straight diagonal.
-  var closes = [];
-  var price = 0.55;
-  for (var i = 0; i < n; i++){
-    var t = i / (n - 1);
-    var wave = t < 0.3 ? -0.10 * (t / 0.3) : -0.10 + 0.55 * ((t - 0.3) / 0.7);
-    var noise = (rand() - 0.5) * 0.045;
-    closes.push(price + wave + noise);
+  var ENTER_URL = "/";
+  var SEEN_KEY = "vx_welcome_seen";
+  try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {}
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var timer = setTimeout(function(){ location.replace(ENTER_URL); }, reduce ? 2200 : 3800);
+  var btn = document.getElementById("enter-vertex");
+  if (btn) {
+    btn.addEventListener("click", function(){
+      clearTimeout(timer);
+      try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {}
+    });
   }
-  var minP = Math.min.apply(null, closes);
-  var maxP = Math.max.apply(null, closes);
-  function norm(p){
-    // smaller price -> larger y (near bottom), larger price -> smaller y (near top)
-    var t = (p - minP) / (maxP - minP);
-    return h - 120 - t * (h * 0.4);
-  }
-
-  var svgns = "http://www.w3.org/2000/svg";
-  var g = document.getElementById('sp-candles');
-  var linePts = [];
-  var prevClose = closes[0];
-  for (var j = 0; j < n; j++){
-    var cx = colW * j + colW * 0.5;
-    var open = norm(prevClose);
-    var close = norm(closes[j]);
-    var bodyTop = Math.min(open, close);
-    var bodyH = Math.max(Math.abs(close - open), 5);
-    var wickTop = bodyTop - (4 + rand() * 7);
-    var wickBot = bodyTop + bodyH + (4 + rand() * 7);
-    var bw = colW * 0.4;
-    var fill = (j % 5 === 0) ? '#2A5FA8' : 'url(#sp-green)';
-
-    var wick = document.createElementNS(svgns, 'line');
-    wick.setAttribute('x1', cx); wick.setAttribute('x2', cx);
-    wick.setAttribute('y1', wickTop); wick.setAttribute('y2', wickBot);
-    wick.setAttribute('stroke', '#3B7BDD');
-    wick.setAttribute('stroke-width', '1.8');
-    g.appendChild(wick);
-
-    var body = document.createElementNS(svgns, 'rect');
-    body.setAttribute('x', cx - bw/2);
-    body.setAttribute('y', bodyTop);
-    body.setAttribute('width', bw);
-    body.setAttribute('height', bodyH);
-    body.setAttribute('rx', 1.6);
-    body.setAttribute('fill', fill);
-    g.appendChild(body);
-
-    linePts.push(cx.toFixed(1) + ',' + close.toFixed(1));
-    prevClose = closes[j];
-  }
-
-  var pathD = 'M' + linePts.join(' L');
-  var line = document.getElementById('sp-priceline');
-  line.setAttribute('d', pathD);
-  line.setAttribute('stroke-width', '1.2');
-  line.setAttribute('stroke-opacity', '0.55');
 })();
 </script>
 
