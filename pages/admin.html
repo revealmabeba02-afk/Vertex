@@ -1706,6 +1706,25 @@
     <div id="orders-list"></div>
     <div class="users-empty" id="orders-empty">Loading…</div>
   </div>
+
+  <div class="pattern-card" style="margin-top:16px;">
+    <div class="users-card__head">Record a manual sale</div>
+    <p class="users-card__sub" style="margin:-8px 0 14px; color:var(--text-faint); font-size:13px; padding:0 22px;">
+      For EFT or cash you already received. It records a paid order and adds the credits.
+    </p>
+    <form id="manual-sale-form" style="display:flex; flex-wrap:wrap; gap:10px; padding:0 22px 16px;">
+      <input id="manual-sale-email" class="input" type="email" placeholder="Buyer email" required style="flex:1 1 220px; margin-bottom:0;" />
+      <select id="manual-sale-bundle" class="input" style="flex:0 1 200px; margin-bottom:0;">
+        <option value="quick">Taster — 10 scans</option>
+        <option value="starter">Starter — 20 scans</option>
+        <option value="trader">Trader — 60 scans</option>
+        <option value="pro">Pro — 150 scans</option>
+      </select>
+      <input id="manual-sale-note" class="input" placeholder="Reference / note (optional)" style="flex:1 1 220px; margin-bottom:0;" />
+      <button type="submit" class="btn btn--primary" id="manual-sale-btn">Record sale</button>
+    </form>
+    <p id="manual-sale-status" class="credits-status" style="padding:0 22px 16px;" hidden></p>
+  </div>
 </div>
 
 <div class="command-panel" data-panel="buyers">
@@ -2563,6 +2582,7 @@
     safeCall("planner form", () => wirePlannerForm(authHeader));
     safeCall("broker accounts", () => loadBrokerAccounts(authHeader));
     safeCall("credits form", () => wireAdjustCreditsForm(authHeader));
+    safeCall("manual sale", () => wireManualSaleForm(authHeader));
     safeCall("weekly recap", () => wireWeeklyRecapButton(authHeader));
 
     try {
@@ -3296,6 +3316,60 @@
         } finally {
           btn.disabled = false;
           btn.classList.remove("is-loading");
+        }
+      });
+    }
+
+    function wireManualSaleForm(authHeader) {
+      const form = document.getElementById("manual-sale-form");
+      if (!form) return;
+      const emailInput = document.getElementById("manual-sale-email");
+      const bundleInput = document.getElementById("manual-sale-bundle");
+      const noteInput = document.getElementById("manual-sale-note");
+      const btn = document.getElementById("manual-sale-btn");
+      const statusEl = document.getElementById("manual-sale-status");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+        const bundle = bundleInput.value;
+        const note = noteInput.value.trim();
+        statusEl.hidden = true;
+        statusEl.classList.remove("credits-status--error");
+        if (!email) {
+          statusEl.textContent = "Enter the buyer’s email.";
+          statusEl.classList.add("credits-status--error");
+          statusEl.hidden = false;
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "Recording…";
+        try {
+          const res = await fetch("/api/admin/record-sale", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeader },
+            body: JSON.stringify({ email, bundle, note })
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) {
+            statusEl.textContent = (data && data.error) || "Could not record the sale.";
+            statusEl.classList.add("credits-status--error");
+            statusEl.hidden = false;
+            return;
+          }
+          statusEl.textContent = (data && data.message) || "Sale recorded. Credits added.";
+          statusEl.hidden = false;
+          form.reset();
+          loadOrders(authHeader);
+          loadBuyers(authHeader);
+          wireMoney(authHeader);
+        } catch {
+          statusEl.textContent = "Could not reach the server.";
+          statusEl.classList.add("credits-status--error");
+          statusEl.hidden = false;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Record sale";
         }
       });
     }

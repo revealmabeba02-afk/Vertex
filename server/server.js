@@ -4490,6 +4490,64 @@ app.post("/api/admin/weekly-recap/send-now", requireUser, async (req, res) => {
 // Pay poller can't reach Binance at all (some Render server regions get a
 // 451 "restricted location" error from Binance). The admin sees the
 // payment land in their own Binance app and clicks "Mark as Paid" here.
+// Record an EFT/cash sale the owner has already confirmed in the bank. This
+// creates a paid order and adds the buyer's credits through the existing
+// fulfilment function, so the revenue dashboard stays honest instead of
+// showing $0 after a real sale.
+app.post("/api/admin/record-sale", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  if (!isAdminRequest(req)) return res.status(403).json({ error: "Not authorized." });
+
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const bundleKey = String(req.body?.bundle || "").trim().toLowerCase();
+  const note = String(req.body?.note || "").trim().slice(0, 200);
+  const bundle = CREDIT_BUNDLES[bundleKey];
+  if (!email || !bundle) return res.status(400).json({ error: "Enter the buyer’s email and pick a pack." });
+
+  const externalId = `manual-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const params = {
+    p_email: email,
+    p_bundle: bundleKey,
+    p_scans: bundle.scans,
+    p_amount_usd: bundle.amount,
+    p_external_id: externalId,
+    p_secret: CREDIT_FULFILL_SECRET
+  };
+
+  try {
+    let credited;
+    try {
+      credited = await supabaseRpc("manual_credit_by_email", params, SUPABASE_ANON_KEY);
+    } catch (err) {
+      if (!/function|schema cache|does not exist/i.test(err.message || "")) throw err;
+      credited = await supabaseRpc("whop_credit_by_email", params, SUPABASE_ANON_KEY);
+    }
+
+    notify({
+      title: "Manual sale recorded",
+      text: [
+        `${email} — ${bundle.label} (${bundle.scans} scans).`,
+        note ? `Reference: ${note}` : "",
+        "Credits were added and the order is in Buyers."
+      ].filter(Boolean).join("\n")
+    }).catch(() => {});
+
+    res.json({
+      ok: true,
+      message: `Recorded ${bundle.label} for ${email}. ${bundle.scans} credits added.`,
+      order: credited
+    });
+  } catch (err) {
+    console.error("Manual sale error:", err.message);
+    res.status(502).json({
+      error:
+        /No Vertex account found/i.test(err.message || "")
+          ? "No Vertex account uses that email."
+          : "Could not record the sale. Has supabase/whop_setup.sql been run?"
+    });
+  }
+});
+
 app.get("/api/admin/orders", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
