@@ -1954,7 +1954,7 @@
   // Hard ceiling on how long a scan is allowed to sit on the loading screen.
   // The backend now budgets itself to 20s, so 25s here means the user hears
   // "that took too long, try again" instead of watching a spinner with no end.
-  const SCAN_TIMEOUT_MS = 20000;
+  const SCAN_TIMEOUT_MS = 30000;
 
   const LAST_SCAN_KEY = "vertex_last_scan";
   function saveLastScan(symbol, timeframe) {

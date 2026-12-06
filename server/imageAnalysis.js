@@ -398,21 +398,26 @@ function visionError(provider, status, data) {
   ).trim();
   const isCredit = /credit balance is too low|purchase credits|billing/i.test(message);
   const isQuota = /quota|rate limit|exceeded/i.test(message);
+  const providerName =
+    provider === "subq" ? "SubQ" :
+    provider === "opencode-go" ? "OpenCode Go" :
+    provider === "anthropic" ? "Claude" :
+    "Gemini";
 
   let text;
   if (status === 401 || status === 403) {
-    text = "The image reader is not authorized right now. Please try the pair scanner, or contact support.";
+    text = `${providerName} is not authorized right now. Use the pair scanner, or contact support.`;
   } else if (status === 429 || isQuota) {
     // Quota is checked before credit on purpose: Google's free-tier 429 says
     // "check your plan and billing details", which used to be read as "out of
     // credit" and shown to users who simply hit the daily free cap.
     text = provider === "gemini"
       ? "The free image reader has hit its limit for now. Use the pair scanner, or try again later."
-      : "The image reader is rate limited. Please try again shortly.";
+      : `${providerName} is rate limited. Please try again shortly.`;
   } else if (status === 402 || isCredit) {
-    text = "The chart-photo reader is out of credit. Use the pair scanner for now, or add credit to the image provider.";
+    text = `${providerName} is out of credit. Use the pair scanner for now, or add credit to the image provider.`;
   } else {
-    text = message || "The image reader could not analyze that chart.";
+    text = message || `${providerName} could not analyze that chart.`;
   }
 
   const e = new Error(text);
@@ -666,10 +671,24 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeo
     e.cause = err;
     throw e;
   }
-  const data = await response.json().catch(() => null);
+  let raw;
+  try {
+    raw = await response.text();
+  } catch (err) {
+    const e = new Error("OpenCode Go took too long to answer. Please try again.");
+    e.status = 502;
+    e.cause = err;
+    throw e;
+  }
+  let data = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch (err) {
+    console.error("OpenCode Go returned non-JSON:", raw.slice(0, 300));
+  }
   if (!response.ok) {
-    console.error("Image analysis error (opencode-go):", response.status, data);
-    throw visionError("opencode-go", response.status, data);
+    console.error("Image analysis error (opencode-go):", response.status, data || raw.slice(0, 300));
+    throw visionError("opencode-go", response.status, data || { message: raw.slice(0, 300) });
   }
   const parts = data?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts) ? parts.map((p) => p?.text || "").join("") : "";
@@ -716,10 +735,24 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
     throw e;
   }
 
-  const data = await response.json().catch(() => null);
+  let raw;
+  try {
+    raw = await response.text();
+  } catch (err) {
+    const e = new Error("SubQ took too long to answer. Please try again.");
+    e.status = 502;
+    e.cause = err;
+    throw e;
+  }
+  let data = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch (err) {
+    console.error("SubQ returned non-JSON:", raw.slice(0, 300));
+  }
   if (!response.ok) {
-    console.error("Image analysis error (subq):", response.status, data);
-    throw visionError("subq", response.status, data);
+    console.error("Image analysis error (subq):", response.status, data || raw.slice(0, 300));
+    throw visionError("subq", response.status, data || { message: raw.slice(0, 300) });
   }
 
   const message = data?.choices?.[0]?.message?.content;
@@ -754,8 +787,10 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
   let text = null;
   let goFailure = null;
   if (goKey) {
-    // SubQ Savant is the free vision model inside OpenCode Go. Try it first;
-    // if it is unavailable, fall back to Gemini 4 Argon on the same key.
+    // SubQ Savant is the free vision model inside OpenCode Go. It is the
+    // configured vision path while it works. The direct providers are out of
+    // quota, and trying them after a 15s timeout only makes the browser abort
+    // with a less useful error.
     if (OPENCODE_GO_SUBQ_ENABLED) {
       try {
         text = await callSubqVision({
@@ -763,29 +798,31 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 10000,
+          timeoutMs: 20000,
           newsContext
         });
         console.log("Image analysis answered by SubQ Savant");
       } catch (err) {
         goFailure = err;
-        console.error("SubQ vision failed, trying OpenCode Go Gemini:", err.message);
+        console.error("SubQ vision failed:", err.message);
       }
-    }
-    if (!text) {
+    } else {
       try {
         text = await callOpenCodeGoVision({
           buffer: shrunk.buffer,
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 8000,
+          timeoutMs: 12000,
           newsContext
         });
       } catch (err) {
         goFailure = err;
-        console.error("OpenCode Go vision failed, falling back:", err.message);
+        console.error("OpenCode Go vision failed:", err.message);
       }
+    }
+    if (!text) {
+      throw goFailure || new Error("OpenCode Go vision did not answer.");
     }
   }
   if (!text) {

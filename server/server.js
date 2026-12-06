@@ -5635,7 +5635,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       try {
         const events = await Promise.race([
           fetchNewsCalendar(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("news context timeout")), 2500))
+          new Promise((_, reject) => setTimeout(() => reject(new Error("news context timeout")), 1500))
         ]);
         newsContext = buildImageNewsContext(events);
       } catch (err) {
