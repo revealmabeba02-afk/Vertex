@@ -459,7 +459,7 @@ async function callAnthropicVision({ buffer, mimeType, timeframe, apiKey, newsCo
       signal: AbortSignal.timeout(20000)
     });
   } catch (err) {
-    const e = new Error("The image reader took too long or could not be reached. Please try again.");
+    const e = new Error("Claude took too long or could not be reached. Please try again.");
     e.status = 502;
     e.cause = err;
     throw e;
@@ -541,7 +541,7 @@ async function callGeminiVision({ buffer, mimeType, timeframe, apiKey, budgetMs,
         signal: AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remaining))
       });
     } catch (err) {
-      throw Object.assign(new Error("The image reader took too long to answer."), { kind: "network", err });
+      throw Object.assign(new Error("Gemini took too long to answer."), { kind: "network", err });
     }
 
     const data = await response.json().catch(() => null);
@@ -597,7 +597,7 @@ async function callGeminiVision({ buffer, mimeType, timeframe, apiKey, budgetMs,
   if (lastFailure && lastFailure.kind === "http" && lastFailure.status) {
     throw visionError("gemini", lastFailure.status, lastFailure.data);
   }
-  const e = new Error("The image reader took too long or could not be reached. Please try again.");
+  const e = new Error("Gemini took too long or could not be reached. Please try again.");
   e.status = 502;
   if (lastFailure && lastFailure.err) e.cause = lastFailure.err;
   throw e;
@@ -659,6 +659,7 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeo
         headers: {
           Authorization: "Bearer " + apiKey,
           "Content-Type": "application/json",
+          "User-Agent": "VertexChartScanner/1.0",
           "x-opencode-session": "vertex-vision-" + Date.now()
         },
         body,
@@ -666,7 +667,7 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeo
       }
     );
   } catch (err) {
-    const e = new Error("The image reader took too long or could not be reached. Please try again.");
+    const e = new Error("OpenCode Go Gemini took too long or could not be reached. Please try again.");
     e.status = 502;
     e.cause = err;
     throw e;
@@ -723,13 +724,14 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
       headers: {
         Authorization: "Bearer " + apiKey,
         "Content-Type": "application/json",
+        "User-Agent": "VertexChartScanner/1.0",
         "x-opencode-session": "vertex-subq-" + Date.now()
       },
       body,
       signal: AbortSignal.timeout(timeoutMs)
     });
   } catch (err) {
-    const e = new Error("The image reader took too long or could not be reached. Please try again.");
+    const e = new Error("SubQ took too long or could not be reached. Please try again.");
     e.status = 502;
     e.cause = err;
     throw e;
