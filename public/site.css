@@ -329,6 +329,21 @@
 /* ===========================================================
    Landing: pricing
    =========================================================== */
+.pricing-visual {
+  max-width: 820px;
+  margin: 0 auto 22px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 30px 80px -50px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.pricing-visual img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .tiers {
   list-style: none;
   margin: 0 auto;
@@ -343,6 +358,12 @@
 @media (max-width: 640px) {
   .tiers {
     grid-template-columns: 1fr;
+  }
+
+  /* The banner is a wide desktop summary. On a phone the tier cards
+     below already say the same thing without shrinking to unreadable text. */
+  .pricing-visual {
+    display: none;
   }
 }
 
