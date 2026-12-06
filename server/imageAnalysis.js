@@ -17,6 +17,9 @@ const sharp = require("sharp");
 const { buildSystemPrompt, buildUserPrompt } = require("./analysisPrompt");
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
 const OPENCODE_GO_VISION_MODEL = (process.env.OPENCODE_GO_VISION_MODEL || "gemini-4-argon").trim();
+const OPENCODE_GO_SUBQ_MODEL = (process.env.OPENCODE_GO_SUBQ_MODEL || "subq-savant-1.4-free").trim();
+const OPENCODE_GO_SUBQ_ENABLED = (process.env.OPENCODE_GO_SUBQ_ENABLED || "true") !== "false";
+const OPENCODE_GO_CHAT_URL = "https://opencode.ai/inference/go/openai/v1/chat/completions";
 
 const IMAGE_ANALYSIS_MODEL = (
   process.env.IMAGE_ANALYSIS_MODEL ||
@@ -617,7 +620,7 @@ async function shrinkForModel(buffer, mimeType) {
   }
 }
 
-async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey }) {
+async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 12000 }) {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
     contents: [
@@ -654,7 +657,7 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey }) {
           "x-opencode-session": "vertex-vision-" + Date.now()
         },
         body,
-        signal: AbortSignal.timeout(12000)
+        signal: AbortSignal.timeout(timeoutMs)
       }
     );
   } catch (err) {
@@ -671,6 +674,62 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey }) {
   const parts = data?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts) ? parts.map((p) => p?.text || "").join("") : "";
   if (!text.trim()) throw new Error("OpenCode Go vision returned an empty read.");
+  return text;
+}
+
+// SubQ Savant is the free vision model inside OpenCode Go. It speaks the
+// OpenAI Chat Completions protocol, so the image goes in as a data URL.
+async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 10000 }) {
+  const imageUrl = `data:${mimeType || "image/png"};base64,${buffer.toString("base64")}`;
+  const body = JSON.stringify({
+    model: OPENCODE_GO_SUBQ_MODEL,
+    messages: [
+      { role: "system", content: buildSystemPrompt() },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: buildUserPrompt(promptTimeframe(timeframe)) },
+          { type: "image_url", image_url: { url: imageUrl } }
+        ]
+      }
+    ],
+    max_tokens: 1400,
+    temperature: 0.2
+  });
+
+  let response;
+  try {
+    response = await fetch(OPENCODE_GO_CHAT_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/json",
+        "x-opencode-session": "vertex-subq-" + Date.now()
+      },
+      body,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  } catch (err) {
+    const e = new Error("The image reader took too long or could not be reached. Please try again.");
+    e.status = 502;
+    e.cause = err;
+    throw e;
+  }
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    console.error("Image analysis error (subq):", response.status, data);
+    throw visionError("subq", response.status, data);
+  }
+
+  const message = data?.choices?.[0]?.message?.content;
+  let text = "";
+  if (typeof message === "string") text = message;
+  else if (Array.isArray(message)) {
+    text = message.map((part) => (typeof part === "string" ? part : part?.text || "")).join("");
+  }
+  if (!text.trim()) throw new Error("SubQ returned an empty read.");
+  parseJsonObject(text);
   return text;
 }
 
@@ -695,16 +754,36 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
   let text = null;
   let goFailure = null;
   if (goKey) {
-    try {
-      text = await callOpenCodeGoVision({
-        buffer: shrunk.buffer,
-        mimeType: shrunk.mimeType,
-        timeframe,
-        apiKey: goKey
-      });
-    } catch (err) {
-      goFailure = err;
-      console.error("OpenCode Go vision failed, falling back:", err.message);
+    // SubQ Savant is the free vision model inside OpenCode Go. Try it first;
+    // if it is unavailable, fall back to Gemini 4 Argon on the same key.
+    if (OPENCODE_GO_SUBQ_ENABLED) {
+      try {
+        text = await callSubqVision({
+          buffer: shrunk.buffer,
+          mimeType: shrunk.mimeType,
+          timeframe,
+          apiKey: goKey,
+          timeoutMs: 10000
+        });
+        console.log("Image analysis answered by SubQ Savant");
+      } catch (err) {
+        goFailure = err;
+        console.error("SubQ vision failed, trying OpenCode Go Gemini:", err.message);
+      }
+    }
+    if (!text) {
+      try {
+        text = await callOpenCodeGoVision({
+          buffer: shrunk.buffer,
+          mimeType: shrunk.mimeType,
+          timeframe,
+          apiKey: goKey,
+          timeoutMs: 8000
+        });
+      } catch (err) {
+        goFailure = err;
+        console.error("OpenCode Go vision failed, falling back:", err.message);
+      }
     }
   }
   if (!text) {
