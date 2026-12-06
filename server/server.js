@@ -4021,6 +4021,28 @@ function newsBias(ev) {
   return { bias: "neutral", note: `Came in in line with forecast (${ev.actual}) — no strong bias either way.` };
 }
 
+// Compact, schedule-only context for the image analyst. High-impact events
+// only. Never include a locked actual or invent a result — the analyst can
+// mention event risk, but the calendar is not a trade signal.
+function buildImageNewsContext(events) {
+  if (!Array.isArray(events) || !events.length) return "";
+  return events
+    .filter(isBigNewsEvent)
+    .slice(0, 8)
+    .map((ev) => {
+      const time = ev.date ? String(ev.date).slice(11, 16) : "";
+      const bits = [
+        ev.currency || ev.country || "",
+        ev.event_name || "",
+        time,
+        ev.forecast ? `forecast ${ev.forecast}` : "",
+        ev.previous ? `previous ${ev.previous}` : ""
+      ].filter(Boolean);
+      return "- " + bits.join(" · ");
+    })
+    .join("\n");
+}
+
 app.get("/api/news/calendar", requireUser, async (req, res) => {
   if (!FOREXNEWS_READY) {
     return res.status(503).json({ error: "News signals aren't set up on this server yet." });
@@ -5606,6 +5628,21 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
     // credit is spent also means a giant upload can never fail after charging.
     const prepared = await prepareImage(req.file.buffer, req.file.mimetype);
 
+    // Give the analyst a news tool without letting it delay the scan: a warm
+    // cache is instant; a cold one gets 2.5 seconds and is then skipped.
+    let newsContext = "";
+    if (FOREXNEWS_READY) {
+      try {
+        const events = await Promise.race([
+          fetchNewsCalendar(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("news context timeout")), 2500))
+        ]);
+        newsContext = buildImageNewsContext(events);
+      } catch (err) {
+        console.error("Image scan news context skipped:", err.message);
+      }
+    }
+
     let scanSource = null;
     if (CREDITS_READY && !isAdminRequest(req)) {
       try {
@@ -5643,7 +5680,8 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
         mimeType: prepared.mimeType,
         timeframe,
         apiKey: ANTHROPIC_API_KEY,
-        geminiKey: GEMINI_API_KEY
+        geminiKey: GEMINI_API_KEY,
+        newsContext
       });
 
       if (!isChart) {

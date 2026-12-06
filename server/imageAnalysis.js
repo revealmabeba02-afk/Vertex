@@ -420,7 +420,7 @@ function visionError(provider, status, data) {
   return e;
 }
 
-async function callAnthropicVision({ buffer, mimeType, timeframe, apiKey }) {
+async function callAnthropicVision({ buffer, mimeType, timeframe, apiKey, newsContext }) {
   let response;
   try {
     response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -446,7 +446,7 @@ async function callAnthropicVision({ buffer, mimeType, timeframe, apiKey }) {
                   data: buffer.toString("base64")
                 }
               },
-              { type: "text", text: buildUserPrompt(promptTimeframe(timeframe)) }
+              { type: "text", text: buildUserPrompt(promptTimeframe(timeframe), newsContext) }
             ]
           }
         ]
@@ -471,7 +471,7 @@ async function callAnthropicVision({ buffer, mimeType, timeframe, apiKey }) {
     : "";
 }
 
-async function callGeminiVision({ buffer, mimeType, timeframe, apiKey, budgetMs }) {
+async function callGeminiVision({ buffer, mimeType, timeframe, apiKey, budgetMs, newsContext }) {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
     contents: [
@@ -484,7 +484,7 @@ async function callGeminiVision({ buffer, mimeType, timeframe, apiKey, budgetMs 
               data: buffer.toString("base64")
             }
           },
-          { text: buildUserPrompt(promptTimeframe(timeframe)) }
+          { text: buildUserPrompt(promptTimeframe(timeframe), newsContext) }
         ]
       }
     ],
@@ -620,7 +620,7 @@ async function shrinkForModel(buffer, mimeType) {
   }
 }
 
-async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 12000 }) {
+async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 12000, newsContext }) {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
     contents: [
@@ -633,7 +633,7 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeo
               data: buffer.toString("base64")
             }
           },
-          { text: buildUserPrompt(promptTimeframe(timeframe)) }
+          { text: buildUserPrompt(promptTimeframe(timeframe), newsContext) }
         ]
       }
     ],
@@ -679,7 +679,7 @@ async function callOpenCodeGoVision({ buffer, mimeType, timeframe, apiKey, timeo
 
 // SubQ Savant is the free vision model inside OpenCode Go. It speaks the
 // OpenAI Chat Completions protocol, so the image goes in as a data URL.
-async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 10000 }) {
+async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 10000, newsContext }) {
   const imageUrl = `data:${mimeType || "image/png"};base64,${buffer.toString("base64")}`;
   const body = JSON.stringify({
     model: OPENCODE_GO_SUBQ_MODEL,
@@ -688,7 +688,7 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
       {
         role: "user",
         content: [
-          { type: "text", text: buildUserPrompt(promptTimeframe(timeframe)) },
+          { type: "text", text: buildUserPrompt(promptTimeframe(timeframe), newsContext) },
           { type: "image_url", image_url: { url: imageUrl } }
         ]
       }
@@ -733,7 +733,7 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
   return text;
 }
 
-async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKey }) {
+async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKey, newsContext }) {
   const anthropicKey = String(apiKey || "").trim();
   const googleKey = String(geminiKey || "").trim();
   const goKey = String(OPENCODE_GO_API_KEY || "").trim();
@@ -763,7 +763,8 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 10000
+          timeoutMs: 10000,
+          newsContext
         });
         console.log("Image analysis answered by SubQ Savant");
       } catch (err) {
@@ -778,7 +779,8 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 8000
+          timeoutMs: 8000,
+          newsContext
         });
       } catch (err) {
         goFailure = err;
@@ -790,7 +792,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
     let geminiFailure = null;
     if (googleKey) {
       try {
-        text = await callGeminiVision({ buffer: shrunk.buffer, mimeType: shrunk.mimeType, timeframe, apiKey: googleKey, budgetMs: anthropicKey ? 9000 : 15000 });
+        text = await callGeminiVision({ buffer: shrunk.buffer, mimeType: shrunk.mimeType, timeframe, apiKey: googleKey, budgetMs: anthropicKey ? 9000 : 15000, newsContext });
       } catch (geminiErr) {
         // The free tier is the busy one: 503s and per-model 429s are normal at
         // peak. A paid Claude read is a far better outcome than handing a
@@ -802,7 +804,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
     }
     if (!text && anthropicKey) {
       try {
-        text = await callAnthropicVision({ buffer: shrunk.buffer, mimeType: shrunk.mimeType, timeframe, apiKey: anthropicKey });
+        text = await callAnthropicVision({ buffer: shrunk.buffer, mimeType: shrunk.mimeType, timeframe, apiKey: anthropicKey, newsContext });
       } catch (claudeErr) {
         // Claude's key is on the server but unfunded, so its "credit balance is
         // too low" is the least useful thing to show. If Gemini is what actually

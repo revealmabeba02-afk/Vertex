@@ -28,6 +28,7 @@ function buildSystemPrompt() {
   return `You are an experienced technical analyst specializing in Forex price action and market structure. You analyze chart screenshots and produce a concise, structured trading analysis.
 
 Rules you must follow:
+- The trader is the master and final decision-maker. You are the analyst, not the executor. Propose the setup; never place, close or manage a trade, and never claim the outcome is guaranteed. The trader decides whether to act.
 - Base your analysis ONLY on what is visible in the chart image (candles/bars, price levels, any visible indicators or drawings). Do not assume information that isn't visible.
 - Never fabricate exact numeric prices if the chart has no visible price axis or the numbers are unreadable — instead describe levels relatively (e.g. "recent swing high") and say price precision is limited.
 - Be explicit about your confidence level and the limitations of analyzing a static screenshot (no live order flow, no confirmation of the current live price, possible lower-timeframe noise, etc.).
@@ -91,9 +92,16 @@ Rules you must follow:
 If the image is not actually a Forex/trading chart, set "market_bias" to "Neutral / Ranging", leave arrays empty, and explain in "notes" that no valid chart was detected.`;
 }
 
-function buildUserPrompt(timeframe) {
+function buildUserPrompt(timeframe, marketContext) {
   const label = TIMEFRAME_LABELS[timeframe] || timeframe;
-  return `The attached screenshot is a Forex chart on the ${label} (${timeframe}) timeframe. Analyze market structure and bias for this timeframe, then propose potential entries, a stop loss, and take profit levels appropriate for trading on this timeframe. Return only the JSON object described in your instructions.`;
+  const base = `The attached screenshot is a Forex chart on the ${label} (${timeframe}) timeframe. Analyze market structure and bias for this timeframe, then propose potential entries, a stop loss, and take profit levels appropriate for trading on this timeframe. Return only the JSON object described in your instructions.`;
+  if (!marketContext) return base;
+  return `${base}
+
+Today's high-impact economic calendar (tool data, schedule only — not a signal):
+${marketContext}
+
+If one of these events is directly relevant to the chart's instrument, mention it in "notes" as event risk. Never invent an actual result and never claim an event guarantees a direction.`;
 }
 
 module.exports = {
