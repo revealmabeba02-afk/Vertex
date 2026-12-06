@@ -2115,7 +2115,10 @@
         setScanMode("pair");
         clearFormError();
         if (scanFallbackNote) {
-          scanFallbackNote.textContent = "The image reader is busy. Pick the pair and scan again — the pair scan is instant, and the failed image scan was not charged.";
+          const reason = String(err.message || "").replace(/\s+/g, " ").trim().slice(0, 140);
+          scanFallbackNote.textContent = reason
+            ? `The image reader failed: ${reason}. Pick the pair and scan again — the pair scan is instant, and the failed image scan was not charged.`
+            : "The image reader is busy. Pick the pair and scan again — the pair scan is instant, and the failed image scan was not charged.";
           scanFallbackNote.hidden = false;
         }
         showState("empty");
