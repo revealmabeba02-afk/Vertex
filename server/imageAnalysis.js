@@ -787,42 +787,44 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
   let text = null;
   let goFailure = null;
   if (goKey) {
-    // SubQ Savant is the free vision model inside OpenCode Go. It is the
-    // configured vision path while it works. The direct providers are out of
-    // quota, and trying them after a 15s timeout only makes the browser abort
-    // with a less useful error.
+    // Run the free SubQ model and Gemini 4 Argon together. Whichever returns a
+    // valid JSON read first wins; the slower request is ignored. This keeps the
+    // scan inside the browser budget when SubQ is slow, while still using the
+    // free model when it is the one that answers.
+    const attempts = [];
     if (OPENCODE_GO_SUBQ_ENABLED) {
-      try {
-        text = await callSubqVision({
+      attempts.push(
+        callSubqVision({
           buffer: shrunk.buffer,
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 20000,
+          timeoutMs: 25000,
           newsContext
-        });
-        console.log("Image analysis answered by SubQ Savant");
-      } catch (err) {
-        goFailure = err;
-        console.error("SubQ vision failed:", err.message);
-      }
-    } else {
-      try {
-        text = await callOpenCodeGoVision({
-          buffer: shrunk.buffer,
-          mimeType: shrunk.mimeType,
-          timeframe,
-          apiKey: goKey,
-          timeoutMs: 12000,
-          newsContext
-        });
-      } catch (err) {
-        goFailure = err;
-        console.error("OpenCode Go vision failed:", err.message);
-      }
+        }).then((value) => ({ provider: "SubQ", value }))
+      );
     }
-    if (!text) {
-      throw goFailure || new Error("OpenCode Go vision did not answer.");
+    attempts.push(
+      callOpenCodeGoVision({
+        buffer: shrunk.buffer,
+        mimeType: shrunk.mimeType,
+        timeframe,
+        apiKey: goKey,
+        timeoutMs: 12000,
+        newsContext
+      }).then((value) => ({ provider: "OpenCode Go Gemini", value }))
+    );
+
+    try {
+      const winner = await Promise.any(attempts);
+      text = winner.value;
+      console.log(`Image analysis answered by ${winner.provider}`);
+    } catch (err) {
+      const errors = err && err.errors ? err.errors : [err];
+      const specific = errors.find((e) => e && e.message && !/took too long/i.test(e.message));
+      const first = specific || errors.find((e) => e && e.message) || new Error("No vision provider answered.");
+      console.error("All Go vision providers failed:", errors.map((e) => e && e.message).filter(Boolean).join(" | "));
+      throw first;
     }
   }
   if (!text) {
