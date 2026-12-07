@@ -2034,6 +2034,52 @@
     showState("loading");
     startScanHud();
 
+    async function pollImageScan(scanId, authHeaders) {
+      const deadline = Date.now() + 90000;
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+
+        let pollRes;
+        try {
+          pollRes = await fetch(`/api/analyze-image/${encodeURIComponent(scanId)}`, {
+            headers: authHeaders,
+            signal: AbortSignal.timeout(15000)
+          });
+        } catch (err) {
+          if (err.name === "AbortError") continue;
+          throw err;
+        }
+
+        if (pollRes.status === 401) {
+          finishScanHud(false);
+          await Auth.clearSession();
+          location.replace("/login?next=/app");
+          throw new Error("Session expired. Please log in again.");
+        }
+
+        const raw = await pollRes.text();
+        let data;
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          throw new Error(`Server error (${pollRes.status}). Please try again.`);
+        }
+
+        if (!pollRes.ok) {
+          const err = new Error(data.error || "Could not read the scan status.");
+          err.code = data.code || null;
+          throw err;
+        }
+
+        if (data.status === "done" && data.analysis) return data;
+        if (data.status === "failed") {
+          throw new Error(data.error || "The image reader failed. Please try again.");
+        }
+      }
+
+      throw new Error("The image scan is taking too long. Please try again.");
+    }
+
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), SCAN_TIMEOUT_MS);
 
@@ -2094,6 +2140,10 @@
         const err = new Error(data.error || "Something went wrong while analyzing the chart.");
         err.code = data.code || null;
         throw err;
+      }
+
+      if (imageFile && data.status === "pending" && data.scanId) {
+        data = await pollImageScan(data.scanId, headers);
       }
 
       finishScanHud(true);

@@ -5559,12 +5559,12 @@ app.post("/api/admin/feedback/:id/status", requireUser, async (req, res) => {
 // charged. Cleared in a `finally` below so it never gets stuck.
 const scansInFlight = new Set();
 
-// A 512 MB instance cannot hold several phone-sized screenshots at once. Two is
+// A 512 MB instance cannot hold several phone-sized screenshots at once. One is
 // the ceiling: beyond that the next request is told to retry instead of being
 // charged and then killed halfway through. Per-user locking above already stops
-// one person doubling up; this stops three different people doing it together.
+// one person doubling up; this stops two different people doing it together.
 let imageScansActive = 0;
-const MAX_CONCURRENT_IMAGE_SCANS = 2;
+const MAX_CONCURRENT_IMAGE_SCANS = 1;
 
 // Recent successful scans, in memory only: the live "who is scanning what"
 // view. The 14-day total and the bar chart come from Postgres; this list is
@@ -5590,13 +5590,106 @@ function noteScan(user, analysis, timeframe, source) {
   }
 }
 
+// --- Image scans: background jobs ----------------------------------------
+// The vision providers are slow and Render's free proxy kills long HTTP
+// requests with a 502. The POST only validates, prepares, charges and queues
+// the job; it returns 202 immediately. The app polls GET /api/analyze-image/:id.
+// The job lives in memory: a process restart loses pending jobs, but a single
+// scan is short-lived and the app can ask the user to retry.
+const IMAGE_JOBS = new Map();
+const IMAGE_JOB_TTL_MS = 10 * 60 * 1000;
+
+function imageJobPayload(job) {
+  return {
+    scanId: job.id,
+    status: job.status,
+    timeframe: job.timeframe || null,
+    ...(job.status === "done" ? { analysis: job.analysis } : {}),
+    ...(job.status === "failed" ? { error: job.error } : {})
+  };
+}
+
+async function runImageJob(job) {
+  job.status = "running";
+  job.updatedAt = Date.now();
+  try {
+    let newsContext = "";
+    if (FOREXNEWS_READY) {
+      try {
+        const events = await Promise.race([
+          fetchNewsCalendar(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("news context timeout")), 1000))
+        ]);
+        newsContext = buildImageNewsContext(events);
+      } catch (err) {
+        console.error("Image scan news context skipped:", err.message);
+      }
+    }
+
+    const { isChart, analysis } = await analyzeChartImage({
+      buffer: job.buffer,
+      mimeType: job.mimeType,
+      timeframe: job.timeframe,
+      apiKey: ANTHROPIC_API_KEY,
+      geminiKey: GEMINI_API_KEY,
+      newsContext
+    });
+
+    if (!isChart) {
+      const err = new Error("That doesn't look like a trading chart. Upload a screenshot of a price chart and try again.");
+      err.status = 422;
+      throw err;
+    }
+
+    let annotatedImage = null;
+    try {
+      annotatedImage = await annotateChartImage({
+        buffer: job.buffer,
+        concepts: analysis.concepts_data,
+        priceScale: analysis.concepts_scale,
+        planLevels: analysis.plan_levels
+      });
+    } catch (err) {
+      console.error("Annotate step failed:", err.message);
+    }
+    if (annotatedImage) {
+      analysis.annotated_image = annotatedImage.toString("base64");
+      analysis.annotated_mime = "image/png";
+    }
+
+    job.status = "done";
+    job.analysis = analysis;
+    job.error = null;
+    noteScan(job.user, analysis, job.timeframe, "image");
+    emailPostDraft({ user: job.user }, analysis, job.timeframe);
+    saveHistoryRow(job.user, analysis, job.timeframe, "image");
+  } catch (err) {
+    job.status = "failed";
+    job.error = err.message || "Could not read that chart image. Please try again.";
+    await refundIfSpent(job.user, job.scanSource);
+    saveScanFailure(job.user, "chart image", job.timeframe, job.error);
+  } finally {
+    job.buffer = null;
+    if (job.user) job.user.token = null;
+    job.updatedAt = Date.now();
+    scansInFlight.delete(job.user.id);
+    imageScansActive = Math.max(0, imageScansActive - 1);
+  }
+}
+
+setInterval(() => {
+  const cutoff = Date.now() - IMAGE_JOB_TTL_MS;
+  for (const [id, job] of IMAGE_JOBS.entries()) {
+    if ((job.updatedAt || job.createdAt || 0) < cutoff) IMAGE_JOBS.delete(id);
+  }
+}, 60 * 1000).unref();
+
 // --- Image scanning --------------------------------------------------------
 // Upload a chart screenshot and have it read. FXSynapse only works from a
-// symbol, so this route uses Claude's vision model through
-// server/imageAnalysis.js instead. Same rules as the pair scanner: one scan
-// is charged up front, a failure refunds it, the result is saved to history.
-// If neither vision key is present the route answers 503 before charging
-// anything, and the pair scanner keeps working exactly as before.
+// symbol, so this route uses a vision model through server/imageAnalysis.js.
+// The POST returns 202 + scanId; GET /api/analyze-image/:id returns the result.
+// One scan is charged up front, a failure refunds it, and the job saves history.
+// If no vision key is present the route answers 503 before charging anything.
 app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
   if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
     return res.status(503).json({
@@ -5617,34 +5710,21 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
   }
   if (imageScansActive >= MAX_CONCURRENT_IMAGE_SCANS) {
     return res.status(429).json({
-      error: "The scanner is reading two other charts right now. Try again in a few seconds — you were not charged.",
+      error: "The scanner is reading another chart right now. Try again in a few seconds — you were not charged.",
       code: "scanner_busy"
     });
   }
   scansInFlight.add(req.user.id);
   imageScansActive += 1;
 
+  let scanSource = null;
+  let job = null;
+
   try {
-    // Downscale once and reuse that copy everywhere below. Doing it before the
+    // Downscale once and reuse that copy in the job. Doing it before the
     // credit is spent also means a giant upload can never fail after charging.
     const prepared = await prepareImage(req.file.buffer, req.file.mimetype);
 
-    // Give the analyst a news tool without letting it delay the scan: a warm
-    // cache is instant; a cold one gets 2.5 seconds and is then skipped.
-    let newsContext = "";
-    if (FOREXNEWS_READY) {
-      try {
-        const events = await Promise.race([
-          fetchNewsCalendar(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("news context timeout")), 1000))
-        ]);
-        newsContext = buildImageNewsContext(events);
-      } catch (err) {
-        console.error("Image scan news context skipped:", err.message);
-      }
-    }
-
-    let scanSource = null;
     if (CREDITS_READY && !isAdminRequest(req)) {
       try {
         const result = await supabaseRpc("use_scan", {}, req.user.token);
@@ -5662,73 +5742,68 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
             .catch(() => {});
         }
       } catch (err) {
-        if (/suspended/i.test(err.message || "")) {
-          return res.status(403).json({
-            error: "Your account has been suspended. Contact support if you think this is a mistake.",
-            code: "account_suspended"
-          });
-        }
-        return res.status(402).json({
-          error: "You're out of free scans for today and have no credits left. Buy more to keep scanning.",
-          code: "no_credits"
-        });
+        const suspended = /suspended/i.test(err.message || "");
+        const e = new Error(
+          suspended
+            ? "Your account has been suspended. Contact support if you think this is a mistake."
+            : "You're out of free scans for today and have no credits left. Buy more to keep scanning."
+        );
+        e.status = suspended ? 403 : 402;
+        e.code = suspended ? "account_suspended" : "no_credits";
+        throw e;
       }
     }
 
-    try {
-      const { isChart, analysis } = await analyzeChartImage({
-        buffer: prepared.buffer,
-        mimeType: prepared.mimeType,
-        timeframe,
-        apiKey: ANTHROPIC_API_KEY,
-        geminiKey: GEMINI_API_KEY,
-        newsContext
-      });
+    const scanId = typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : crypto.randomBytes(16).toString("hex");
 
-      if (!isChart) {
-        await refundIfSpent(req.user, scanSource);
-        return res.status(422).json({
-          error: "That doesn't look like a trading chart. Upload a screenshot of a price chart and try again.",
-          code: "not_a_chart"
-        });
-      }
+    job = {
+      id: scanId,
+      user: { id: req.user.id, email: req.user.email, token: req.user.token },
+      timeframe,
+      buffer: prepared.buffer,
+      mimeType: prepared.mimeType,
+      scanSource,
+      status: "pending",
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    IMAGE_JOBS.set(scanId, job);
 
-      // Mark the concepts onto the trader's own screenshot (order-block and
-      // FVG zones, sweep/BOS lines). Best-effort: if the annotator can't run,
-      // the scan still returns with the text concepts only.
-      let annotatedImage = null;
-      try {
-        annotatedImage = await annotateChartImage({
-          buffer: prepared.buffer,
-          concepts: analysis.concepts_data,
-          priceScale: analysis.concepts_scale,
-          planLevels: analysis.plan_levels
-        });
-      } catch (err) {
-        console.error("Annotate step failed:", err.message);
-      }
-      if (annotatedImage) {
-        analysis.annotated_image = annotatedImage.toString("base64");
-        analysis.annotated_mime = "image/png";
-      }
-
-      res.json({ analysis, timeframe });
-      noteScan(req.user, analysis, timeframe, analysis.source === "image" ? "image" : "pair");
-      emailPostDraft(req, analysis, timeframe);
-      saveHistoryRow(req.user, analysis, timeframe, analysis.source === "image" ? "image" : "pair"); // fire-and-forget
-    } catch (err) {
-      await refundIfSpent(req.user, scanSource);
-      saveScanFailure(req.user, "chart image", timeframe, err.message || "Image analysis failed");
-      // Never pass a provider 401 straight through: the browser treats a 401
-      // from this API as a dead login session and signs the user out.
-      res.status(err.status === 400 ? 400 : 502).json({
-        error: err.message || "Could not read that chart image. Please try again."
-      });
+    res.status(202).json({ scanId, status: "pending", timeframe });
+    setImmediate(() => {
+      runImageJob(job).catch((err) => console.error("Image job crashed:", err.message));
+    });
+  } catch (err) {
+    if (job) {
+      // The 202 response was already sent; the worker will report the failure.
+      console.error("Image job start error:", err.message);
+      return;
     }
-  } finally {
     scansInFlight.delete(req.user.id);
     imageScansActive = Math.max(0, imageScansActive - 1);
+    if (scanSource) await refundIfSpent(req.user, scanSource);
+    if (!res.headersSent) {
+      const status = err.status === 400 || err.status === 402 || err.status === 403 ? err.status : 502;
+      res.status(status).json({ error: err.message || "Could not start the image scan.", code: err.code });
+    }
   }
+});
+
+app.get("/api/analyze-image/:scanId", requireUser, (req, res) => {
+  const scanId = String(req.params.scanId || "");
+  const job = IMAGE_JOBS.get(scanId);
+  if (!job) {
+    return res.status(404).json({
+      error: "That scan was not found. If the server restarted while reading it, please scan again."
+    });
+  }
+  if (job.user.id !== req.user.id && !isAdminRequest(req)) {
+    return res.status(403).json({ error: "That scan belongs to another account." });
+  }
+  res.set("Cache-Control", "no-store");
+  res.json(imageJobPayload(job));
 });
 
 app.post("/api/analyze", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, async (req, res) => {

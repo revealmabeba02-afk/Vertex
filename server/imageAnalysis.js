@@ -465,7 +465,7 @@ async function callAnthropicVision({ buffer, mimeType, timeframe, apiKey, newsCo
           }
         ]
       }),
-      signal: AbortSignal.timeout(20000)
+      signal: AbortSignal.timeout(30000)
     });
   } catch (err) {
     const e = new Error("Claude took too long or could not be reached. Please try again.");
@@ -886,7 +886,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         mimeType: shrunk.mimeType,
         timeframe,
         apiKey: goKey,
-        timeoutMs: 22000,
+        timeoutMs: 60000,
         newsContext
       }).then((value) => ({ provider: "SubQ", value }))
     );
@@ -898,7 +898,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         mimeType: shrunk.mimeType,
         timeframe,
         apiKey: goKey,
-        timeoutMs: 22000,
+        timeoutMs: 45000,
         newsContext
       }).then((value) => ({ provider: "OpenCode Go Gemini", value }))
     );
@@ -910,7 +910,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         mimeType: shrunk.mimeType,
         timeframe,
         apiKey: googleKey,
-        budgetMs: 20000,
+        budgetMs: 30000,
         newsContext
       }).then((value) => ({ provider: "Gemini", value }))
     );
@@ -933,7 +933,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         mimeType: shrunk.mimeType,
         timeframe,
         apiKey: groqKey,
-        timeoutMs: 20000,
+        timeoutMs: 30000,
         newsContext
       }).then((value) => ({ provider: "Groq", value }))
     );
