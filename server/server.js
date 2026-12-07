@@ -765,6 +765,7 @@ const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-2025
 // the only feature that needs a vision key; the pair scanner never touches it.
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
 
 const SUPPORT_AI_SYSTEM_PROMPT = `You are the support triage assistant for Vertex Chart Scanner (vertex-9s4c.onrender.com), a forex chart analysis tool.
 
@@ -1642,7 +1643,7 @@ app.get("/api/admin/truth", requireUser, async (req, res) => {
       opencodeGo: Boolean(OPENCODE_GO_API_KEY),
       notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
     },
-    imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY),
+    imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY),
     limits: {
       freeScansPerUserPerDay: 2,
       scansPerNetworkPerHour: SCAN_NETWORK_HOUR_MAX,
@@ -2187,7 +2188,7 @@ app.get("/config.js", (req, res) => {
         ready: SUPABASE_READY,
         // Chart-photo scanning needs a vision model, so the app can hide /
         // explain the Upload tab instead of offering a button that 503s.
-        imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY),
+        imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY),
         // Public PayPal.Me handle. It is a pay link, not a secret.
         paypalHandle: PAYPAL_ME_HANDLE || "",
         // Optional branded checkout links, one per bundle. Payment URLs are
@@ -5597,9 +5598,9 @@ function noteScan(user, analysis, timeframe, source) {
 // If neither vision key is present the route answers 503 before charging
 // anything, and the pair scanner keeps working exactly as before.
 app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
-  if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY) {
+  if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
     return res.status(503).json({
-      error: "Chart-photo reading isn't switched on yet. Add OPENCODE_GO_API_KEY on the server, or pick a pair instead.",
+      error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or pick a pair instead.",
       code: "image_scan_unavailable"
     });
   }

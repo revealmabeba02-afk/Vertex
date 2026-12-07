@@ -25,6 +25,9 @@ const OPENCODE_GO_VISION_MODEL = (process.env.OPENCODE_GO_VISION_MODEL || "gemin
 const OPENCODE_GO_SUBQ_MODEL = (process.env.OPENCODE_GO_SUBQ_MODEL || "subq-savant-1.4-free").trim();
 const OPENCODE_GO_SUBQ_ENABLED = (process.env.OPENCODE_GO_SUBQ_ENABLED || "true") !== "false";
 const OPENCODE_GO_CHAT_URL = "https://opencode.ai/inference/go/openai/v1/chat/completions";
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
+const GROQ_VISION_MODEL = (process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b").trim();
+const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 const IMAGE_ANALYSIS_MODEL = (
   process.env.IMAGE_ANALYSIS_MODEL ||
@@ -407,6 +410,7 @@ function visionError(provider, status, data) {
     provider === "subq" ? "SubQ" :
     provider === "opencode-go" ? "OpenCode Go" :
     provider === "anthropic" ? "Claude" :
+    provider === "groq" ? "Groq" :
     "Gemini";
 
   let text;
@@ -777,12 +781,87 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
   return text;
 }
 
+// Groq Vision: fast, OpenAI-compatible, and supports JSON mode. The model
+// qwen/qwen3.8-27b is a preview model, so keep the other providers as backups.
+async function callGroqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs = 20000, newsContext }) {
+  const imageUrl = `data:${mimeType || "image/jpeg"};base64,${buffer.toString("base64")}`;
+  const body = JSON.stringify({
+    model: GROQ_VISION_MODEL,
+    messages: [
+      { role: "system", content: buildCompactSystemPrompt() },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: buildCompactUserPrompt(promptTimeframe(timeframe), newsContext) },
+          { type: "image_url", image_url: { url: imageUrl } }
+        ]
+      }
+    ],
+    temperature: 0.2,
+    max_completion_tokens: 1200,
+    response_format: { type: "json_object" }
+  });
+
+  let response;
+  try {
+    response = await fetch(GROQ_CHAT_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + apiKey,
+        "Content-Type": "application/json",
+        "User-Agent": "VertexChartScanner/1.0"
+      },
+      body,
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  } catch (err) {
+    const e = new Error("Groq took too long or could not be reached. Please try again.");
+    e.status = 502;
+    e.cause = err;
+    throw e;
+  }
+
+  let raw;
+  try {
+    raw = await response.text();
+  } catch (err) {
+    const e = new Error("Groq took too long to answer. Please try again.");
+    e.status = 502;
+    e.cause = err;
+    throw e;
+  }
+  let data = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch (err) {
+    console.error("Groq returned non-JSON:", raw.slice(0, 300));
+  }
+  if (!response.ok) {
+    console.error("Image analysis error (groq):", response.status, data || raw.slice(0, 300));
+    throw visionError("groq", response.status, data || { message: raw.slice(0, 300) });
+  }
+
+  const message = data?.choices?.[0]?.message?.content;
+  let text = "";
+  if (typeof message === "string") text = message;
+  else if (Array.isArray(message)) {
+    text = message.map((part) => (typeof part === "string" ? part : part?.text || "")).join("");
+  }
+  if (!text.trim()) {
+    console.error("Groq empty response:", JSON.stringify(data).slice(0, 800));
+    throw new Error("Groq returned an empty read.");
+  }
+  parseJsonObject(text);
+  return text;
+}
+
 async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKey, newsContext }) {
   const anthropicKey = String(apiKey || "").trim();
   const googleKey = String(geminiKey || "").trim();
   const goKey = String(OPENCODE_GO_API_KEY || "").trim();
+  const groqKey = String(GROQ_API_KEY || "").trim();
 
-  if (!goKey && !googleKey && !anthropicKey) {
+  if (!goKey && !googleKey && !anthropicKey && !groqKey) {
     const err = new Error("Image analysis is not configured on this server.");
     err.status = 503;
     throw err;
@@ -845,6 +924,18 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         apiKey: anthropicKey,
         newsContext
       }).then((value) => ({ provider: "Claude", value }))
+    );
+  }
+  if (groqKey) {
+    attempts.push(
+      callGroqVision({
+        buffer: shrunk.buffer,
+        mimeType: shrunk.mimeType,
+        timeframe,
+        apiKey: groqKey,
+        timeoutMs: 20000,
+        newsContext
+      }).then((value) => ({ provider: "Groq", value }))
     );
   }
 
