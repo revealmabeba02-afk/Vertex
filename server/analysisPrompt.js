@@ -104,10 +104,52 @@ ${marketContext}
 If one of these events is directly relevant to the chart's instrument, mention it in "notes" as event risk. Never invent an actual result and never claim an event guarantees a direction.`;
 }
 
+// Compact prompt for the free SubQ model. The full schema is too much output
+// for a free model on a short budget — it can spend every token "thinking"
+// and return an empty answer. This version asks for the trade plan only.
+function buildCompactSystemPrompt() {
+  return `You are an experienced technical analyst. The trader is the master and final decision-maker; you propose, he decides. Analyze the chart screenshot and return ONLY one valid JSON object, no markdown:
+
+{
+  "is_chart": boolean,
+  "pair_guess": string | null,
+  "market_bias": "Bullish" | "Bearish" | "Neutral / Ranging",
+  "confidence": "Low" | "Medium" | "High",
+  "market_structure": { "trend": string, "key_levels": string[] },
+  "potential_entries": [{ "type": "Long" | "Short", "trigger": string, "entry_zone": string, "rationale": string }],
+  "stop_loss": { "suggestion": string, "rationale": string },
+  "take_profit": [{ "target": string, "rationale": string }],
+  "invalidation": string,
+  "notes": string,
+  "disclaimer": string
+}
+
+Rules:
+- Base everything only on what is visible in the image.
+- Never invent a price if the axis is unreadable; use relative levels like "recent swing low".
+- One entry maximum, two targets maximum.
+- Keep every string short. No commentary outside the JSON.
+- This is technical/educational analysis, not financial advice.`;
+}
+
+function buildCompactUserPrompt(timeframe, marketContext) {
+  const label = TIMEFRAME_LABELS[timeframe] || timeframe;
+  const base = `Analyze this ${label} (${timeframe}) chart. Return only the JSON object described in your instructions.`;
+  if (!marketContext) return base;
+  return `${base}
+
+Today's high-impact economic calendar (tool data, schedule only — not a signal):
+${marketContext}
+
+Mention a relevant event in "notes" as event risk. Never invent an actual result.`;
+}
+
 module.exports = {
   VALID_TIMEFRAMES,
   TIMEFRAME_LABELS,
   isValidTimeframe,
   buildSystemPrompt,
-  buildUserPrompt
+  buildUserPrompt,
+  buildCompactSystemPrompt,
+  buildCompactUserPrompt
 };

@@ -14,7 +14,12 @@
 // answers 503 before spending anything, and the pair scanner is unaffected.
 
 const sharp = require("sharp");
-const { buildSystemPrompt, buildUserPrompt } = require("./analysisPrompt");
+const {
+  buildSystemPrompt,
+  buildUserPrompt,
+  buildCompactSystemPrompt,
+  buildCompactUserPrompt
+} = require("./analysisPrompt");
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
 const OPENCODE_GO_VISION_MODEL = (process.env.OPENCODE_GO_VISION_MODEL || "gemini-4-argon").trim();
 const OPENCODE_GO_SUBQ_MODEL = (process.env.OPENCODE_GO_SUBQ_MODEL || "subq-savant-1.4-free").trim();
@@ -704,16 +709,16 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
   const body = JSON.stringify({
     model: OPENCODE_GO_SUBQ_MODEL,
     messages: [
-      { role: "system", content: buildSystemPrompt() },
+      { role: "system", content: buildCompactSystemPrompt() },
       {
         role: "user",
         content: [
-          { type: "text", text: buildUserPrompt(promptTimeframe(timeframe), newsContext) },
+          { type: "text", text: buildCompactUserPrompt(promptTimeframe(timeframe), newsContext) },
           { type: "image_url", image_url: { url: imageUrl } }
         ]
       }
     ],
-    max_tokens: 4000,
+    max_tokens: 900,
     reasoning_effort: "low",
     temperature: 0.2
   });
@@ -816,7 +821,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         mimeType: shrunk.mimeType,
         timeframe,
         apiKey: goKey,
-        timeoutMs: 12000,
+        timeoutMs: 30000,
         newsContext
       }).then((value) => ({ provider: "OpenCode Go Gemini", value }))
     );
