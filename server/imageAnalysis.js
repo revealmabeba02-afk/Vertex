@@ -795,26 +795,24 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
 
   const shrunk = await shrinkForModel(buffer, mimeType);
 
-  let text = null;
-  let goFailure = null;
+  // Every configured vision provider races. The first valid JSON wins, so a
+  // slow free model never blocks a faster backup and a dead paid provider
+  // never delays the free one. The whole race is capped below Render's
+  // request timeout.
+  const attempts = [];
+  if (goKey && OPENCODE_GO_SUBQ_ENABLED) {
+    attempts.push(
+      callSubqVision({
+        buffer: shrunk.buffer,
+        mimeType: shrunk.mimeType,
+        timeframe,
+        apiKey: goKey,
+        timeoutMs: 22000,
+        newsContext
+      }).then((value) => ({ provider: "SubQ", value }))
+    );
+  }
   if (goKey) {
-    // Run the free SubQ model and Gemini 4 Argon together. Whichever returns a
-    // valid JSON read first wins; the slower request is ignored. This keeps the
-    // scan inside the browser budget when SubQ is slow, while still using the
-    // free model when it is the one that answers.
-    const attempts = [];
-    if (OPENCODE_GO_SUBQ_ENABLED) {
-      attempts.push(
-        callSubqVision({
-          buffer: shrunk.buffer,
-          mimeType: shrunk.mimeType,
-          timeframe,
-          apiKey: goKey,
-          timeoutMs: 22000,
-          newsContext
-        }).then((value) => ({ provider: "SubQ", value }))
-      );
-    }
     attempts.push(
       callOpenCodeGoVision({
         buffer: shrunk.buffer,
@@ -825,48 +823,48 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         newsContext
       }).then((value) => ({ provider: "OpenCode Go Gemini", value }))
     );
-
-    try {
-      const winner = await Promise.any(attempts);
-      text = winner.value;
-      console.log(`Image analysis answered by ${winner.provider}`);
-    } catch (err) {
-      const errors = err && err.errors ? err.errors : [err];
-      const specific = errors.find((e) => e && e.message && !/took too long/i.test(e.message));
-      const first = specific || errors.find((e) => e && e.message) || new Error("No vision provider answered.");
-      console.error("All Go vision providers failed:", errors.map((e) => e && e.message).filter(Boolean).join(" | "));
-      throw first;
-    }
   }
-  if (!text) {
-    let geminiFailure = null;
-    if (googleKey) {
-      try {
-        text = await callGeminiVision({ buffer: shrunk.buffer, mimeType: shrunk.mimeType, timeframe, apiKey: googleKey, budgetMs: anthropicKey ? 9000 : 15000, newsContext });
-      } catch (geminiErr) {
-        // The free tier is the busy one: 503s and per-model 429s are normal at
-        // peak. A paid Claude read is a far better outcome than handing a
-        // paying user "the image reader is busy", so use it before giving up.
-        if (!anthropicKey) throw geminiErr;
-        geminiFailure = geminiErr;
-        console.error("Gemini vision failed, falling back to Claude:", geminiErr.message);
-      }
-    }
-    if (!text && anthropicKey) {
-      try {
-        text = await callAnthropicVision({ buffer: shrunk.buffer, mimeType: shrunk.mimeType, timeframe, apiKey: anthropicKey, newsContext });
-      } catch (claudeErr) {
-        // Claude's key is on the server but unfunded, so its "credit balance is
-        // too low" is the least useful thing to show. If Gemini is what actually
-        // ran out (or was overloaded), report that instead — it is the reader
-        // the customer is really using, and "free reader is busy" is true.
-        console.error("Claude vision failed:", claudeErr.message);
-        throw geminiFailure || claudeErr;
-      }
-    }
-    if (!text) {
-      throw geminiFailure || goFailure || new Error("No vision provider answered.");
-    }
+  if (googleKey) {
+    attempts.push(
+      callGeminiVision({
+        buffer: shrunk.buffer,
+        mimeType: shrunk.mimeType,
+        timeframe,
+        apiKey: googleKey,
+        budgetMs: 20000,
+        newsContext
+      }).then((value) => ({ provider: "Gemini", value }))
+    );
+  }
+  if (anthropicKey) {
+    attempts.push(
+      callAnthropicVision({
+        buffer: shrunk.buffer,
+        mimeType: shrunk.mimeType,
+        timeframe,
+        apiKey: anthropicKey,
+        newsContext
+      }).then((value) => ({ provider: "Claude", value }))
+    );
+  }
+
+  if (!attempts.length) {
+    const err = new Error("Image analysis is not configured on this server.");
+    err.status = 503;
+    throw err;
+  }
+
+  let text = null;
+  try {
+    const winner = await Promise.any(attempts);
+    text = winner.value;
+    console.log(`Image analysis answered by ${winner.provider}`);
+  } catch (err) {
+    const errors = err && err.errors ? err.errors : [err];
+    const specific = errors.find((e) => e && e.message && !/took too long/i.test(e.message));
+    const first = specific || errors.find((e) => e && e.message) || new Error("No vision provider answered.");
+    console.error("All vision providers failed:", errors.map((e) => e && e.message).filter(Boolean).join(" | "));
+    throw first;
   }
 
   let payload;
