@@ -810,7 +810,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 35000,
+          timeoutMs: 22000,
           newsContext
         }).then((value) => ({ provider: "SubQ", value }))
       );
@@ -821,7 +821,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         mimeType: shrunk.mimeType,
         timeframe,
         apiKey: goKey,
-        timeoutMs: 30000,
+        timeoutMs: 22000,
         newsContext
       }).then((value) => ({ provider: "OpenCode Go Gemini", value }))
     );
