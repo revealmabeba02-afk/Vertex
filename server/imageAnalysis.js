@@ -713,7 +713,8 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
         ]
       }
     ],
-    max_tokens: 1400,
+    max_tokens: 4000,
+    reasoning_effort: "low",
     temperature: 0.2
   });
 
@@ -763,7 +764,10 @@ async function callSubqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
   else if (Array.isArray(message)) {
     text = message.map((part) => (typeof part === "string" ? part : part?.text || "")).join("");
   }
-  if (!text.trim()) throw new Error("SubQ returned an empty read.");
+  if (!text.trim()) {
+    console.error("SubQ empty response:", JSON.stringify(data).slice(0, 800));
+    throw new Error("SubQ returned an empty read.");
+  }
   parseJsonObject(text);
   return text;
 }
@@ -801,7 +805,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
           mimeType: shrunk.mimeType,
           timeframe,
           apiKey: goKey,
-          timeoutMs: 25000,
+          timeoutMs: 35000,
           newsContext
         }).then((value) => ({ provider: "SubQ", value }))
       );
