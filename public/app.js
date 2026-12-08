@@ -1241,15 +1241,18 @@
       // Return to the exact upload/pair setup that produced this image scan.
       // Keep chartFile, its preview URL, the selected timeframe and scan mode.
       if (scanView) scanView.classList.remove("view-scan--result");
+      if (scanFallbackNote) scanFallbackNote.hidden = true;
       showState("empty");
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (scanMode !== "image") symbolInput.focus();
+      if (scanMode === "image") scanBtn.focus();
+      else symbolInput.focus();
     });
   }
 
   scanAgainBtn.addEventListener("click", () => {
     // A genuinely fresh scan starts with no old symbol, timeframe or upload.
     if (scanView) scanView.classList.remove("view-scan--result");
+    if (scanFallbackNote) scanFallbackNote.hidden = true;
     setChartFile(null);
     setScanMode("pair");
     clearForm();
@@ -1970,10 +1973,13 @@
     }
   }
 
-  // Hard ceiling on how long a scan is allowed to sit on the loading screen.
-  // The backend now budgets itself to 20s, so 25s here means the user hears
-  // "that took too long, try again" instead of watching a spinner with no end.
-  const SCAN_TIMEOUT_MS = 35000;
+  // The image path is a background job now. The first request only wakes the
+  // server, prepares the image and returns a job id; the AI runs after.
+  // Render's free instance can take ~50s to wake, so allow 90s for the start
+  // and 180s for the poll. Pair scans stay fast.
+  const PAIR_SCAN_TIMEOUT_MS = 60000;
+  const IMAGE_SCAN_START_TIMEOUT_MS = 90000;
+  const IMAGE_SCAN_POLL_DEADLINE_MS = 180000;
 
   const LAST_SCAN_KEY = "vertex_last_scan";
   function saveLastScan(symbol, timeframe) {
@@ -2045,6 +2051,7 @@
 
   async function runScan(symbol, timeframe, imageFile = null) {
     if (!imageFile) saveLastScan(symbol, timeframe);
+    if (!imageFile && scanView) scanView.classList.remove("view-scan--result");
     scanInFlight = true;
     if (imageFallbackBtn) imageFallbackBtn.hidden = true;
     if (scanFallbackNote) scanFallbackNote.hidden = true;
@@ -2054,7 +2061,7 @@
     startScanHud();
 
     async function pollImageScan(scanId, authHeaders) {
-      const deadline = Date.now() + 90000;
+      const deadline = Date.now() + IMAGE_SCAN_POLL_DEADLINE_MS;
       while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
 
@@ -2100,7 +2107,8 @@
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), SCAN_TIMEOUT_MS);
+    const scanTimeoutMs = imageFile ? IMAGE_SCAN_START_TIMEOUT_MS : PAIR_SCAN_TIMEOUT_MS;
+    const timeoutId = setTimeout(() => controller.abort(), scanTimeoutMs);
 
     try {
       // Ask for the session at scan time rather than caching it: supabase-js
@@ -2169,7 +2177,10 @@
       if (imageFallbackBtn) imageFallbackBtn.hidden = true;
       historyLoaded = false; // the server just saved this scan; refetch next time History is opened
       renderResult(data.analysis, data.timeframe);
-      if (imageFile && scanView) scanView.classList.add("view-scan--result");
+      if (scanView) {
+        if (imageFile) scanView.classList.add("view-scan--result");
+        else scanView.classList.remove("view-scan--result");
+      }
       showState("result");
       if (typeof window.__vertexRefreshCredits === "function") window.__vertexRefreshCredits();
     } catch (err) {
@@ -2177,23 +2188,21 @@
       const bundleSuggestionEl = document.getElementById("bundle-suggestion");
       if (bundleSuggestionEl) bundleSuggestionEl.hidden = true;
 
-      // Image reading is the fragile path. Never show a dead-end error for it:
-      // switch straight to the reliable pair scanner, keep the timeframe, and
-      // say what happened. The failed scan was refunded server-side.
+      // Image reading is the fragile path. Keep the uploaded screenshot so the
+      // trader can retry the exact same chart, or choose the pair scanner
+      // explicitly. The failed scan was refunded server-side.
       if (imageFile && err.code !== "no_credits" && err.code !== "account_suspended") {
-        setChartFile(null);
-        setScanMode("pair");
+        if (scanView) scanView.classList.remove("view-scan--result");
         clearFormError();
-        if (scanFallbackNote) {
-          const reason = String(err.message || "").replace(/\s+/g, " ").trim().slice(0, 140);
-          scanFallbackNote.textContent = reason
-            ? `The image reader failed: ${reason}. Pick the pair and scan again — the pair scan is instant, and the failed image scan was not charged.`
-            : "The image reader is busy. Pick the pair and scan again — the pair scan is instant, and the failed image scan was not charged.";
-          scanFallbackNote.hidden = false;
-        }
-        showState("empty");
+        const reason = err.name === "AbortError"
+          ? "The server took too long to start the scan."
+          : String(err.message || "").replace(/\s+/g, " ").trim().slice(0, 140);
+        errorText.textContent = reason
+          ? `The image reader failed: ${reason}. Your image is still here — try again, or use Pick a pair instead.`
+          : "The image reader failed. Your image is still here — try again, or use Pick a pair instead.";
+        if (imageFallbackBtn) imageFallbackBtn.hidden = false;
+        showState("error");
         window.scrollTo({ top: 0, behavior: "smooth" });
-        symbolInput.focus();
         return;
       }
 
