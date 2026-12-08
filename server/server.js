@@ -5643,10 +5643,25 @@ async function runImageJob(job) {
       throw err;
     }
 
-    // Server-side annotation is intentionally skipped on the 512MB instance.
-    // sharp + a second full image copy is too much native memory and can kill
-    // the container. The text plan is the product; the original chart stays in
-    // the app. Re-enable this when the server has more memory.
+    // Draw the detected concepts onto the trader's own screenshot. This is
+    // best-effort: if the model didn't return concepts or the price scale, the
+    // text result still returns. The image is already downscaled to 1200px and
+    // only Groq runs, so this is now light enough for the 512MB instance.
+    let annotatedImage = null;
+    try {
+      annotatedImage = await annotateChartImage({
+        buffer: job.buffer,
+        concepts: analysis.concepts_data,
+        priceScale: analysis.concepts_scale,
+        planLevels: analysis.plan_levels
+      });
+    } catch (err) {
+      console.error("Annotate step failed:", err.message);
+    }
+    if (annotatedImage) {
+      analysis.annotated_image = annotatedImage.toString("base64");
+      analysis.annotated_mime = "image/png";
+    }
 
     job.status = "done";
     job.analysis = analysis;

@@ -793,17 +793,20 @@ async function callGroqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
   const body = JSON.stringify({
     model: GROQ_VISION_MODEL,
     messages: [
-      { role: "system", content: buildCompactSystemPrompt() },
+      { role: "system", content: buildSystemPrompt() },
       {
         role: "user",
         content: [
-          { type: "text", text: buildCompactUserPrompt(promptTimeframe(timeframe), newsContext) },
+          { type: "text", text: buildUserPrompt(promptTimeframe(timeframe), newsContext) },
           { type: "image_url", image_url: { url: imageUrl } }
         ]
       }
     ],
     temperature: 0.2,
-    max_completion_tokens: 1200,
+    // The full schema includes order blocks, FVGs, breaks and the price scale
+    // needed to draw them. 3,000 leaves room for the concepts without
+    // truncating the trade plan.
+    max_completion_tokens: 3000,
     response_format: { type: "json_object" }
   });
 
