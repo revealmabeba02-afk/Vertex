@@ -5612,6 +5612,8 @@ function imageJobPayload(job) {
 async function runImageJob(job) {
   job.status = "running";
   job.updatedAt = Date.now();
+  const mem = () => Math.round(process.memoryUsage().rss / (1024 * 1024)) + "MB";
+  console.log(`Image job ${job.id} start · rss ${mem()}`);
   try {
     let newsContext = "";
     if (FOREXNEWS_READY) {
@@ -5641,21 +5643,10 @@ async function runImageJob(job) {
       throw err;
     }
 
-    let annotatedImage = null;
-    try {
-      annotatedImage = await annotateChartImage({
-        buffer: job.buffer,
-        concepts: analysis.concepts_data,
-        priceScale: analysis.concepts_scale,
-        planLevels: analysis.plan_levels
-      });
-    } catch (err) {
-      console.error("Annotate step failed:", err.message);
-    }
-    if (annotatedImage) {
-      analysis.annotated_image = annotatedImage.toString("base64");
-      analysis.annotated_mime = "image/png";
-    }
+    // Server-side annotation is intentionally skipped on the 512MB instance.
+    // sharp + a second full image copy is too much native memory and can kill
+    // the container. The text plan is the product; the original chart stays in
+    // the app. Re-enable this when the server has more memory.
 
     job.status = "done";
     job.analysis = analysis;
@@ -5674,6 +5665,7 @@ async function runImageJob(job) {
     job.updatedAt = Date.now();
     scansInFlight.delete(job.user.id);
     imageScansActive = Math.max(0, imageScansActive - 1);
+    console.log(`Image job ${job.id} ${job.status} · rss ${mem()}`);
   }
 }
 

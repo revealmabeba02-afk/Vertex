@@ -28,6 +28,11 @@ const OPENCODE_GO_CHAT_URL = "https://opencode.ai/inference/go/openai/v1/chat/co
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
 const GROQ_VISION_MODEL = (process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b").trim();
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+// On the 512MB free instance, five concurrent image requests plus sharp can
+// push the container into a restart. When Groq is configured, use it alone
+// until the instance is upgraded. Set IMAGE_VISION_GROQ_ONLY=false to restore
+// the full race.
+const IMAGE_VISION_GROQ_ONLY = (process.env.IMAGE_VISION_GROQ_ONLY || "true") !== "false";
 
 const IMAGE_ANALYSIS_MODEL = (
   process.env.IMAGE_ANALYSIS_MODEL ||
@@ -879,7 +884,8 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
   // never delays the free one. The whole race is capped below Render's
   // request timeout.
   const attempts = [];
-  if (goKey && OPENCODE_GO_SUBQ_ENABLED) {
+  const groqOnly = Boolean(groqKey && IMAGE_VISION_GROQ_ONLY);
+  if (!groqOnly && goKey && OPENCODE_GO_SUBQ_ENABLED) {
     attempts.push(
       callSubqVision({
         buffer: shrunk.buffer,
@@ -891,7 +897,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
       }).then((value) => ({ provider: "SubQ", value }))
     );
   }
-  if (goKey) {
+  if (!groqOnly && goKey) {
     attempts.push(
       callOpenCodeGoVision({
         buffer: shrunk.buffer,
@@ -903,7 +909,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
       }).then((value) => ({ provider: "OpenCode Go Gemini", value }))
     );
   }
-  if (googleKey) {
+  if (!groqOnly && googleKey) {
     attempts.push(
       callGeminiVision({
         buffer: shrunk.buffer,
@@ -915,7 +921,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
       }).then((value) => ({ provider: "Gemini", value }))
     );
   }
-  if (anthropicKey) {
+  if (!groqOnly && anthropicKey) {
     attempts.push(
       callAnthropicVision({
         buffer: shrunk.buffer,
@@ -977,7 +983,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
 // both the model and the annotator keeps a single scan from holding three
 // full-size bitmaps at the same moment, which is what pushes this 512 MB
 // instance into an out-of-memory restart.
-const PREPARE_MAX_WIDTH = 1800;
+const PREPARE_MAX_WIDTH = 1200;
 async function prepareImage(buffer, mimeType) {
   try {
     const meta = await sharp(buffer).metadata();
