@@ -1087,6 +1087,38 @@ body::after {
 /* Nothing to show until a scan starts, so the card is not drawn at all. */
 .output.is-idle { display: none; }
 
+/* Image analysis is a dedicated page, not a result card below the form. */
+.view-scan--result .hero { display: none; }
+.view-scan--result .output {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.view-scan--result .result { width: 100%; max-width: 1280px; margin: 0 auto; }
+.view-scan--result .result-page-actions { display: flex; }
+.result-page-actions {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto 18px;
+}
+.result-page-actions__label {
+  color: var(--text-faint);
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: .16em;
+}
+.result-page-actions .ghost-btn { min-height: 40px; }
+
 .state--loading {
   min-height: 300px;
   display: flex;

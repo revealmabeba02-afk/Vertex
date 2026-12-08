@@ -311,6 +311,8 @@
   const stateLoading = document.getElementById("state-loading");
   const stateResult = document.getElementById("state-result");
   const stateError = document.getElementById("state-error");
+  const scanView = document.getElementById("view-scan");
+  const backToScannerBtn = document.getElementById("result-back-to-scanner");
   const errorText = document.getElementById("error-text");
   const retryBtn = document.getElementById("retry-btn");
   const imageFallbackBtn = document.getElementById("image-fallback-btn");
@@ -1234,10 +1236,27 @@
     });
   }
 
+  if (backToScannerBtn) {
+    backToScannerBtn.addEventListener("click", () => {
+      // Return to the exact upload/pair setup that produced this image scan.
+      // Keep chartFile, its preview URL, the selected timeframe and scan mode.
+      if (scanView) scanView.classList.remove("view-scan--result");
+      showState("empty");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (scanMode !== "image") symbolInput.focus();
+    });
+  }
+
   scanAgainBtn.addEventListener("click", () => {
+    // A genuinely fresh scan starts with no old symbol, timeframe or upload.
+    if (scanView) scanView.classList.remove("view-scan--result");
+    setChartFile(null);
+    setScanMode("pair");
     clearForm();
+    clearFormError();
     showState("empty");
     window.scrollTo({ top: 0, behavior: "smooth" });
+    symbolInput.focus();
   });
 
   // "Rescan this chart": re-runs the same symbol/timeframe that was just
@@ -2150,6 +2169,7 @@
       if (imageFallbackBtn) imageFallbackBtn.hidden = true;
       historyLoaded = false; // the server just saved this scan; refetch next time History is opened
       renderResult(data.analysis, data.timeframe);
+      if (imageFile && scanView) scanView.classList.add("view-scan--result");
       showState("result");
       if (typeof window.__vertexRefreshCredits === "function") window.__vertexRefreshCredits();
     } catch (err) {
