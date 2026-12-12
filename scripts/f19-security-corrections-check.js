@@ -73,7 +73,8 @@ test("Q3 remains fail-closed", () => {
 test("support facts are corrected", () => {
   assert(supportBrain.includes("PayPal.Me custom top-ups"));
   assert(supportBrain.includes("paypal.me/jthanos"));
-  assert(supportBrain.includes("I've paid"));
+  assert(supportBrain.includes("handled manually"));
+  assert(!supportBrain.includes("tap “I've paid”"));
   assert(!supportBrain.includes("PayPal isn't live right now"));
   assert(server.includes("PayPal.Me custom top-up"));
   assert(server.includes("freeTrialScans: 2"));

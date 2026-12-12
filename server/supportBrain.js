@@ -18,7 +18,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "PayPal.Me custom top-ups are available at paypal.me/jthanos: open Credits, choose a custom amount (from $5), use that link, then tap “I've paid”. Use your Vertex email as the payment reference. The owner verifies the payment and adds credits by hand, usually the same day. Bank transfer is also available under Credits → “Bank transfer” → “Request bank details”."
+        "PayPal.Me custom top-ups are handled manually at paypal.me/jthanos. Send the amount (from $5) and put your Vertex email in the PayPal note, then message support with your Vertex email and receipt. The owner verifies the payment and adds credits by hand, usually the same day. Bank transfer is also available under Credits → “Bank transfer” → “Request bank details”."
     };
   }
   if (has("bank transfer", "bank details", "bank pay", "pay by bank")) {
