@@ -49,12 +49,27 @@ create table if not exists public.scan_charge_log (
   charged_on date not null default current_date,
   status text not null default 'pending' check (status in ('pending', 'completed', 'refunded')),
   request_key text,
+  owner_id text,
+  lease_until timestamptz,
+  result jsonb,
+  result_timeframe text,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   completed_at timestamptz,
   refunded_at timestamptz
 );
 alter table public.scan_charge_log
   add column if not exists request_key text;
+alter table public.scan_charge_log
+  add column if not exists owner_id text;
+alter table public.scan_charge_log
+  add column if not exists lease_until timestamptz;
+alter table public.scan_charge_log
+  add column if not exists result jsonb;
+alter table public.scan_charge_log
+  add column if not exists result_timeframe text;
+alter table public.scan_charge_log
+  add column if not exists updated_at timestamptz not null default now();
 
 alter table public.scan_charge_log enable row level security;
 revoke all on public.scan_charge_log from public, anon, authenticated;
@@ -62,13 +77,29 @@ create index if not exists scan_charge_log_pending_idx
   on public.scan_charge_log (status, created_at);
 create index if not exists scan_charge_log_user_idx
   on public.scan_charge_log (user_id, created_at);
+create index if not exists scan_charge_log_lease_idx
+  on public.scan_charge_log (status, lease_until);
 create unique index if not exists scan_charge_log_request_idx
   on public.scan_charge_log (user_id, request_key)
   where request_key is not null;
 
+create table if not exists public.scan_recovery_log (
+  id uuid primary key default gen_random_uuid(),
+  charge_id uuid not null,
+  user_id uuid not null,
+  action text not null,
+  reason text,
+  created_at timestamptz not null default now()
+);
+alter table public.scan_recovery_log enable row level security;
+revoke all on public.scan_recovery_log from public, anon, authenticated;
+
 -- Replace use_scan() so every charge gets a charge_id and a pending row.
 -- This is the same body as supabase/free_scans.sql; keep them in sync.
-create or replace function public.use_scan(p_request_key text)
+create or replace function public.use_scan(
+  p_request_key text,
+  p_owner_id text default null
+)
 returns jsonb
 language plpgsql
 security definer
@@ -93,14 +124,18 @@ begin
     raise exception 'Account suspended';
   end if;
 
-  -- Reuse a recent charge for an identical request. Refunded requests are
-  -- allowed to start a new charge.
+  -- Durable request key: never charge twice and never start a provider run for
+  -- an active/completed charge. Refunded requests may start a new charge. The
+  -- advisory lock serializes two concurrent retries before either inserts.
   if p_request_key is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended(auth.uid()::text || ':' || p_request_key, 0)
+    );
+
     select * into v_existing
     from public.scan_charge_log
     where user_id = auth.uid()
       and request_key = p_request_key
-      and created_at > now() - interval '30 seconds'
     order by created_at desc
     limit 1
     for update;
@@ -108,13 +143,28 @@ begin
     if found then
       if v_existing.status = 'refunded' then
         update public.scan_charge_log
-          set request_key = null
+          set request_key = null, updated_at = now()
           where charge_id = v_existing.charge_id;
+      elsif v_existing.status = 'completed' then
+        return jsonb_build_object(
+          'source', v_existing.source,
+          'charge_id', v_existing.charge_id,
+          'replayed', true,
+          'status', 'completed'
+        );
+      elsif v_existing.lease_until is not null and v_existing.lease_until > now() then
+        return jsonb_build_object(
+          'source', v_existing.source,
+          'charge_id', v_existing.charge_id,
+          'replayed', true,
+          'status', 'processing'
+        );
       else
         return jsonb_build_object(
           'source', v_existing.source,
           'charge_id', v_existing.charge_id,
-          'replayed', true
+          'replayed', true,
+          'status', 'expired'
         );
       end if;
     end if;
@@ -134,8 +184,10 @@ begin
       set count = count + 1
       where user_id = auth.uid() and scan_date = current_date;
 
-    insert into public.scan_charge_log (user_id, source, charged_on, request_key)
-    values (auth.uid(), 'free', current_date, p_request_key)
+    insert into public.scan_charge_log
+      (user_id, source, charged_on, request_key, owner_id, lease_until)
+    values
+      (auth.uid(), 'free', current_date, p_request_key, p_owner_id, now() + interval '15 minutes')
     returning charge_id into v_charge_id;
 
     return jsonb_build_object(
@@ -167,8 +219,10 @@ begin
         updated_at = now()
     where user_id = auth.uid();
 
-  insert into public.scan_charge_log (user_id, source, charged_on, request_key)
-  values (auth.uid(), 'paid', current_date, p_request_key)
+  insert into public.scan_charge_log
+    (user_id, source, charged_on, request_key, owner_id, lease_until)
+  values
+    (auth.uid(), 'paid', current_date, p_request_key, p_owner_id, now() + interval '15 minutes')
   returning charge_id into v_charge_id;
 
   return jsonb_build_object(
@@ -179,11 +233,113 @@ begin
   );
 end;
 $$;
-revoke all on function public.use_scan(text) from public;
-grant execute on function public.use_scan(text) to authenticated;
+revoke all on function public.use_scan(text, text)
+  from public, anon, authenticated;
+grant execute on function public.use_scan(text, text) to authenticated;
 
--- The old no-argument overload has no charge_id and must not survive.
+-- Old overloads without a durable key/lease must not survive.
 drop function if exists public.use_scan();
+drop function if exists public.use_scan(text);
+
+-- Persist the completed result against the exact charge. This is what lets a
+-- retry return the same analysis without running the provider again.
+create or replace function public.save_scan_result(
+  p_charge_id uuid,
+  p_result jsonb,
+  p_timeframe text,
+  p_secret text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_charge public.scan_charge_log;
+begin
+  if public.billing_secret_ok(p_secret) is not true then
+    raise exception 'Not authorized';
+  end if;
+  if p_charge_id is null or p_result is null then
+    raise exception 'Charge and result are required';
+  end if;
+
+  select * into v_charge
+  from public.scan_charge_log
+  where charge_id = p_charge_id
+  for update;
+
+  if not found then
+    raise exception 'Charge not found';
+  end if;
+  if v_charge.status = 'refunded' then
+    return jsonb_build_object('saved', false, 'reason', 'already_refunded');
+  end if;
+  if v_charge.status = 'completed' then
+    return jsonb_build_object('saved', false, 'reason', 'already_completed');
+  end if;
+
+  update public.scan_charge_log
+    set status = 'completed',
+        result = p_result,
+        result_timeframe = p_timeframe,
+        completed_at = now(),
+        lease_until = null,
+        updated_at = now()
+    where charge_id = p_charge_id;
+
+  return jsonb_build_object('saved', true);
+end;
+$$;
+revoke all on function public.save_scan_result(uuid, jsonb, text, text)
+  from public, anon, authenticated;
+grant execute on function public.save_scan_result(uuid, jsonb, text, text)
+  to anon, authenticated;
+
+-- Own-result read for the polling/replay path. It never exposes another
+-- user's result and never reads scan_charge_log directly.
+create or replace function public.get_scan_state(p_charge_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_charge public.scan_charge_log;
+  v_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  select * into v_charge
+  from public.scan_charge_log
+  where charge_id = p_charge_id and user_id = auth.uid();
+
+  if not found then
+    return null;
+  end if;
+
+  v_status := v_charge.status;
+  if v_charge.status = 'pending' then
+    if v_charge.lease_until is not null and v_charge.lease_until > now() then
+      v_status := 'processing';
+    else
+      v_status := 'expired';
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'status', v_status,
+    'analysis', v_charge.result,
+    'timeframe', v_charge.result_timeframe,
+    'source', v_charge.source,
+    'refunded_at', v_charge.refunded_at
+  );
+end;
+$$;
+revoke all on function public.get_scan_state(uuid) from public, anon, authenticated;
+grant execute on function public.get_scan_state(uuid) to authenticated;
 
 -- Marks a pending charge as successfully consumed. Called only after the
 -- scan result has been produced. A completed charge cannot be refunded.
@@ -199,7 +355,7 @@ as $$
 declare
   v_charge public.scan_charge_log;
 begin
-  if not public.billing_secret_ok(p_secret) then
+  if public.billing_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
   if p_charge_id is null then
@@ -222,7 +378,10 @@ begin
   end if;
 
   update public.scan_charge_log
-    set status = 'completed', completed_at = now()
+    set status = 'completed',
+        completed_at = now(),
+        lease_until = null,
+        updated_at = now()
     where charge_id = p_charge_id;
 
   return jsonb_build_object('completed', true);
@@ -249,7 +408,7 @@ as $$
 declare
   v_charge public.scan_charge_log;
 begin
-  if not public.billing_secret_ok(p_secret) then
+  if public.billing_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
   if p_charge_id is null or p_user_id is null then
@@ -289,7 +448,10 @@ begin
   end if;
 
   update public.scan_charge_log
-    set status = 'refunded', refunded_at = now()
+    set status = 'refunded',
+        refunded_at = now(),
+        lease_until = null,
+        updated_at = now()
     where charge_id = p_charge_id;
 
   return jsonb_build_object('refunded', true, 'source', v_charge.source);
@@ -300,11 +462,11 @@ revoke all on function public.refund_scan_secure(uuid, uuid, text)
 grant execute on function public.refund_scan_secure(uuid, uuid, text)
   to anon, authenticated;
 
--- Startup recovery: refund pending charges that were never completed. This is
--- deliberately conservative; it never touches completed or recent charges.
+-- Periodic/startup recovery: refund only pending charges whose lease has
+-- expired. Active jobs keep a future lease and are never touched. Recovery is
+-- idempotent and records every decision.
 create or replace function public.recover_orphaned_scan_charges(
-  p_secret text,
-  p_minutes integer default 30
+  p_secret text
 )
 returns integer
 language plpgsql
@@ -313,10 +475,10 @@ set search_path = public, pg_temp
 as $$
 declare
   r record;
+  v_result jsonb;
   v_count integer := 0;
-  v_minutes integer := greatest(5, least(coalesce(p_minutes, 30), 1440));
 begin
-  if not public.billing_secret_ok(p_secret) then
+  if public.billing_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
 
@@ -324,21 +486,35 @@ begin
     select charge_id, user_id
     from public.scan_charge_log
     where status = 'pending'
-      and created_at < now() - make_interval(mins => v_minutes)
+      and (lease_until is null or lease_until < now())
     order by created_at
     limit 100
     for update skip locked
   loop
-    perform public.refund_scan_secure(r.charge_id, r.user_id, p_secret);
-    v_count := v_count + 1;
+    begin
+      v_result := public.refund_scan_secure(r.charge_id, r.user_id, p_secret);
+    exception when others then
+      v_result := jsonb_build_object('refunded', false, 'reason', sqlerrm);
+    end;
+    insert into public.scan_recovery_log
+      (charge_id, user_id, action, reason)
+    values
+      (r.charge_id, r.user_id,
+       case when coalesce((v_result ->> 'refunded')::boolean, false) then 'refunded' else 'skipped' end,
+       case when coalesce((v_result ->> 'refunded')::boolean, false)
+            then 'expired lease; refunded once'
+            else coalesce(v_result ->> 'reason', 'not eligible') end);
+    if coalesce((v_result ->> 'refunded')::boolean, false) then
+      v_count := v_count + 1;
+    end if;
   end loop;
 
   return v_count;
 end;
 $$;
-revoke all on function public.recover_orphaned_scan_charges(text, integer)
+revoke all on function public.recover_orphaned_scan_charges(text)
   from public, anon, authenticated;
-grant execute on function public.recover_orphaned_scan_charges(text, integer)
+grant execute on function public.recover_orphaned_scan_charges(text)
   to anon, authenticated;
 
 -- Remove the old public mint paths. Conditional so this is rerun-safe on a

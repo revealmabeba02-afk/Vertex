@@ -1,6 +1,11 @@
 const path = require("path");
 const crypto = require("crypto");
 
+const SERVER_INSTANCE_ID =
+  typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : crypto.randomBytes(16).toString("hex");
+
 // Load server/.env by absolute path, so it is found no matter which folder the
 // server is started from (project root, server/, a process manager, ...).
 // Variables already set in the real environment (Render, Railway, a VPS) win
@@ -2954,6 +2959,19 @@ async function supabaseRpc(fnName, args, token) {
   return data;
 }
 
+// Admin read RPCs use a server-only secret and the admin's session. A stolen
+// admin JWT alone cannot call the inner read functions directly.
+async function adminReadRpc(fnName, args, req) {
+  if (!CREDIT_FULFILL_SECRET) {
+    throw new Error("Admin read access is not configured.");
+  }
+  return supabaseRpc(
+    fnName,
+    { ...(args || {}), p_secret: CREDIT_FULFILL_SECRET },
+    req.user.token
+  );
+}
+
 // Best-effort audit trail for admin actions (maintenance toggles, feedback
 // status changes, support replies, ...). Fire-and-forget — a logging
 // failure should never block the admin action it's describing.
@@ -2963,13 +2981,34 @@ function logAdminAction(token, action, detail) {
   });
 }
 
-// Stable per-request key for the 30-second charge dedupe. The client is not
-// required to send anything; a retried identical request reuses the charge.
-function scanRequestKey(...parts) {
-  // The 30-second bucket matches the database replay window and prevents the
-  // unique request-key index from blocking a legitimate repeat scan later.
-  const bucket = Math.floor(Date.now() / 30000);
-  return crypto.createHash("sha256").update(parts.concat(bucket).join("|")).digest("hex").slice(0, 40);
+// Durable client request key. The client generates one per logical scan and
+// reuses it for retries; a random fallback is used for non-browser callers.
+function scanRequestKey(req) {
+  const supplied = String(
+    req?.body?.requestId || req?.headers?.["x-idempotency-key"] || ""
+  ).trim();
+  if (/^[A-Za-z0-9._:-]{8,100}$/.test(supplied)) return supplied;
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : crypto.randomBytes(16).toString("hex");
+}
+
+async function getScanState(chargeId, token) {
+  return supabaseRpc("get_scan_state", { p_charge_id: chargeId }, token);
+}
+
+async function saveScanResult(chargeId, analysis, timeframe) {
+  if (!chargeId || !CREDIT_FULFILL_SECRET) return null;
+  return supabaseRpc(
+    "save_scan_result",
+    {
+      p_charge_id: chargeId,
+      p_result: analysis,
+      p_timeframe: timeframe || null,
+      p_secret: CREDIT_FULFILL_SECRET
+    },
+    SUPABASE_ANON_KEY
+  );
 }
 
 // Mark a charge consumed only after the result exists. A completed charge
@@ -3022,14 +3061,14 @@ async function recoverOrphanedScanCharges() {
   try {
     const count = await supabaseRpc(
       "recover_orphaned_scan_charges",
-      { p_secret: CREDIT_FULFILL_SECRET, p_minutes: 30 },
+      { p_secret: CREDIT_FULFILL_SECRET },
       SUPABASE_ANON_KEY
     );
     if (Number(count) > 0) {
-      console.log(`Recovered ${count} orphaned scan charge(s) after startup.`);
+      console.log(`Recovered ${count} orphaned scan charge(s) with expired leases.`);
       notify({
         title: "Orphaned scan charges recovered",
-        text: `${count} pending scan charge(s) older than 30 minutes were refunded after a restart.`
+        text: `${count} pending scan charge(s) with an expired lease were refunded.`
       }).catch(() => {});
     }
   } catch (err) {
@@ -3242,6 +3281,25 @@ async function findRecentPendingOrder(user, bundle, minutes = 10) {
   }
 }
 
+function claimIdempotencyKey(req) {
+  const key = String(req.body?.idempotencyKey || "").trim();
+  return /^[A-Za-z0-9._:-]{8,100}$/.test(key) ? key : null;
+}
+
+async function createCreditOrder(req, bundle) {
+  const key = claimIdempotencyKey(req);
+  if (key) {
+    return supabaseRpc(
+      "create_credit_order_idempotent",
+      { p_bundle: bundle, p_idempotency_key: key },
+      req.user.token
+    );
+  }
+  const existing = await findRecentPendingOrder(req.user, bundle);
+  if (existing) return existing;
+  return supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+}
+
 app.post("/api/credits/order", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if (!CREDITS_READY) return res.status(503).json({ error: "Buying credits is not set up on this server yet." });
@@ -3252,10 +3310,7 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
   }
 
   try {
-    let order = await findRecentPendingOrder(req.user, bundle);
-    if (!order) {
-      order = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
-    }
+    const order = await createCreditOrder(req, bundle);
     const amount = Number(order.amount_usd);
     res.json({
       order,
@@ -3298,13 +3353,10 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
   // Postgres, not the client, so the buyer cannot edit the price.
   let claimOrder = null;
   if (bundle) {
-    claimOrder = await findRecentPendingOrder(req.user, bundle);
-    if (!claimOrder) {
-      try {
-        claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
-      } catch (err) {
-        console.error("PayPal claim order failed:", err.message);
-      }
+    try {
+      claimOrder = await createCreditOrder(req, bundle);
+    } catch (err) {
+      console.error("PayPal claim order failed:", err.message);
     }
   }
   const orderRef = (claimOrder && claimOrder.id) || orderId || "";
@@ -3374,13 +3426,11 @@ app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
   }
   const note = String(req.body?.note || "").trim().slice(0, 300);
   const shownAmount = Number(req.body?.amount);
-  let claimOrder = await findRecentPendingOrder(req.user, bundle);
-  if (!claimOrder) {
-    try {
-      claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
-    } catch (err) {
-      console.error("Bank claim order failed:", err.message);
-    }
+  let claimOrder = null;
+  try {
+    claimOrder = await createCreditOrder(req, bundle);
+  } catch (err) {
+    console.error("Bank claim order failed:", err.message);
   }
   const orderRef = (claimOrder && claimOrder.id) || "";
   const orderAmount =
@@ -4298,7 +4348,7 @@ app.get("/api/admin/stats", requireUser, async (req, res) => {
     });
     // Total revenue: sum of amount_usd across every paid order. Soft-fails
     // to null (shown as "—") rather than breaking the rest of the stats.
-    const paidSummary = await supabaseRpc("admin_paid_summary", {}, req.user.token).catch((err) => {
+    const paidSummary = await adminReadRpc("admin_paid_summary_secure", {}, req).catch((err) => {
       console.error("Admin paid summary RPC (for revenue) failed:", err.message);
       return null;
     });
@@ -4488,7 +4538,7 @@ app.get("/api/admin/scans/recent", requireUser, async (req, res) => {
   }
   const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
   try {
-    const rows = await supabaseRpc("admin_recent_scans", { p_limit: limit }, req.user.token);
+    const rows = await adminReadRpc("admin_recent_scans_secure", { p_limit: limit }, req);
     res.json({ scans: Array.isArray(rows) ? rows : [] });
   } catch (err) {
     console.error("Admin recent scans error:", err.message);
@@ -4507,33 +4557,13 @@ app.get("/api/admin/users", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
-      method: "POST",
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${req.user.token}`,
-        "Content-Type": "application/json"
-      },
-      body: "{}",
-      signal: AbortSignal.timeout(8000)
-    });
-    const raw = await r.text();
-    if (!r.ok) {
-      console.error("Admin users RPC failed:", r.status, raw.slice(0, 300));
-      return res.status(502).json({ error: "Could not load users. Has the latest supabase/admin_setup.sql been run?" });
-    }
-    let users = [];
-    try {
-      const parsed = JSON.parse(raw);
-      users = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      /* leave empty, handled below */
-    }
+    const rawUsers = await adminReadRpc("admin_list_users_secure", {}, req);
+    let users = Array.isArray(rawUsers) ? rawUsers : [];
 
     // Merge in who has actually paid. Soft-fails to "no paid data" if
     // credits_setup.sql hasn't been run yet, rather than breaking the whole
     // user list.
-    const paidSummary = await supabaseRpc("admin_paid_summary", {}, req.user.token).catch((err) => {
+    const paidSummary = await adminReadRpc("admin_paid_summary_secure", {}, req).catch((err) => {
       console.error("Admin paid summary RPC failed:", err.message);
       return [];
     });
@@ -4553,10 +4583,10 @@ app.get("/api/admin/users", requireUser, async (req, res) => {
     // How each user actually scans: pair scanner vs uploaded image. Soft-fails
     // to null (not 0) when the counting function hasn't been installed yet, so
     // the table can say "—" instead of claiming nobody has ever scanned.
-    const scanCounts = await supabaseRpc("admin_user_scan_counts", {}, req.user.token).catch((err) => {
-      console.error("Admin scan counts RPC failed:", err.message);
-      return null;
-    });
+    // The scan-count helper is not represented in the repo. Do not call an
+    // unverified production function from this branch. The admin table shows
+    // "unknown" until a reviewed secure helper exists.
+    const scanCounts = null;
     const scansByUser = new Map(
       (Array.isArray(scanCounts) ? scanCounts : []).map((row) => [String(row.email || "").toLowerCase(), row])
     );
@@ -4585,7 +4615,7 @@ app.get("/api/admin/broker-accounts", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const rows = await supabaseRpc("admin_list_broker_accounts", {}, req.user.token);
+    const rows = await adminReadRpc("admin_list_broker_accounts_secure", {}, req);
     res.json({ accounts: Array.isArray(rows) ? rows : [] });
   } catch (err) {
     console.error("Admin broker accounts error:", err.message);
@@ -4698,10 +4728,14 @@ app.post("/api/admin/record-sale", requireUser, async (req, res) => {
   const bundle = CREDIT_BUNDLES[bundleKey];
   if (!email || !bundle) return res.status(400).json({ error: "Enter the buyer’s email and pick a pack." });
 
-  const suppliedKey = String(req.body?.idempotencyKey || "").trim();
-  const idempotencyKey = /^[A-Za-z0-9_-]{8,80}$/.test(suppliedKey)
-    ? suppliedKey
-    : `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  // A sale is a money mutation. The admin form sends one stable key per sale
+  // and rotates it only after success, so a retry cannot record a second sale.
+  const idempotencyKey = claimIdempotencyKey(req);
+  if (!idempotencyKey) {
+    return res.status(400).json({
+      error: "That sale reference was missing or invalid. Refresh /admin and try again."
+    });
+  }
   const externalId = `manual-${idempotencyKey}`;
   const params = {
     p_email: email,
@@ -4757,7 +4791,7 @@ app.get("/api/admin/orders", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const orders = await supabaseRpc("admin_list_pending_orders", {}, req.user.token);
+    const orders = await adminReadRpc("admin_list_pending_orders_secure", {}, req);
     res.json({ orders: Array.isArray(orders) ? orders : [] });
   } catch (err) {
     console.error("Admin orders error:", err.message);
@@ -4775,7 +4809,7 @@ app.get("/api/admin/buyers", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const buyers = await supabaseRpc("admin_list_buyers", { p_limit: 200 }, req.user.token);
+    const buyers = await adminReadRpc("admin_list_buyers_secure", { p_limit: 200 }, req);
     res.json({ buyers: Array.isArray(buyers) ? buyers : [] });
   } catch (err) {
     console.error("Admin buyers error:", err.message);
@@ -4963,16 +4997,12 @@ app.post("/api/admin/maintenance", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  const enabled = !!req.body?.enabled;
-  const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 500) : null;
-  try {
-    const row = await supabaseRpc("admin_set_maintenance", { p_enabled: enabled, p_message: message }, req.user.token);
-    logAdminAction(req.user.token, enabled ? "maintenance_on" : "maintenance_off", message || null);
-    res.json({ ok: true, enabled: row?.maintenance_mode ?? enabled, message: row?.maintenance_message ?? message });
-  } catch (err) {
-    console.error("Set maintenance error:", err.message);
-    res.status(502).json({ error: "Could not update maintenance mode." });
-  }
+  // F-21: the production function is not represented in the repo. Do not call
+  // an unverified database mutation. The public GET above remains read-only.
+  return res.status(503).json({
+    error: "Maintenance mode is disabled until its database function is verified and secret-gated.",
+    code: "maintenance_unverified"
+  });
 });
 
 app.get("/api/admin/audit-log", requireUser, async (req, res) => {
@@ -4981,7 +5011,7 @@ app.get("/api/admin/audit-log", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const items = await supabaseRpc("admin_get_audit_log", { p_limit: 100 }, req.user.token);
+    const items = await adminReadRpc("admin_get_audit_log_secure", { p_limit: 100 }, req);
     res.json({ items: Array.isArray(items) ? items : [] });
   } catch (err) {
     console.error("Admin audit log fetch error:", err.message);
@@ -5132,7 +5162,7 @@ app.get("/api/admin/briefing", requireUser, async (req, res) => {
     const [totalUsers, payingUsers, supportMessages, pendingOrders, failureSummary] = await Promise.all([
       supabaseRpc("admin_user_count", {}, req.user.token).catch(() => null),
       supabaseRpc("admin_paying_users_count", {}, req.user.token).catch(() => null),
-      supabaseRpc("admin_list_support_messages", {}, req.user.token).catch(() => []),
+      adminReadRpc("admin_list_support_messages_secure", {}, req).catch(() => []),
       CREDITS_READY
         ? supabaseRpc("list_pending_orders", { p_secret: CREDIT_FULFILL_SECRET }, SUPABASE_ANON_KEY).catch(() => [])
         : Promise.resolve([]),
@@ -5242,7 +5272,7 @@ app.get("/api/admin/support", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const messages = await supabaseRpc("admin_list_support_messages", {}, req.user.token);
+    const messages = await adminReadRpc("admin_list_support_messages_secure", {}, req);
     res.json({ messages: Array.isArray(messages) ? messages : [] });
   } catch (err) {
     console.error("Admin support list error:", err.message);
@@ -5303,8 +5333,8 @@ app.get("/api/admin/q2/insight", requireUser, async (req, res) => {
   }
   try {
     const [supportMessages, feedbackMessages] = await Promise.all([
-      supabaseRpc("admin_list_support_messages", {}, req.user.token).catch(() => []),
-      supabaseRpc("admin_list_feedback", {}, req.user.token).catch(() => [])
+      adminReadRpc("admin_list_support_messages_secure", {}, req).catch(() => []),
+      adminReadRpc("admin_list_feedback_secure", {}, req).catch(() => [])
     ]);
     const supportCount = Array.isArray(supportMessages) ? supportMessages.length : 0;
     const feedbackCount = Array.isArray(feedbackMessages) ? feedbackMessages.length : 0;
@@ -5432,8 +5462,8 @@ app.post("/api/admin/q2/chat", requireUser, async (req, res) => {
   try {
     const [totalUsers, supportMessages, feedbackMessages] = await Promise.all([
       supabaseRpc("admin_user_count", {}, req.user.token).catch(() => null),
-      supabaseRpc("admin_list_support_messages", {}, req.user.token).catch(() => []),
-      supabaseRpc("admin_list_feedback", {}, req.user.token).catch(() => [])
+      adminReadRpc("admin_list_support_messages_secure", {}, req).catch(() => []),
+      adminReadRpc("admin_list_feedback_secure", {}, req).catch(() => [])
     ]);
     const openSupport = (Array.isArray(supportMessages) ? supportMessages : [])
       .filter((m) => m.status !== "resolved")
@@ -5703,7 +5733,7 @@ app.get("/api/admin/feedback", requireUser, async (req, res) => {
     return res.status(403).json({ error: "Not authorized." });
   }
   try {
-    const items = await supabaseRpc("admin_list_feedback", {}, req.user.token);
+    const items = await adminReadRpc("admin_list_feedback_secure", {}, req);
     res.json({ items: Array.isArray(items) ? items : [] });
   } catch (err) {
     console.error("Admin feedback list error:", err.message);
@@ -5841,10 +5871,15 @@ async function runImageJob(job) {
       analysis.annotated_mime = "image/png";
     }
 
+    if (job.scanChargeId) {
+      const saved = await saveScanResult(job.scanChargeId, analysis, job.timeframe);
+      if (!saved || (saved.saved === false && saved.reason !== "already_completed")) {
+        throw new Error("Could not persist the completed scan result.");
+      }
+    }
     job.status = "done";
     job.analysis = analysis;
     job.error = null;
-    await markScanChargeCompleted(job.scanChargeId);
     noteScan(job.user, analysis, job.timeframe, "image");
     emailPostDraft({ user: job.user }, analysis, job.timeframe);
     saveHistoryRow(job.user, analysis, job.timeframe, "image");
@@ -5902,6 +5937,10 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
   }
   scansInFlight.add(req.user.id);
   imageScansActive += 1;
+  const releaseImageSlot = () => {
+    scansInFlight.delete(req.user.id);
+    imageScansActive = Math.max(0, imageScansActive - 1);
+  };
 
   let scanSource = null;
   let scanChargeId = null;
@@ -5914,9 +5953,56 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
 
     if (!isAdminRequest(req)) {
       try {
-        const imageHash = crypto.createHash("sha256").update(req.file.buffer).digest("hex");
-        const requestKey = scanRequestKey(req.user.id, "image", timeframe, imageHash);
-        const result = await supabaseRpc("use_scan", { p_request_key: requestKey }, req.user.token);
+        const requestKey = scanRequestKey(req);
+        const result = await supabaseRpc(
+          "use_scan",
+          { p_request_key: requestKey, p_owner_id: SERVER_INSTANCE_ID },
+          req.user.token
+        );
+        if (result?.replayed) {
+          if (result.status === "completed") {
+            const state = await getScanState(result.charge_id, req.user.token).catch(() => null);
+            if (!state || !state.analysis) {
+              releaseImageSlot();
+              return res.status(409).json({
+                error: "This scan is already completed but its result is unavailable. Please start a new scan.",
+                code: "scan_result_unavailable"
+              });
+            }
+            const replayJob = {
+              id: result.charge_id,
+              user: { id: req.user.id, email: req.user.email, token: req.user.token },
+              timeframe: state.timeframe || timeframe,
+              scanSource: result.source || "paid",
+              scanChargeId: result.charge_id,
+              status: "done",
+              analysis: state.analysis,
+              createdAt: Date.now(),
+              updatedAt: Date.now()
+            };
+            IMAGE_JOBS.set(replayJob.id, replayJob);
+            releaseImageSlot();
+            return res.status(202).json({
+              scanId: replayJob.id,
+              status: "done",
+              timeframe: replayJob.timeframe
+            });
+          }
+          if (result.status === "processing") {
+            releaseImageSlot();
+            return res.status(202).json({
+              scanId: result.charge_id,
+              status: "processing",
+              timeframe
+            });
+          }
+          releaseImageSlot();
+          await refundIfSpent(req.user, result.source || "paid", result.charge_id);
+          return res.status(409).json({
+            error: "This scan was interrupted and is being refunded. Please retry shortly.",
+            code: "scan_expired"
+          });
+        }
         scanSource = result?.source || "paid";
         scanChargeId = result?.charge_id || null;
         if (result?.low_credit_alert) {
@@ -5947,9 +6033,9 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       }
     }
 
-    const scanId = typeof crypto.randomUUID === "function"
+    const scanId = scanChargeId || (typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
-      : crypto.randomBytes(16).toString("hex");
+      : crypto.randomBytes(16).toString("hex"));
 
     job = {
       id: scanId,
@@ -5975,8 +6061,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       console.error("Image job start error:", err.message);
       return;
     }
-    scansInFlight.delete(req.user.id);
-    imageScansActive = Math.max(0, imageScansActive - 1);
+    releaseImageSlot();
     if (scanSource) await refundIfSpent(req.user, scanSource, scanChargeId);
     if (!res.headersSent) {
       const status = err.status === 400 || err.status === 402 || err.status === 403 ? err.status : 502;
@@ -5985,19 +6070,44 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
   }
 });
 
-app.get("/api/analyze-image/:scanId", requireUser, (req, res) => {
+app.get("/api/analyze-image/:scanId", requireUser, async (req, res) => {
   const scanId = String(req.params.scanId || "");
   const job = IMAGE_JOBS.get(scanId);
-  if (!job) {
+  if (job) {
+    if (job.user.id !== req.user.id && !isAdminRequest(req)) {
+      return res.status(403).json({ error: "That scan belongs to another account." });
+    }
+    res.set("Cache-Control", "no-store");
+    return res.json(imageJobPayload(job));
+  }
+
+  // After a restart the in-memory job is gone. Read the durable state for this
+  // user's exact charge; never expose another user's result.
+  const state = await getScanState(scanId, req.user.token).catch(() => null);
+  if (!state || !state.status) {
     return res.status(404).json({
       error: "That scan was not found. If the server restarted while reading it, please scan again."
     });
   }
-  if (job.user.id !== req.user.id && !isAdminRequest(req)) {
-    return res.status(403).json({ error: "That scan belongs to another account." });
-  }
   res.set("Cache-Control", "no-store");
-  res.json(imageJobPayload(job));
+  if (state.status === "completed" && state.analysis) {
+    return res.json({
+      scanId,
+      status: "done",
+      timeframe: state.timeframe || null,
+      analysis: state.analysis
+    });
+  }
+  if (state.status === "processing") {
+    return res.json({ scanId, status: "running", timeframe: state.timeframe || null });
+  }
+  if (state.status === "expired" || state.status === "refunded") {
+    return res.status(410).json({
+      error: "That scan was interrupted and refunded. Please start a new scan.",
+      code: "scan_recovered"
+    });
+  }
+  return res.status(404).json({ error: "That scan was not found." });
 });
 
 app.post("/api/analyze", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, async (req, res) => {
@@ -6034,8 +6144,39 @@ async function runAnalyze(req, res, symbol, timeframe) {
   let scanChargeId = null;
   if (!isAdminRequest(req)) {
     try {
-      const requestKey = scanRequestKey(req.user.id, "pair", symbol, timeframe);
-      const result = await supabaseRpc("use_scan", { p_request_key: requestKey }, req.user.token);
+      const requestKey = scanRequestKey(req);
+      const result = await supabaseRpc(
+        "use_scan",
+        { p_request_key: requestKey, p_owner_id: SERVER_INSTANCE_ID },
+        req.user.token
+      );
+      if (result?.replayed) {
+        if (result.status === "completed") {
+          const state = await getScanState(result.charge_id, req.user.token).catch(() => null);
+          if (state && state.analysis) {
+            return res.json({
+              analysis: state.analysis,
+              timeframe: state.timeframe || timeframe,
+              replayed: true
+            });
+          }
+          return res.status(409).json({
+            error: "This scan is already completed but its result is unavailable. Please start a new scan.",
+            code: "scan_result_unavailable"
+          });
+        }
+        if (result.status === "processing") {
+          return res.status(409).json({
+            error: "This scan is already processing. Wait for it to finish.",
+            code: "scan_processing"
+          });
+        }
+        await refundIfSpent(req.user, result.source || "paid", result.charge_id);
+        return res.status(409).json({
+          error: "This scan was interrupted and is being refunded. Please retry shortly.",
+          code: "scan_expired"
+        });
+      }
       scanSource = result?.source || "paid";
       scanChargeId = result?.charge_id || null;
       if (result?.low_credit_alert) {
@@ -6121,7 +6262,12 @@ async function runAnalyze(req, res, symbol, timeframe) {
     }
 
     const analysis = mapFxSynapseToAnalysis(fxData);
-    await markScanChargeCompleted(scanChargeId);
+    if (scanChargeId) {
+      const saved = await saveScanResult(scanChargeId, analysis, timeframe);
+      if (!saved || (saved.saved === false && saved.reason !== "already_completed")) {
+        throw new Error("Could not persist the completed scan result.");
+      }
+    }
     res.json({ analysis, timeframe: timeframe || null });
     noteScan(req.user, analysis, timeframe || null, "pair");
     emailPostDraft(req, analysis, timeframe || null);
@@ -6877,11 +7023,16 @@ app.listen(PORT, () => {
     console.log("Admin entry: hidden entry configured; /admin and /brain are 404 without it.");
   }
   watcher.start();
-  // Refund charges left pending by a previous restart. Conservative: only
-  // charges older than 30 minutes are touched.
+  // Refund charges whose lease expired. This runs at startup and every five
+  // minutes; active jobs keep a future lease and are not touched.
   recoverOrphanedScanCharges().catch((err) =>
     console.error("Orphaned scan charge recovery startup error:", err.message)
   );
+  setInterval(() => {
+    recoverOrphanedScanCharges().catch((err) =>
+      console.error("Orphaned scan charge recovery sweep error:", err.message)
+    );
+  }, 5 * 60 * 1000).unref();
 });
 
 // Memory watch. The free instance has 512 MB and Node's heap is capped by

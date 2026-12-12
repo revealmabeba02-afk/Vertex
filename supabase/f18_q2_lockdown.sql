@@ -76,7 +76,7 @@ as $$
 declare
   v_row public.support_messages;
 begin
-  if not public.support_secret_ok(p_secret) then
+  if public.support_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
 

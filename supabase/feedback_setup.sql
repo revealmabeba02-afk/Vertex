@@ -76,7 +76,7 @@ begin
 end;
 $$;
 revoke all on function public.admin_list_feedback() from public;
-grant execute on function public.admin_list_feedback() to authenticated;
+revoke all on function public.admin_list_feedback() from public, anon, authenticated;
 
 -- Move a suggestion through the build list from the admin page.
 create or replace function public.admin_set_feedback_status(p_id uuid, p_status text)

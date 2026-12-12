@@ -12,10 +12,15 @@ const server = read("server/server.js");
 const admin = read("pages/admin.html");
 const appJs = read("public/app.js");
 const env = read("server/.env.example");
+const f18 = read("supabase/f18_q2_lockdown.sql");
+const supportSql = read("supabase/support_setup.sql");
 const f19 = read("supabase/f19_billing_security.sql");
 const f20 = read("supabase/f20_final_security_corrections.sql");
+const f21 = read("supabase/f21_final_blocker_corrections.sql");
 const f19Test = read("supabase/tests/f19_billing_security_test.sql");
 const f20Test = read("supabase/tests/f20_final_security_test.sql");
+const f21Test = read("supabase/tests/f21_admin_read_test.sql");
+const f22Test = read("supabase/tests/f22_scan_idempotency_test.sql");
 const freeScans = read("supabase/free_scans.sql");
 const credits = read("supabase/credits_setup.sql");
 const userBans = read("supabase/user_bans.sql");
@@ -32,6 +37,14 @@ function test(name, fn) {
     tests.push({ name, ok: false, error: err.message });
   }
 }
+
+test("secret checks fail closed when the config row is missing", () => {
+  assert(f19.includes("billing_secret_ok(p_secret) is not true"));
+  assert(f20.includes("billing_secret_ok(p_secret) is not true"));
+  assert(f21.includes("admin_secure_ok(p_secret) is not true"));
+  assert(supportSql.includes("support_secret_ok(p_secret) is not true"));
+  assert(f18.includes("support_secret_ok(p_secret) is not true"));
+});
 
 test("financial admin mutations use server-secret wrappers", () => {
   assert(server.includes('"admin_mark_order_paid_secure"'));
@@ -56,9 +69,16 @@ test("refund path is per-charge and idempotent", () => {
   assert(!freeScans.includes("grant execute on function public.refund_scan"));
   assert(credits.includes("revoke all on function public.refund_credit()"));
   assert(f19.includes("refund_scan_secure(\n  p_charge_id uuid,\n  p_user_id uuid,\n  p_secret text"));
-  assert(f19.includes("status = 'refunded', refunded_at = now()"));
+  assert(f19.includes("refunded_at = now()"));
   assert(f19.includes("status = 'completed'"));
   assert(f19.includes("recover_orphaned_scan_charges"));
+  assert(f19.includes("save_scan_result"));
+  assert(f19.includes("get_scan_state"));
+  assert(f19.includes("lease_until"));
+  assert(server.includes("saveScanResult"));
+  assert(server.includes("getScanState"));
+  assert(server.includes("result.status === \"completed\""));
+  assert(server.includes("scan_processing"));
   assert(server.includes('"refund_scan_secure"'));
   assert(server.includes('"mark_scan_charge_completed"'));
   assert(server.includes('"recover_orphaned_scan_charges"'));
@@ -66,13 +86,16 @@ test("refund path is per-charge and idempotent", () => {
   assert(server.includes("job.scanChargeId"));
   assert(server.includes("scanRequestKey"));
   assert(server.includes("p_request_key"));
+  assert(server.includes("p_owner_id"));
   assert(freeScans.includes("request_key"));
   assert(f19.includes("p_request_key"));
+  assert(freeScans.includes("pg_advisory_xact_lock"));
+  assert(f19.includes("pg_advisory_xact_lock"));
   assert(f19Test.includes("refunded_at"));
   assert(f19Test.includes("Charge not found"));
 });
 
-test("admin API has a global entry + PIN gate", () => {
+test("admin API has a global entry + PIN gate and read wrappers", () => {
   assert(server.includes('app.use("/api/admin"'));
   assert(server.includes('p === "/unlock"'));
   assert(server.includes('p === "/enter"'));
@@ -81,6 +104,21 @@ test("admin API has a global entry + PIN gate", () => {
   assert(server.includes("if (!adminPinCookieIsValid(req.headers.cookie))"));
   assert(env.includes("Do not leave this empty"));
   assert(env.includes("ADMIN_ENTRY_KEY="));
+  assert(server.includes("adminReadRpc"));
+  assert(server.includes("admin_list_users_secure"));
+  assert(server.includes("admin_list_support_messages_secure"));
+  assert(server.includes("admin_get_audit_log_secure"));
+  assert(!server.includes('"admin_user_scan_counts"'));
+  assert(server.includes("maintenance_unverified"));
+  assert(admin.includes('id="maintenance-toggle-btn" class="ghost-btn" disabled'));
+  assert(f21.includes("admin_secure_ok"));
+  assert(f21.includes("admin_list_users_secure"));
+  assert(f21.includes("revoke all on function public.admin_list_users()"));
+  assert(f21.includes("admin_set_maintenance"));
+  assert(f21.includes("'refund_scan'"));
+  assert(f21.includes("'admin_mark_order_paid'"));
+  assert(f21Test.includes("customer passed the secure admin users wrapper"));
+  assert(f21Test.includes("client role can call retired"));
 });
 
 test("sensitive GET mutations are retired and Q3 cannot be enabled", () => {
@@ -105,6 +143,13 @@ test("payment safety defaults and amount checks are present", () => {
   assert(server.includes("findRecentPendingOrder"));
   assert(server.includes("Peach payment amount mismatch"));
   assert(server.includes("idempotencyKey"));
+  assert(server.includes("create_credit_order_idempotent"));
+  assert(server.includes("That sale reference was missing or invalid"));
+  assert(!server.includes("${Date.now()}-${crypto.randomBytes(4).toString(\"hex\")}"));
+  assert(f21.includes("create_credit_order_idempotent"));
+  assert(f21.includes("credit_orders_user_idempotency_idx"));
+  assert(appJs.includes("getPaymentClaimKey"));
+  assert(appJs.includes('clearScanRequestId("pair", sym, timeframe)'));
   assert(env.includes("WHOP_AUTO_CREDIT_ENABLED=false"));
   assert(env.includes("BINANCE_PAYMENTS_ENABLED=false"));
   assert(!server.includes("res.status(200).json({ ok: true });\n\n  if (event?.type"));
@@ -116,10 +161,17 @@ test("migration prerequisites are documented and legacy secret grants are gone",
     "user_bans.sql",
     "low_credit_alert.sql",
     "agent_money.sql",
-    "f20_final_security_corrections.sql"
+    "f20_final_security_corrections.sql",
+    "f21_final_blocker_corrections.sql",
+    "f22_scan_idempotency_test.sql"
   ]) {
     assert(orderDoc.includes(item), `missing ${item}`);
   }
+  const orderSection = orderDoc.slice(orderDoc.indexOf("Fresh install"));
+  assert(orderSection.indexOf("user_bans.sql") < orderSection.indexOf("free_scans.sql"));
+  assert(orderSection.indexOf("low_credit_alert.sql") < orderSection.indexOf("free_scans.sql"));
+  assert(f22Test.includes("f22-key-1"));
+  assert(f22Test.includes("duplicate paid refund"));
   assert(agentMoney.includes("set admin_email = excluded.admin_email"));
   assert(!agentMoney.includes("set money_secret = excluded.money_secret"));
   assert(!credits.includes("PASTE_CREDIT_FULFILL_SECRET_HERE"));

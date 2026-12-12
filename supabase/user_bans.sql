@@ -96,4 +96,4 @@ begin
 end;
 $$;
 revoke all on function public.admin_list_users() from public;
-grant execute on function public.admin_list_users() to authenticated;
+revoke all on function public.admin_list_users() from public, anon, authenticated;

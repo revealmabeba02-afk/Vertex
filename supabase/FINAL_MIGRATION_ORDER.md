@@ -8,10 +8,10 @@ rollback.
 
 - `credits_setup.sql` — credit balances/orders and the legacy helpers.
 - `free_scans.sql` — daily free scans, `scan_charge_log` and the charge-returning
-  `use_scan(text)`.
+  `use_scan(text, text)`.
 - `agent_money.sql` — seeds `agent_config` (the shared server secret). It must
   not overwrite an existing `money_secret` on rerun.
-- `user_bans.sql` — `use_scan(text)` reads `user_bans`.
+- `user_bans.sql` — `use_scan(text, text)` reads `user_bans`.
 - `low_credit_alert.sql` — adds `credit_balances.low_alert_sent`.
 - `feedback_setup.sql` — creates `feedback_messages` and the feedback RPCs.
 - `q2_autopilot.sql` — creates `app_config`.
@@ -23,11 +23,14 @@ rollback.
 
 ## Required order
 
-1. `credits_setup.sql`
-2. `free_scans.sql`
-3. `agent_money.sql`
-4. `user_bans.sql`
-5. `low_credit_alert.sql`
+Fresh install:
+
+1. `credits_setup.sql` (credit tables and the `agent_config` table)
+2. `agent_money.sql` (seeds `agent_config.money_secret`/admin email; preserves
+   an existing secret on rerun)
+3. `user_bans.sql`
+4. `low_credit_alert.sql`
+5. `free_scans.sql` (depends on `user_bans` and `low_alert_sent`)
 6. `feedback_setup.sql`
 7. `q2_autopilot.sql`
 8. `q3_insight.sql` (Q3 remains off)
@@ -37,13 +40,18 @@ rollback.
 12. `admin_buyers.sql`, `admin_month_comparison.sql`, `admin_recent_scans.sql`,
     `admin_scan_analytics.sql`, `broker_accounts.sql`, `content_posts.sql`,
     `link_clicks.sql`, `purchase_day_pattern.sql`, `scan_failures.sql`
-    (these admin read helpers resolve `agent_config.admin_email`; run after
-    `agent_money.sql`)
+    (these admin read helpers resolve `agent_config.admin_email`)
 13. `f18_q2_lockdown.sql`
 14. `f19_security_corrections.sql`
 15. `f19_billing_security.sql`
 16. `f20_final_security_corrections.sql`
-17. Run the staging SQL tests and the read-only catalog audit.
+17. `f21_final_blocker_corrections.sql`
+18. Run the staging SQL tests and the read-only catalog audit.
+
+Existing-install upgrade: take the verified backup/PITR first, then apply
+F-19 security, F-19 billing, F-20 and F-21 in one reviewed window with the
+matching code deploy. Do not re-run an old setup file unless it has been
+audited; several historical files are not the current source of truth.
 
 ## Code and SQL sequencing
 
@@ -78,13 +86,15 @@ a code deploy ready.
 ## Verification
 
 - Apply the current SQL tests in a disposable staging project:
-  `f19_security_corrections_test.sql`, `f19_billing_security_test.sql` and
-  `f20_final_security_test.sql`.
+  `f19_security_corrections_test.sql`, `f19_billing_security_test.sql`,
+  `f20_final_security_test.sql`, `f21_admin_read_test.sql` and
+  `f22_scan_idempotency_test.sql`.
 - The older `f18_q2_lockdown_test.sql` exercises the pre-F-19 email-only sender
   and is historical; do not use it as the current security proof.
 - Confirm direct authenticated calls to old financial/refund/support RPCs fail.
 - Confirm `refund_scan_secure` rejects a second refund for the same charge.
-- Confirm `recover_orphaned_scan_charges` refunds only old pending charges.
+- Confirm `recover_orphaned_scan_charges` refunds only pending charges whose
+  lease has expired, and never an active lease or completed result.
 - Confirm Q3 `admin_set_q3_insight` is not executable by clients and the flag is
   false.
 - Confirm `feedback_messages` exists before F-19.

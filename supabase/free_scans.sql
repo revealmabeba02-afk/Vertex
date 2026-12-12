@@ -32,12 +32,27 @@ create table if not exists public.scan_charge_log (
   charged_on date not null default current_date,
   status text not null default 'pending' check (status in ('pending', 'completed', 'refunded')),
   request_key text,
+  owner_id text,
+  lease_until timestamptz,
+  result jsonb,
+  result_timeframe text,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   completed_at timestamptz,
   refunded_at timestamptz
 );
 alter table public.scan_charge_log
   add column if not exists request_key text;
+alter table public.scan_charge_log
+  add column if not exists owner_id text;
+alter table public.scan_charge_log
+  add column if not exists lease_until timestamptz;
+alter table public.scan_charge_log
+  add column if not exists result jsonb;
+alter table public.scan_charge_log
+  add column if not exists result_timeframe text;
+alter table public.scan_charge_log
+  add column if not exists updated_at timestamptz not null default now();
 
 alter table public.scan_charge_log enable row level security;
 revoke all on public.scan_charge_log from public, anon, authenticated;
@@ -55,7 +70,10 @@ create unique index if not exists scan_charge_log_request_idx
 -- to scan into a negative balance even with two requests at once — Postgres
 -- serializes the row locks here. Returns the charge_id used by the refund
 -- path.
-create or replace function public.use_scan(p_request_key text)
+create or replace function public.use_scan(
+  p_request_key text,
+  p_owner_id text default null
+)
 returns jsonb
 language plpgsql
 security definer
@@ -80,14 +98,19 @@ begin
     raise exception 'Account suspended';
   end if;
 
-  -- A retry of the same request within 30 seconds reuses its charge instead
-  -- of charging twice. A refunded request is allowed to start a new charge.
+  -- A durable request key makes retries idempotent. Never charge twice and
+  -- never start a provider run for an active/completed charge. A refunded
+  -- request is allowed to start a new charge. The advisory lock serializes
+  -- two concurrent retries before either can insert the first charge row.
   if p_request_key is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended(auth.uid()::text || ':' || p_request_key, 0)
+    );
+
     select * into v_existing
     from public.scan_charge_log
     where user_id = auth.uid()
       and request_key = p_request_key
-      and created_at > now() - interval '30 seconds'
     order by created_at desc
     limit 1
     for update;
@@ -95,13 +118,28 @@ begin
     if found then
       if v_existing.status = 'refunded' then
         update public.scan_charge_log
-          set request_key = null
+          set request_key = null, updated_at = now()
           where charge_id = v_existing.charge_id;
+      elsif v_existing.status = 'completed' then
+        return jsonb_build_object(
+          'source', v_existing.source,
+          'charge_id', v_existing.charge_id,
+          'replayed', true,
+          'status', 'completed'
+        );
+      elsif v_existing.lease_until is not null and v_existing.lease_until > now() then
+        return jsonb_build_object(
+          'source', v_existing.source,
+          'charge_id', v_existing.charge_id,
+          'replayed', true,
+          'status', 'processing'
+        );
       else
         return jsonb_build_object(
           'source', v_existing.source,
           'charge_id', v_existing.charge_id,
-          'replayed', true
+          'replayed', true,
+          'status', 'expired'
         );
       end if;
     end if;
@@ -121,8 +159,10 @@ begin
       set count = count + 1
       where user_id = auth.uid() and scan_date = current_date;
 
-    insert into public.scan_charge_log (user_id, source, charged_on, request_key)
-    values (auth.uid(), 'free', current_date, p_request_key)
+    insert into public.scan_charge_log
+      (user_id, source, charged_on, request_key, owner_id, lease_until)
+    values
+      (auth.uid(), 'free', current_date, p_request_key, p_owner_id, now() + interval '15 minutes')
     returning charge_id into v_charge_id;
 
     return jsonb_build_object(
@@ -155,8 +195,10 @@ begin
         updated_at = now()
     where user_id = auth.uid();
 
-  insert into public.scan_charge_log (user_id, source, charged_on, request_key)
-  values (auth.uid(), 'paid', current_date, p_request_key)
+  insert into public.scan_charge_log
+    (user_id, source, charged_on, request_key, owner_id, lease_until)
+  values
+    (auth.uid(), 'paid', current_date, p_request_key, p_owner_id, now() + interval '15 minutes')
   returning charge_id into v_charge_id;
 
   return jsonb_build_object(
@@ -167,8 +209,9 @@ begin
   );
 end;
 $$;
-revoke all on function public.use_scan(text) from public;
-grant execute on function public.use_scan(text) to authenticated;
+revoke all on function public.use_scan(text, text)
+  from public, anon, authenticated;
+grant execute on function public.use_scan(text, text) to authenticated;
 
 -- How many free scans the signed-in user has left today, for the credits
 -- page to display (resets at midnight UTC, same logic as use_scan()).

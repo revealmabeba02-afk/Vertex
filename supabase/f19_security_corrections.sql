@@ -62,7 +62,7 @@ begin
      (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
-  if not public.support_secret_ok(p_secret) then
+  if public.support_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
   if p_reply is null or length(trim(p_reply)) = 0 then

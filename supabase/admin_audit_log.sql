@@ -54,3 +54,9 @@ begin
     limit p_limit;
 end;
 $$;
+
+-- The server reads this through admin_get_audit_log_secure(text, integer) after
+-- F-21. Revoke the inner function here as well, so re-running this setup file
+-- cannot restore the direct client path.
+revoke all on function public.admin_get_audit_log(integer)
+  from public, anon, authenticated;

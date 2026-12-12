@@ -324,7 +324,7 @@ begin
 end;
 $$;
 revoke all on function public.admin_paid_summary() from public;
-grant execute on function public.admin_paid_summary() to authenticated;
+revoke all on function public.admin_paid_summary() from public, anon, authenticated;
 
 -- Lists pending orders with the buyer's email, so the admin can manually
 -- confirm a payment they see land in their own Binance app and credit it
@@ -360,7 +360,7 @@ begin
 end;
 $$;
 revoke all on function public.admin_list_pending_orders() from public;
-grant execute on function public.admin_list_pending_orders() to authenticated;
+revoke all on function public.admin_list_pending_orders() from public, anon, authenticated;
 
 -- Same crediting logic as admin_credit_order() above, but gated by the
 -- admin's own login (like the other admin_* functions) instead of the

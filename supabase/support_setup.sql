@@ -134,7 +134,7 @@ as $$
 declare
   v_row public.support_messages;
 begin
-  if not public.support_secret_ok(p_secret) then
+  if public.support_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
 
@@ -173,7 +173,7 @@ begin
 end;
 $$;
 revoke all on function public.admin_list_support_messages() from public;
-grant execute on function public.admin_list_support_messages() to authenticated;
+revoke all on function public.admin_list_support_messages() from public, anon, authenticated;
 
 -- Lets you send (or overwrite) the final reply from the admin page — either
 -- your own words, or the AI's draft, edited or not. The server route requires
@@ -191,7 +191,7 @@ begin
      (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
-  if not public.support_secret_ok(p_secret) then
+  if public.support_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
   if p_reply is null or length(trim(p_reply)) = 0 then

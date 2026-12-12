@@ -36,19 +36,41 @@ begin
   if has_table_privilege('authenticated', 'public.scan_charge_log', 'SELECT') then
     raise exception 'authenticated can read scan_charge_log';
   end if;
+  if has_table_privilege('anon', 'public.scan_charge_log', 'SELECT') then
+    raise exception 'anon can read scan_charge_log';
+  end if;
 
-  if pg_get_functiondef('public.use_scan(text)'::regprocedure) !~* 'scan_charge_log' then
+  if pg_get_functiondef('public.use_scan(text, text)'::regprocedure) !~* 'scan_charge_log' then
     raise exception 'use_scan does not write scan_charge_log';
   end if;
-  if pg_get_functiondef('public.use_scan(text)'::regprocedure) !~* 'charge_id' then
+  if pg_get_functiondef('public.use_scan(text, text)'::regprocedure) !~* 'charge_id' then
     raise exception 'use_scan does not return charge_id';
   end if;
-  if pg_get_functiondef('public.use_scan(text)'::regprocedure) !~* 'request_key' then
-    raise exception 'use_scan has no request-key idempotency';
+  if pg_get_functiondef('public.use_scan(text, text)'::regprocedure) !~* 'request_key' then
+    raise exception 'use_scan has no durable request-key idempotency';
+  end if;
+  if pg_get_functiondef('public.use_scan(text, text)'::regprocedure) !~* 'lease_until' then
+    raise exception 'use_scan has no lease';
+  end if;
+  if pg_get_functiondef('public.use_scan(text, text)'::regprocedure) !~* 'pg_advisory_xact_lock' then
+    raise exception 'use_scan has no concurrent-retry lock';
   end if;
 
   if to_regprocedure('public.use_scan()') is not null then
     raise exception 'legacy no-argument use_scan still exists';
+  end if;
+  if to_regprocedure('public.use_scan(text)') is not null then
+    raise exception 'legacy one-argument use_scan still exists';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.save_scan_result(uuid, jsonb, text, text)', 'EXECUTE') is not true then
+    raise exception 'server role cannot execute save_scan_result';
+  end if;
+  if has_function_privilege('authenticated', 'public.get_scan_state(uuid)', 'EXECUTE') is not true then
+    raise exception 'authenticated cannot read their own scan state';
+  end if;
+  if has_table_privilege('authenticated', 'public.scan_recovery_log', 'SELECT') then
+    raise exception 'authenticated can read scan_recovery_log';
   end if;
 
   if has_function_privilege('authenticated', 'public.refund_scan_secure(uuid, uuid, text)', 'EXECUTE') is not true then
@@ -64,7 +86,7 @@ begin
   if has_function_privilege('anon', 'public.mark_scan_charge_completed(uuid, text)', 'EXECUTE') is not true then
     raise exception 'server role cannot execute mark_scan_charge_completed';
   end if;
-  if has_function_privilege('anon', 'public.recover_orphaned_scan_charges(text, integer)', 'EXECUTE') is not true then
+  if has_function_privilege('anon', 'public.recover_orphaned_scan_charges(text)', 'EXECUTE') is not true then
     raise exception 'server role cannot execute recover_orphaned_scan_charges';
   end if;
   if has_function_privilege('authenticated', 'public.billing_secret_ok(text)', 'EXECUTE') then

@@ -1612,14 +1612,14 @@
 
   <div class="pattern-card">
     <div class="users-card__head">Maintenance mode</div>
-    <p class="settings-row__desc" style="margin: 6px 0 14px;">Shows every visitor a "down for maintenance" page instead of Vertex. Use this before a risky change, not for routine deploys.</p>
+    <p class="settings-row__desc" style="margin: 6px 0 14px;">Disabled until the production database function is verified and secret-gated. The public maintenance read stays available, but this button cannot change it.</p>
     <div class="settings-row">
       <div>
-        <p class="settings-row__title" id="maintenance-state">Off</p>
+        <p class="settings-row__title" id="maintenance-state">Unavailable</p>
       </div>
-      <button type="button" id="maintenance-toggle-btn" class="ghost-btn">Turn on</button>
+      <button type="button" id="maintenance-toggle-btn" class="ghost-btn" disabled>Unavailable</button>
     </div>
-    <input type="text" id="maintenance-message-input" class="input" placeholder="Message shown to visitors (optional)" style="margin-top: 12px; width: 100%;">
+    <input type="text" id="maintenance-message-input" class="input" placeholder="Maintenance message (disabled)" style="margin-top: 12px; width: 100%;" disabled>
     <p class="admin-status" id="maintenance-status" hidden></p>
   </div>
 </div>
@@ -3486,7 +3486,7 @@
       const btn = document.getElementById("maintenance-toggle-btn");
       const msgInput = document.getElementById("maintenance-message-input");
       const statusEl = document.getElementById("maintenance-status");
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
 
       let currentlyOn = false;
 

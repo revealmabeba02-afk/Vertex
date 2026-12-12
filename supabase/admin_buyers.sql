@@ -48,4 +48,4 @@ end;
 $$;
 
 revoke all on function public.admin_list_buyers(integer) from public;
-grant execute on function public.admin_list_buyers(integer) to authenticated;
+revoke all on function public.admin_list_buyers(integer) from public, anon, authenticated;

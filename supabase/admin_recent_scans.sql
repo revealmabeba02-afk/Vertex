@@ -39,4 +39,4 @@ end;
 $function$;
 
 revoke all on function public.admin_recent_scans(integer) from public;
-grant execute on function public.admin_recent_scans(integer) to authenticated;
+revoke all on function public.admin_recent_scans(integer) from public, anon, authenticated;

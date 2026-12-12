@@ -14,6 +14,73 @@
   // scan that is actually still running.
   let scanInFlight = false;
 
+  // Durable per-tab scan idempotency key. A retry of the same logical pair or
+  // image reuses the key, so the server returns the same charge or stored
+  // result instead of charging/running again. Successful scans clear the key.
+  const SCAN_REQUEST_KEY = "vertex_scan_request_ids";
+  const PAYMENT_CLAIM_KEY = "vertex_payment_claim_ids";
+  function getPaymentClaimKey(kind, key) {
+    const mapKey = `${kind}:${key}`;
+    const now = Date.now();
+    try {
+      const map = JSON.parse(sessionStorage.getItem(PAYMENT_CLAIM_KEY) || "{}");
+      const existing = map[mapKey];
+      if (existing && now - Number(existing.at || 0) < 600000) return existing.id;
+      const id = typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${now}-${Math.random().toString(16).slice(2)}`;
+      map[mapKey] = { id, at: now };
+      sessionStorage.setItem(PAYMENT_CLAIM_KEY, JSON.stringify(map));
+      return id;
+    } catch {
+      return typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${now}-${Math.random().toString(16).slice(2)}`;
+    }
+  }
+  function clearPaymentClaimKey(kind, key) {
+    try {
+      const map = JSON.parse(sessionStorage.getItem(PAYMENT_CLAIM_KEY) || "{}");
+      delete map[`${kind}:${key}`];
+      sessionStorage.setItem(PAYMENT_CLAIM_KEY, JSON.stringify(map));
+    } catch { /* ignore */ }
+  }
+  function clearScanRequestId(kind, symbol, timeframe, imageFile) {
+    const key = imageFile
+      ? `image:${timeframe}:${imageFile.name || ""}:${imageFile.size || 0}:${imageFile.lastModified || 0}`
+      : `pair:${symbol}:${timeframe}`;
+    try {
+      const map = JSON.parse(sessionStorage.getItem(SCAN_REQUEST_KEY) || "{}");
+      delete map[key];
+      sessionStorage.setItem(SCAN_REQUEST_KEY, JSON.stringify(map));
+    } catch { /* ignore */ }
+  }
+  function getScanRequestId(kind, symbol, timeframe, imageFile) {
+    const key = imageFile
+      ? `image:${timeframe}:${imageFile.name || ""}:${imageFile.size || 0}:${imageFile.lastModified || 0}`
+      : `pair:${symbol}:${timeframe}`;
+    const ttl = 20 * 60 * 1000;
+    const now = Date.now();
+    try {
+      const map = JSON.parse(sessionStorage.getItem(SCAN_REQUEST_KEY) || "{}");
+      const existing = map[key];
+      if (existing && now - Number(existing.at || 0) < ttl) return existing.id;
+      const id = typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${now}-${Math.random().toString(16).slice(2)}`;
+      map[key] = { id, at: now };
+      for (const k of Object.keys(map)) {
+        if (now - Number(map[k]?.at || 0) >= 20 * 60 * 1000) delete map[k];
+      }
+      sessionStorage.setItem(SCAN_REQUEST_KEY, JSON.stringify(map));
+      return id;
+    } catch {
+      return typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${now}-${Math.random().toString(16).slice(2)}`;
+    }
+  }
+
   // app.html hides the page (class "auth-check") until the session has been
   // checked, so a logged out visitor never sees the scanner flash up before
   // the redirect. It is revealed here, or by a timeout in app.html.
@@ -1082,7 +1149,7 @@
           const res = await fetch("/api/analyze", {
             method: "POST",
             headers,
-            body: JSON.stringify({ symbol: sym, timeframe })
+            body: JSON.stringify({ symbol: sym, timeframe, requestId: getScanRequestId("pair", sym, timeframe) })
           });
           if (res.status === 401) {
             await Auth.clearSession();
@@ -1104,6 +1171,7 @@
         }
 
         const analysis = data.analysis || {};
+        clearScanRequestId("pair", sym, timeframe);
         const bias = analysis.market_bias || "—";
         const conf = Number.isFinite(Number(analysis.confidence)) ? `${Math.round(Number(analysis.confidence))}%` : "";
 
@@ -2050,6 +2118,9 @@
   })();
 
   async function runScan(symbol, timeframe, imageFile = null) {
+    const requestId = imageFile
+      ? getScanRequestId("image", null, timeframe, imageFile)
+      : getScanRequestId("pair", symbol, timeframe);
     if (!imageFile) saveLastScan(symbol, timeframe);
     if (!imageFile && scanView) scanView.classList.remove("view-scan--result");
     scanInFlight = true;
@@ -2122,6 +2193,7 @@
         const body = new FormData();
         body.append("chart", imageFile);
         body.append("timeframe", timeframe);
+        body.append("requestId", requestId);
         res = await fetch("/api/analyze-image", {
           method: "POST",
           headers,
@@ -2133,7 +2205,7 @@
         res = await fetch("/api/analyze", {
           method: "POST",
           headers,
-          body: JSON.stringify({ symbol, timeframe }),
+          body: JSON.stringify({ symbol, timeframe, requestId }),
           signal: controller.signal
         });
       }
@@ -2177,6 +2249,7 @@
       if (imageFallbackBtn) imageFallbackBtn.hidden = true;
       historyLoaded = false; // the server just saved this scan; refetch next time History is opened
       renderResult(data.analysis, data.timeframe);
+      clearScanRequestId(imageFile ? "image" : "pair", symbol, timeframe, imageFile);
       if (scanView) {
         if (imageFile) scanView.classList.add("view-scan--result");
         else scanView.classList.remove("view-scan--result");
@@ -4342,6 +4415,7 @@
           body: JSON.stringify({
             bundle,
             amount,
+            idempotencyKey: getPaymentClaimKey("bank", bundle),
             note: `Bank transfer ${label} · ${zar > 0 ? "R" + zar : "$" + amount.toFixed(2)}`
           })
         });
@@ -4350,6 +4424,7 @@
         bankPanelStatus.hidden = false;
         bankPanelStatus.textContent = data.message || "Claim sent. The owner will check the bank and add your credits.";
         bankPanelStatus.classList.remove("credits-status--error");
+        clearPaymentClaimKey("bank", bundle);
         btn.textContent = "Claim sent";
         return;
       }
@@ -4429,6 +4504,7 @@
           body: JSON.stringify({
             amount,
             bundle,
+            idempotencyKey: getPaymentClaimKey("paypal", bundle),
             note: `PayPal ${PAYPAL_BUNDLES[bundle]?.label || bundle} · $${amount.toFixed(2)}`
           })
         });
@@ -4437,6 +4513,7 @@
         paypalPanelStatus.hidden = false;
         paypalPanelStatus.textContent = data.message || "Owner has been told. Credits are added after the payment is checked.";
         paypalPanelStatus.classList.remove("credits-status--error");
+        clearPaymentClaimKey("paypal", bundle);
         paypalPanelPaid.textContent = "Claim sent";
       } catch (err) {
         paypalPanelStatus.hidden = false;
@@ -5222,7 +5299,8 @@
           },
           body: JSON.stringify({
             orderId: activePaypalOrder ? activePaypalOrder.id : "",
-            amount: activePaypalOrder ? Number(activePaypalOrder.amount_usd) : null
+            amount: activePaypalOrder ? Number(activePaypalOrder.amount_usd) : null,
+            idempotencyKey: getPaymentClaimKey("paypal-order", activePaypalOrder?.id || "manual")
           })
         });
         const out = await res.json().catch(() => null);
@@ -5232,6 +5310,7 @@
             ? (out && out.message) || "The owner has been told."
             : (out && out.error) || "Could not send that just now.";
         }
+        if (res.ok) clearPaymentClaimKey("paypal-order", activePaypalOrder?.id || "manual");
         payPaypalSent.textContent = "Sent";
       } catch {
         if (payPaypalStatus) {

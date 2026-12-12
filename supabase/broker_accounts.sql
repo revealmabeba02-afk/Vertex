@@ -61,4 +61,4 @@ end;
 $$;
 
 revoke all on function public.admin_list_broker_accounts() from public, anon;
-grant execute on function public.admin_list_broker_accounts() to authenticated;
+revoke all on function public.admin_list_broker_accounts() from public, anon, authenticated;

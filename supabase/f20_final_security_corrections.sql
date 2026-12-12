@@ -58,7 +58,7 @@ begin
      (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
-  if not public.billing_secret_ok(p_secret) then
+  if public.billing_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
 
@@ -116,7 +116,7 @@ begin
      (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
-  if not public.billing_secret_ok(p_secret) then
+  if public.billing_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
   if p_delta = 0 then
@@ -177,7 +177,7 @@ begin
      (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
-  if not public.billing_secret_ok(p_secret) then
+  if public.billing_secret_ok(p_secret) is not true then
     raise exception 'Not authorized';
   end if;
 
