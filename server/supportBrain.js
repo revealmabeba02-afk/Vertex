@@ -18,7 +18,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "PayPal isn't live right now. Use bank transfer: open Credits, pick a pack, tap “Bank transfer”, then “Request bank details”. The owner sends the account details privately."
+        "PayPal.Me custom top-ups are available at paypal.me/jthanos: open Credits, choose a custom amount (from $5), use that link, then tap “I've paid”. Use your Vertex email as the payment reference. The owner verifies the payment and adds credits by hand, usually the same day. Bank transfer is also available under Credits → “Bank transfer” → “Request bank details”."
     };
   }
   if (has("bank transfer", "bank details", "bank pay", "pay by bank")) {
@@ -32,7 +32,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20, Trader R259 (about $12.99) for 60, Pro R399 (about $19.99) for 150. Credits are added to your account after payment. Bank transfer is the live payment path; card and PayPal appear only when they're enabled, and every payment is credited by hand, usually the same day."
+        "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20, Trader R259 (about $12.99) for 60, Pro R399 (about $19.99) for 150. Credits are added to your account after payment. Bank transfer and PayPal.Me custom top-ups are available; card and branded fixed PayPal bundle links appear only when configured, and every payment is credited by hand, usually the same day."
     };
   }
   if (has("how do i scan", "how to scan", "how does it work", "upload", "pick a pair", "timeframe")) {

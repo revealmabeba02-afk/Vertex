@@ -13,6 +13,7 @@ create table if not exists public.feedback_messages (
   email text not null,
   message text not null,
   status text not null default 'new', -- 'new' | 'planned' | 'done' | 'dismissed'
+  reply text,                          -- historical owner-visible reply; no automatic AI writes
   created_at timestamptz not null default now()
 );
 

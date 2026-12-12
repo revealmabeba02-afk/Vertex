@@ -7,12 +7,14 @@
 -- is stored as a private ai_suggestion; the owner reviews it in the admin page
 -- and sends the final reply manually.
 --
--- Run f18_q2_lockdown.sql after this file on a fresh database.
--- The F-18 migration creates the support_config table,
+-- Run f18_q2_lockdown.sql, then f19_security_corrections.sql, after this file
+-- on a fresh database. The F-18 migration creates the support_config table,
 -- support_secret_ok() and the suggestion-only system_set_ai_reply() used here.
 -- It also restricts customer column access so ai_suggestion is never exposed.
 -- Set SUPPORT_FULFILL_SECRET in Render to the generated support secret; do not
 -- reuse the payment secret and never put a literal secret in this file.
+
+create extension if not exists pgcrypto;
 
 create table if not exists public.support_messages (
   id uuid primary key default gen_random_uuid(),
@@ -40,6 +42,36 @@ grant select (id, user_id, message, status, reply, replied_by, created_at, repli
   on public.support_messages to authenticated;
 
 create index if not exists support_messages_status_idx on public.support_messages (status, created_at);
+
+-- F-18/F-19: the dedicated support secret. It is created here as well so a
+-- fresh support_setup.sql run can resolve support_secret_ok() in the functions
+-- below. The F-18 migration repeats this idempotently and preserves an
+-- existing secret. Never put a literal value in this file.
+create table if not exists public.support_config (
+  id integer primary key check (id = 1),
+  support_secret text not null
+);
+
+alter table public.support_config enable row level security;
+revoke all on public.support_config from public, anon, authenticated;
+
+insert into public.support_config (id, support_secret)
+select 1, encode(gen_random_bytes(32), 'hex')
+where not exists (select 1 from public.support_config where id = 1);
+
+create or replace function public.support_secret_ok(p_secret text)
+returns boolean
+language sql
+security definer
+set search_path = public, pg_temp
+stable
+as $$
+  select p_secret is not null
+     and length(p_secret) >= 32
+     and p_secret = (select support_secret from public.support_config where id = 1);
+$$;
+
+revoke all on function public.support_secret_ok(text) from public, anon, authenticated;
 
 -- Creates the message. No AI reply yet — the server adds one right after,
 -- via system_set_ai_reply below, once it's heard back from Claude.
@@ -80,7 +112,7 @@ grant execute on function public.create_support_message(text) to authenticated;
 -- F-18: this function is SUGGESTION-ONLY. It never writes reply, status,
 -- replied_by or replied_at. p_reply is accepted only for compatibility with
 -- the old server path; it is stored as a draft, never sent. The owner sends
--- the final reply through admin_reply_support_message() after PIN approval.
+-- the final reply through admin_send_support_reply() after PIN approval.
 create or replace function public.system_set_ai_reply(p_id uuid, p_reply text, p_suggestion text, p_secret text)
 returns public.support_messages
 language plpgsql
@@ -132,12 +164,12 @@ grant execute on function public.admin_list_support_messages() to authenticated;
 
 -- Lets you send (or overwrite) the final reply from the admin page — either
 -- your own words, or the AI's draft, edited or not. The server route requires
--- the admin PIN; this function independently checks the owner email.
-create or replace function public.admin_reply_support_message(p_id uuid, p_reply text)
+-- the admin PIN and the server support secret; this function checks email + secret.
+create or replace function public.admin_send_support_reply(p_id uuid, p_reply text, p_secret text)
 returns public.support_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_row public.support_messages;
@@ -145,8 +177,14 @@ begin
   if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
     raise exception 'Not authorized';
   end if;
+  if not public.support_secret_ok(p_secret) then
+    raise exception 'Not authorized';
+  end if;
   if p_reply is null or length(trim(p_reply)) = 0 then
     raise exception 'Reply cannot be empty';
+  end if;
+  if length(p_reply) > 8000 then
+    raise exception 'Reply is too long';
   end if;
 
   update public.support_messages
@@ -161,5 +199,5 @@ begin
   return v_row;
 end;
 $$;
-revoke all on function public.admin_reply_support_message(uuid, text) from public;
-grant execute on function public.admin_reply_support_message(uuid, text) to authenticated;
+revoke all on function public.admin_send_support_reply(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.admin_send_support_reply(uuid, text, text) to authenticated;

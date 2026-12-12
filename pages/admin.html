@@ -3603,31 +3603,7 @@
         return;
       }
 
-      toggleEl.addEventListener("click", async () => {
-        const next = toggleEl.getAttribute("aria-checked") !== "true";
-        toggleEl.disabled = true;
-        statusEl.textContent = "Saving…";
-        try {
-          const res = await fetch("/api/admin/q2", {
-            method: "POST",
-            headers: { ...authHeader, "Content-Type": "application/json" },
-            body: JSON.stringify({ enabled: next })
-          });
-          const data = await res.json().catch(() => null);
-          if (!res.ok) {
-            statusEl.textContent = (data && data.error) || "Could not update Q2.";
-            return;
-          }
-          render(data.enabled === true);
-          statusEl.textContent = data.enabled
-            ? "Q2 legacy flag is on, but auto-send is disabled. Drafts only; owner review required."
-            : "Q2 auto-send is off. Drafts only; owner review required.";
-        } catch {
-          statusEl.textContent = "Could not reach the server.";
-        } finally {
-          toggleEl.disabled = false;
-        }
-      });
+      // F-19: status-only. No click/POST path; Q2 auto-send is retired.
     }
 
     async function wireQ2Insight(authHeader) {

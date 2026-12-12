@@ -784,7 +784,7 @@ const SUPPORT_AI_SYSTEM_PROMPT = `You are the support triage assistant for Verte
 
 What Vertex does: users type a pair/symbol (e.g. EURUSD, XAUUSD, US30) and pick a timeframe, and get back a technical read calculated from live price bars — market bias, structure, key levels, a BUY/SELL/No-trade signal, stop loss, take-profit targets, and a confidence % (shown as an animated ring by the pair name and an animated bar in the trade stats — it reflects how aligned the plan, risk/reward and top-down timeframes are, not a win-rate promise). Users can also upload a chart screenshot; the pair scanner is faster and more reliable, so suggest it when an image scan is slow or fails. A pair scan and an uploaded-chart scan each use one scan credit. It is a technical read, not financial advice.
 
-Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans, Trader R259 / about $12.99 for 60 scans, Pro R399 / about $19.99 for 150 scans) or as a custom "name your price" amount from $5, at the same ~$0.50/scan rate. Bank transfer is the live payment path; card (Yoco) and PayPal appear only when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
+Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans, Trader R259 / about $12.99 for 60 scans, Pro R399 / about $19.99 for 150 scans) or as a custom "name your price" amount from $5, at the same ~$0.50/scan rate. Bank transfer and the PayPal.Me custom top-up are live; card (Yoco) and branded fixed PayPal bundle links appear only when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
 
 News tab: a live economic calendar (NFP, CPI, PMIs, etc.) with a BUY/SELL tag per event once a clear bias shows. Small/medium events are fully free and unlimited, actual result included. Big ("High" importance) events are free to see on the calendar (time, forecast, previous) but the actual-vs-forecast result only unlocks after the event releases — 2 unlocks are free per user per calendar month, and after that each extra unlock costs 2 credits from the same balance used for scans.
 
@@ -845,28 +845,17 @@ async function aiTriageSupportMessage(message, isAdmin) {
   }
 }
 
-// "Q2" — the admin-facing name for the support AI. F-18 makes this
-// suggestion-only: the legacy autopilot flag is read for status, but it is
-// NOT an approval to send. No support draft is customer-visible until the
-// owner reviews and sends it from the admin panel.
+// "Q2" — the admin-facing name for the support AI. F-18 made this
+// suggestion-only; F-19 retires the legacy autopilot flag and RPC entirely.
+// No support draft is customer-visible until the owner reviews and sends it
+// from the admin panel.
 const Q2_AUTO_SEND_ENABLED = false;
 
-async function getQ2Autopilot() {
-  try {
-    const result = await supabaseRpc("get_q2_autopilot", {}, SUPABASE_ANON_KEY);
-    return result === true;
-  } catch (err) {
-    console.error("Q2 autopilot read failed:", err.message);
-    return false; // fail closed — never silently go autonomous on an error
-  }
-}
-
-// "Q3" — "Ask about this scan". Off by default. Unlike Q2 (which answers
-// support tickets), Q3 only ever explains a scan result the server itself
-// already produced for that user, and nothing else — it has no access to
-// other pairs, other users' data, or general trading advice, specifically
-// to keep this out of "is this a good trade" financial-advice territory.
-// Read fresh each time, same reasoning as getQ2Autopilot above.
+// "Q3" — "Ask about this scan". Off by default. Q3 only ever explains a scan
+// result the server itself already produced for that user, and nothing else —
+// it has no access to other pairs, other users' data, or general trading
+// advice, specifically to keep this out of "is this a good trade"
+// financial-advice territory. Read fresh each time, same fail-closed pattern.
 async function getQ3Insight() {
   try {
     const result = await supabaseRpc("get_q3_insight", {}, SUPABASE_ANON_KEY);
@@ -5044,35 +5033,26 @@ app.get("/api/admin/support", requireUser, async (req, res) => {
   }
 });
 
-// Q2 — fully-autonomous support mode (see getQ2Autopilot above). Off by
-// default; both routes require the admin's own session, same as every other
-// /api/admin/* endpoint.
-app.get("/api/admin/q2", requireUser, async (req, res) => {
+// Q2 legacy autopilot is retired. GET is status-only and never reads the
+// dropped RPC; there is no write path. Both routes require the admin's own
+// session, same as every other /api/admin/* endpoint.
+app.get("/api/admin/q2", requireUser, (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  try {
-    const enabled = await getQ2Autopilot();
-    res.json({ enabled, autoSendEnabled: false });
-  } catch (err) {
-    console.error("Q2 status read error:", err.message);
-    res.status(502).json({ error: "Could not read Q2 status." });
-  }
+  res.json({ enabled: false, autoSendEnabled: false, retired: true });
 });
 
-app.post("/api/admin/q2", requireUser, async (req, res) => {
+app.post("/api/admin/q2", requireUser, (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  try {
-    const enabled = await supabaseRpc("admin_set_q2_autopilot", { p_enabled: req.body?.enabled === true }, req.user.token);
-    res.json({ enabled: enabled === true, autoSendEnabled: false });
-  } catch (err) {
-    console.error("Q2 toggle error:", err.message);
-    res.status(502).json({ error: "Could not update Q2. Has supabase/q2_autopilot.sql been run?" });
-  }
+  return res.status(410).json({
+    error: "Q2 auto-send is retired. Support replies are private drafts only.",
+    retired: true
+  });
 });
 
 // Q2 Insight — "what do people actually think of the app". Pulls recent
@@ -5352,8 +5332,15 @@ app.post("/api/admin/support/:id/reply", requireUser, async (req, res) => {
   }
   const reply = String(req.body?.reply || "").trim();
   if (!reply) return res.status(400).json({ error: "Reply cannot be empty." });
+  if (!SUPPORT_FULFILL_SECRET) {
+    return res.status(503).json({ error: "Support reply sending is not configured." });
+  }
   try {
-    await supabaseRpc("admin_reply_support_message", { p_id: req.params.id, p_reply: reply }, req.user.token);
+    await supabaseRpc(
+      "admin_send_support_reply",
+      { p_id: req.params.id, p_reply: reply, p_secret: SUPPORT_FULFILL_SECRET },
+      req.user.token
+    );
     logAdminAction(req.user.token, "support_reply", `#${req.params.id}: ${reply.slice(0, 200)}`);
     res.json({ ok: true });
   } catch (err) {
@@ -6144,7 +6131,7 @@ async function buildAgentFacts({ money }) {
     })),
     product: {
       url: SELF_URL,
-      freeTrialScans: 1,
+      freeTrialScans: 2,
       bundles: Object.entries(CREDIT_BUNDLES).map(([key, b]) => ({ key, scans: b.scans, usd: b.amount })),
       paypalEnabled: Boolean(PAYPAL_ME_HANDLE),
       mentorshipPageLive: true

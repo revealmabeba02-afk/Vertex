@@ -123,10 +123,10 @@ test("support_setup uses the safe secret check and suggestion-only write", () =>
   assert(supportSql.includes("set ai_suggestion"));
 });
 
-test("Q2 SQL documentation says auto-send is disabled", () => {
+test("Q2 SQL documentation says auto-send is retired", () => {
   assert(q2Sql.includes("auto-send"));
-  assert(q2Sql.includes("hard-disables"));
-  assert(q2Sql.includes("LEGACY"));
+  assert(q2Sql.includes("retired"));
+  assert(q2Sql.includes("private drafts"));
 });
 
 const failed = tests.filter((t) => !t.ok);

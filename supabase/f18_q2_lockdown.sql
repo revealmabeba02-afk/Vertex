@@ -2,7 +2,8 @@
 -- Vertex F-18 — Q2 customer-messaging lockdown
 -- ============================================================================
 -- REVIEW ONLY. Do not run in production until the F-18 code and rollback plan
--- are approved and a verified backup exists.
+-- are approved and a verified backup exists. Apply f19_security_corrections.sql
+-- immediately afterward for the F-19 catalog/privilege/admin-send hardening.
 --
 -- Prerequisites:
 --   * supabase/support_setup.sql has been run (support_messages exists).
@@ -57,8 +58,9 @@ revoke all on function public.support_secret_ok(text) from public, anon, authent
 -- ---------------------------------------------------------------------------
 -- p_reply is accepted only so an old server build cannot crash mid-rollout.
 -- It is stored as ai_suggestion, never copied to reply, and never marked sent.
--- The owner send path is admin_reply_support_message(), which is admin-email
--- gated and is called only after the server's PIN check.
+-- The owner send path is replaced by F-19 admin_send_support_reply(), which
+-- requires both owner email and the server-only support secret. F-19 also
+-- revokes the legacy email-only admin_reply_support_message().
 
 create or replace function public.system_set_ai_reply(
   p_id uuid,

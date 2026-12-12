@@ -1,0 +1,48 @@
+# F-19 support secret — generation and rotation
+
+The Q2 support draft/send path uses a dedicated secret, separate from
+`CREDIT_FULFILL_SECRET`.
+
+| Item | Location |
+|---|---|
+| Database value | `public.support_config.support_secret` (single row, id = 1) |
+| Server value | Render environment variable `SUPPORT_FULFILL_SECRET` |
+| Check function | `public.support_secret_ok(text)` — execute revoked from clients |
+| Send function | `public.admin_send_support_reply(uuid, text, text)` — requires owner email + secret |
+
+## Initial generation
+
+1. Apply `supabase/f18_q2_lockdown.sql` (or run `support_setup.sql`, which now
+   creates the same table/function idempotently).
+2. The F-18 migration prints the generated secret once for the owner.
+3. Copy it directly into Render as `SUPPORT_FULFILL_SECRET` and into the
+   owner's password manager.
+4. Clear the Supabase SQL editor query history/clipboard after copying.
+5. Never put the value in Git, chat, a report, a ticket or a screenshot.
+
+The generated value is 32 random bytes rendered as 64 hex characters. The
+migration contains no literal secret.
+
+## Rotation
+
+Use a maintenance window. Either ordering fails closed, but the server and
+database will disagree until both are updated.
+
+1. Generate a new value without printing it in a shared session:
+   `select encode(gen_random_bytes(32), 'hex');`
+2. Update `public.support_config` and Render `SUPPORT_FULFILL_SECRET` together.
+3. Redeploy/restart the server only with owner approval.
+4. Verify:
+   - a support message saves but no draft is written with the old secret;
+   - the admin send route returns `503` if the Render secret is missing;
+   - an old secret is rejected by `admin_send_support_reply`;
+   - the new secret can save a private draft and send one owner-approved reply.
+5. Clear the SQL editor history and any temporary clipboard/notes.
+6. Revoke/delete old password-manager entries after the new path is verified.
+
+## Rollback rule
+
+Never restore the old `admin_reply_support_message` or the old
+`system_set_ai_reply` body. Keep the F-18/F-19 functions installed. If a
+migration must be replaced, replace it with another suggestion-only,
+owner-email + secret-gated version.
