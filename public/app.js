@@ -3522,7 +3522,7 @@
       dot.className = "trade-ladder__dot";
       const tag = document.createElement("span");
       tag.className = "trade-ladder__tag";
-      tag.innerHTML = `<strong>${label}</strong> ${text}`;
+      tag.innerHTML = `<strong>${escapeHtmlClient(label)}</strong> ${escapeHtmlClient(text)}`;
       point.appendChild(dot);
       point.appendChild(tag);
       track.appendChild(point);

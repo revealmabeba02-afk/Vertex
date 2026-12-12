@@ -38,6 +38,13 @@ function signAdminPinToken(expiresAt) {
   return `${expiresAt}.${hmac}`;
 }
 
+function requireAdminPin(req, res, next) {
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
+  next();
+}
+
 function adminPinCookieIsValid(cookieHeader) {
   // Fail closed. The old behaviour was `if (!ADMIN_PIN) return true` — a
   // missing env var silently turned the admin gate off and served the whole
@@ -2079,11 +2086,7 @@ app.get("/api/admin/videos/upload-raw-form", (req, res) => {
   `);
 });
 
-app.post("/api/admin/videos/upload-raw", uploadRawVideo.single("video"), async (req, res) => {
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
-    require("fs").unlink(req.file?.path || "", () => {});
-    return res.status(401).json({ error: "Unlock /admin first." });
-  }
+app.post("/api/admin/videos/upload-raw", requireAdminPin, uploadRawVideo.single("video"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: "No video file received (field name must be 'video')." });
   }
@@ -2104,10 +2107,7 @@ app.post("/api/admin/videos/upload-raw", uploadRawVideo.single("video"), async (
   }
 });
 
-app.post("/api/admin/videos/generate", upload.single("chart"), async (req, res) => {
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
-    return res.status(401).json({ error: "Unlock /admin first." });
-  }
+app.post("/api/admin/videos/generate", requireAdminPin, upload.single("chart"), async (req, res) => {
   const { pair, direction, entry, sl, tp, confidence, handle, uploadToYoutube: shouldUpload, title, description } = req.body || {};
   if (!pair || !direction || !entry || !sl || !tp) {
     return res.status(400).json({ error: "pair, direction, entry, sl and tp are required." });
@@ -2385,10 +2385,7 @@ const { annotateChartImage } = require("./imageAnnotate");
 // what happened with timings. It skips login and credits on purpose: this is a
 // diagnostic, not a scan. Also returns the latest rows from scan_failures so a
 // repeat failure leaves a trace even when nobody is watching the live log.
-app.post("/api/admin/image-self-test", upload.single("chart"), async (req, res) => {
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
-    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
-  }
+app.post("/api/admin/image-self-test", requireAdminPin, upload.single("chart"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: "Attach a chart screenshot as 'chart'." });
   }

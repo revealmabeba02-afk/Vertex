@@ -165,6 +165,24 @@ function isBullishSide(side) {
   return false;
 }
 
+function isFinitePrice(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+// A plan.ok response must be actionable. Previously a bare {plan:{ok:true}}
+// became a 68%-confidence Short with no entry/stop/target, and the customer was
+// charged for it. Reject incomplete plans so the server can refund instead.
+function planIsComplete(plan) {
+  const side = String(plan?.side || "").toLowerCase();
+  if (!["buy", "long", "sell", "short"].includes(side)) return false;
+  if (!isFinitePrice(plan.entry) || !isFinitePrice(plan.stop)) return false;
+  if (plan.entry === plan.stop) return false;
+  const targets = Array.isArray(plan.targets)
+    ? plan.targets
+    : [plan.target1, plan.target2, plan.target3];
+  return targets.some(isFinitePrice);
+}
+
 // FXSynapse's /api/v1/chart response carries the raw price bars it used for
 // analysis, but the exact field name/shape isn't nailed down from their docs
 // yet. Try every plausible shape rather than betting on one, so the live
@@ -228,6 +246,11 @@ function extractCandles(fx) {
 function mapFxSynapseToAnalysis(fx) {
   const plan = fx.plan || {};
   const planOk = !!plan.ok;
+  if (planOk && !planIsComplete(plan)) {
+    const err = new Error("FXSynapse returned an incomplete trade plan.");
+    err.status = 502;
+    throw err;
+  }
   const digits = typeof fx.digits === "number" ? fx.digits : null;
   const bias = planOk && plan.side
     ? (isBullishSide(plan.side) ? "Bullish" : "Bearish")

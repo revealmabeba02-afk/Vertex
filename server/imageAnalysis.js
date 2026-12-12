@@ -14,6 +14,11 @@
 // answers 503 before spending anything, and the pair scanner is unaffected.
 
 const sharp = require("sharp");
+
+// Reject decompression bombs before they can exhaust the 512 MB instance.
+// 40 MP is comfortably above a phone screenshot and below Sharp's default.
+const SHARP_INPUT_LIMIT = 40_000_000;
+const SHARP_OPTIONS = { limitInputPixels: SHARP_INPUT_LIMIT };
 const {
   buildSystemPrompt,
   buildUserPrompt,
@@ -625,17 +630,20 @@ async function callGeminiVision({ buffer, mimeType, timeframe, apiKey, budgetMs,
 const MODEL_IMAGE_MAX_WIDTH = 1200;
 async function shrinkForModel(buffer, mimeType) {
   try {
-    const meta = await sharp(buffer).metadata();
+    const meta = await sharp(buffer, SHARP_OPTIONS).metadata();
     if (!meta.width || meta.width <= MODEL_IMAGE_MAX_WIDTH) return { buffer, mimeType };
-    const shrunk = await sharp(buffer)
+    const shrunk = await sharp(buffer, SHARP_OPTIONS)
       .rotate()
       .resize({ width: MODEL_IMAGE_MAX_WIDTH, withoutEnlargement: true })
       .jpeg({ quality: 82 })
       .toBuffer();
     return { buffer: shrunk, mimeType: "image/jpeg" };
   } catch (err) {
-    console.error("Could not shrink the chart image, sending it as-is:", err.message);
-    return { buffer, mimeType };
+    console.error("Could not shrink the chart image:", err.message);
+    const e = new Error("The chart image could not be prepared. Upload a PNG, JPG or WebP screenshot.");
+    e.status = 400;
+    e.code = "invalid_image";
+    throw e;
   }
 }
 
@@ -989,17 +997,21 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
 const PREPARE_MAX_WIDTH = 1200;
 async function prepareImage(buffer, mimeType) {
   try {
-    const meta = await sharp(buffer).metadata();
-    if (!meta.width || meta.width <= PREPARE_MAX_WIDTH) return { buffer, mimeType };
-    const out = await sharp(buffer)
+    const meta = await sharp(buffer, SHARP_OPTIONS).metadata();
+    if (!meta.width) throw new Error("Image has no readable dimensions.");
+    if (meta.width <= PREPARE_MAX_WIDTH) return { buffer, mimeType };
+    const out = await sharp(buffer, SHARP_OPTIONS)
       .rotate()
       .resize({ width: PREPARE_MAX_WIDTH, withoutEnlargement: true })
       .jpeg({ quality: 85 })
       .toBuffer();
     return { buffer: out, mimeType: "image/jpeg" };
   } catch (err) {
-    console.error("Could not prepare the chart image, using it as uploaded:", err.message);
-    return { buffer, mimeType };
+    console.error("Could not prepare the chart image:", err.message);
+    const e = new Error("That file could not be read as an image. Upload a PNG, JPG or WebP screenshot.");
+    e.status = 400;
+    e.code = "invalid_image";
+    throw e;
   }
 }
 

@@ -40,6 +40,25 @@ database will disagree until both are updated.
 5. Clear the SQL editor history and any temporary clipboard/notes.
 6. Revoke/delete old password-manager entries after the new path is verified.
 
+## Payment / credit secret
+
+`CREDIT_FULFILL_SECRET` is a separate server-only secret. The old value was
+published in the public repository and must never be reused.
+
+1. Confirm Render `CREDIT_FULFILL_SECRET` equals
+   `public.agent_config.money_secret` (read-only comparison; never paste either
+   value into a report).
+2. Rotate both together in a maintenance window: update `agent_config`, update
+   Render, redeploy with owner approval.
+3. Verify one manual credit and one failed-scan refund. The refund wrapper
+   (`refund_scan_secure`) checks the same `agent_config` secret, so a mismatch
+   fails closed instead of minting credits.
+4. Revoke old keys/notes and clear SQL editor history.
+5. Do not re-run the legacy `credits_setup.sql`, `whop_setup.sql`,
+   `referrals.sql` or `weekly_recap.sql` templates as-is. They contain
+   placeholder-secret comparisons and are historical templates, not the
+   production source of truth.
+
 ## Rollback rule
 
 Never restore the old `admin_reply_support_message` or the old

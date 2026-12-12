@@ -12,6 +12,8 @@ const server = read("server/server.js");
 const env = read("server/.env.example");
 const billingSql = read("supabase/f19_billing_security.sql");
 const billingTest = read("supabase/tests/f19_billing_security_test.sql");
+const appJs = read("public/app.js");
+const imageAnalysis = read("server/imageAnalysis.js");
 
 const tests = [];
 function test(name, fn) {
@@ -79,6 +81,27 @@ test("scan charging is fail-closed and not tied to Binance", () => {
   assert(!server.includes("CREDITS_READY && !isAdminRequest(req)"));
   assert(server.includes("if (!BINANCE_READY || !CREDITS_READY || !SUPABASE_READY) return;"));
   assert(server.includes("if (BINANCE_READY && CREDITS_READY && SUPABASE_READY)"));
+});
+
+test("large admin uploads require the PIN before multer parses them", () => {
+  assert(server.includes('app.post("/api/admin/videos/upload-raw", requireAdminPin, uploadRawVideo.single'));
+  assert(server.includes('app.post("/api/admin/videos/generate", requireAdminPin, upload.single'));
+  assert(server.includes('app.post("/api/admin/image-self-test", requireAdminPin, upload.single'));
+});
+
+test("multer is on the patched 2.x line", () => {
+  const pkg = JSON.parse(read("server/package.json"));
+  assert(pkg.dependencies.multer.startsWith("^2."));
+});
+
+test("provider strings are escaped before HTML insertion", () => {
+  assert(appJs.includes('<strong>${escapeHtmlClient(label)}</strong> ${escapeHtmlClient(text)}'));
+});
+
+test("image decoding has an explicit pixel limit and fails closed", () => {
+  assert(imageAnalysis.includes("limitInputPixels: SHARP_INPUT_LIMIT"));
+  assert(imageAnalysis.includes("could not be read as an image"));
+  assert(!imageAnalysis.includes("using it as uploaded"));
 });
 
 const failed = tests.filter((t) => !t.ok);
