@@ -466,6 +466,9 @@ const RENDER_SERVICE_ID = (process.env.RENDER_SERVICE_ID || "srv-das2umt9fdbs73b
 const UPGRADE_REPO = (process.env.UPGRADE_REPO || "revealmabeba02-afk/Vertex").trim();
 const RUNNING_COMMIT = (process.env.RENDER_GIT_COMMIT || "").trim();
 const UPGRADE_INTERVAL_MS = 2 * 60 * 1000;
+// F-19 completion: auto-deploy must be an explicit owner opt-in. A Render key
+// alone is not approval to ship every push to main.
+const AUTO_DEPLOY_ENABLED = (process.env.AUTO_DEPLOY_ENABLED || "false").trim().toLowerCase() === "true";
 
 // --- Credits / Binance Pay ------------------------------------------------
 // Pay-per-scan credits. No Binance secret and no Supabase service_role key
@@ -502,7 +505,11 @@ const AGENT_MONEY_SECRET = (process.env.AGENT_MONEY_SECRET || "").trim();
 // not credited and the provider pollers stay off. Never fall back to another
 // secret — the old value was published in the public repo and must stay dead.
 const CREDIT_FULFILL_SECRET = (process.env.CREDIT_FULFILL_SECRET || "").trim();
-const CREDITS_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET && CREDIT_FULFILL_SECRET);
+// Credits are enforceable through Supabase even when the Binance fallback is
+// unavailable. Do not tie scan charging to Binance: missing Binance keys must
+// never turn every signed-in scan into a free scan.
+const BINANCE_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET);
+const CREDITS_READY = Boolean(CREDIT_FULFILL_SECRET);
 if (!CREDIT_FULFILL_SECRET) {
   console.warn(
     "\n[WARN] CREDIT_FULFILL_SECRET is not set. Credit fulfilment, manual sales " +
@@ -611,9 +618,13 @@ async function getPeachToken() {
 
 if (!CREDITS_READY) {
   console.warn(
-    "\n[WARN] Credits are not fully configured: missing one of BINANCE_API_KEY, " +
-    "BINANCE_API_SECRET, CREDIT_FULFILL_SECRET. Buying credits and the payment\n" +
-    "poller will be disabled until all three are set. See supabase/credits_setup.sql.\n"
+    "\n[WARN] CREDIT_FULFILL_SECRET is not set. Credit purchases and scan charging " +
+    "will fail closed until it is configured. See supabase/credits_setup.sql.\n"
+  );
+} else if (!BINANCE_READY) {
+  console.warn(
+    "\n[WARN] BINANCE_API_KEY/BINANCE_API_SECRET are not set. The Binance Pay " +
+    "poller is off; bank/PayPal claims and manual credits are unaffected.\n"
   );
 }
 
@@ -2903,8 +2914,18 @@ function logAdminAction(token, action, detail) {
 // response the user is already waiting on.
 async function refundIfSpent(user, source) {
   if (!source || source === "admin") return;
+  if (!user?.id || !CREDIT_FULFILL_SECRET) {
+    console.error("Scan refund skipped: missing user id or CREDIT_FULFILL_SECRET.");
+    return;
+  }
   try {
-    await supabaseRpc("refund_scan", { p_source: source }, user.token);
+    // F-19 billing hardening: refund_scan() is revoked from clients because it
+    // could mint credits. The server calls the secret-gated wrapper instead.
+    await supabaseRpc(
+      "refund_scan_secure",
+      { p_user_id: user.id, p_source: source, p_secret: CREDIT_FULFILL_SECRET },
+      SUPABASE_ANON_KEY
+    );
   } catch (err) {
     console.error("Scan refund failed:", err.message);
   }
@@ -3340,7 +3361,7 @@ async function fetchRecentBinancePayTransactions() {
 }
 
 async function pollBinancePayments() {
-  if (!CREDITS_READY || !SUPABASE_READY) return;
+  if (!BINANCE_READY || !CREDITS_READY || !SUPABASE_READY) return;
   try {
     const pendingOrders = await supabaseRpc(
       "list_pending_orders",
@@ -3381,10 +3402,12 @@ async function pollBinancePayments() {
   }
 }
 
-if (CREDITS_READY && SUPABASE_READY) {
+if (BINANCE_READY && CREDITS_READY && SUPABASE_READY) {
   const POLL_MS = Number(process.env.CREDIT_POLL_INTERVAL_MS) || 20000;
   setInterval(pollBinancePayments, POLL_MS);
   console.log(`Binance Pay poller running every ${Math.round(POLL_MS / 1000)}s.`);
+} else {
+  console.log("Binance Pay poller: off (missing Binance keys or credit secret).");
 }
 
 app.get("/api/history", requireUser, async (req, res) => {
@@ -4436,6 +4459,9 @@ app.post("/api/admin/credits/adjust", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
   const email = String(req.body?.email || "").trim();
   const delta = Number(req.body?.delta);
   const reason = String(req.body?.reason || "").trim().slice(0, 300);
@@ -4459,6 +4485,9 @@ app.post("/api/admin/users/ban", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
+  }
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
   const email = String(req.body?.email || "").trim();
   const banned = !!req.body?.banned;
@@ -4503,6 +4532,9 @@ app.post("/api/admin/weekly-recap/send-now", requireUser, async (req, res) => {
 app.post("/api/admin/record-sale", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if (!isAdminRequest(req)) return res.status(403).json({ error: "Not authorized." });
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
 
   const email = String(req.body?.email || "").trim().toLowerCase();
   const bundleKey = String(req.body?.bundle || "").trim().toLowerCase();
@@ -4591,6 +4623,9 @@ app.post("/api/admin/orders/:id/mark-paid", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
+  if (!adminPinCookieIsValid(req.headers.cookie)) {
+    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
+  }
   try {
     const rows = await supabaseRpc("admin_mark_order_paid", { p_order_id: req.params.id }, req.user.token);
     const order = Array.isArray(rows) && rows[0] ? rows[0] : null;
@@ -4633,7 +4668,8 @@ async function checkScanProvider() {
 
 async function checkPaymentsConfigured() {
   if (WHOP_READY) return { ok: true, detail: "Whop webhook is configured (primary route)." };
-  if (!CREDITS_READY) return { ok: false, detail: "Missing one of BINANCE_API_KEY/SECRET/CREDIT_FULFILL_SECRET, and WHOP_WEBHOOK_SECRET is not set." };
+  if (!CREDITS_READY) return { ok: false, detail: "CREDIT_FULFILL_SECRET is missing, and WHOP_WEBHOOK_SECRET is not set." };
+  if (!BINANCE_READY) return { ok: true, detail: "Credit secret is set; bank/PayPal manual credits are active. Binance poller is off." };
   return { ok: true, detail: "Binance keys and fulfill secret are set." };
 }
 
@@ -5702,7 +5738,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
     // credit is spent also means a giant upload can never fail after charging.
     const prepared = await prepareImage(req.file.buffer, req.file.mimetype);
 
-    if (CREDITS_READY && !isAdminRequest(req)) {
+    if (!isAdminRequest(req)) {
       try {
         const result = await supabaseRpc("use_scan", {}, req.user.token);
         scanSource = result?.source || "paid";
@@ -5720,13 +5756,16 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
         }
       } catch (err) {
         const suspended = /suspended/i.test(err.message || "");
+        const unavailable = /function|schema cache|does not exist/i.test(err.message || "");
         const e = new Error(
           suspended
             ? "Your account has been suspended. Contact support if you think this is a mistake."
-            : "You're out of free scans for today and have no credits left. Buy more to keep scanning."
+            : unavailable
+              ? "Scanning is temporarily unavailable while credits are being configured. You were not charged."
+              : "You're out of free scans for today and have no credits left. Buy more to keep scanning."
         );
-        e.status = suspended ? 403 : 402;
-        e.code = suspended ? "account_suspended" : "no_credits";
+        e.status = suspended ? 403 : unavailable ? 503 : 402;
+        e.code = suspended ? "account_suspended" : unavailable ? "credits_unavailable" : "no_credits";
         throw e;
       }
     }
@@ -5814,7 +5853,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
   // fails below, whatever was spent gets refunded, so a failed scan never
   // costs the user anything.
   let scanSource = null;
-  if (CREDITS_READY && !isAdminRequest(req)) {
+  if (!isAdminRequest(req)) {
     try {
       const result = await supabaseRpc("use_scan", {}, req.user.token);
       scanSource = result?.source || "paid";
@@ -5835,6 +5874,12 @@ async function runAnalyze(req, res, symbol, timeframe) {
         return res.status(403).json({
           error: "Your account has been suspended. Contact support if you think this is a mistake.",
           code: "account_suspended"
+        });
+      }
+      if (/function|schema cache|does not exist/i.test(err.message || "")) {
+        return res.status(503).json({
+          error: "Scanning is temporarily unavailable while credits are being configured. You were not charged.",
+          code: "credits_unavailable"
         });
       }
       return res.status(402).json({
@@ -6506,11 +6551,19 @@ if ((process.env.OPS_AGENT_ENABLED || "true") !== "false" && opsAgent.renderRead
     }
   };
 
+  // F-19 completion: scheduled restarts are off unless explicitly approved.
+  // The manual PIN-gated ops command can still restart during an incident.
+  const OPS_AUTO_RESTART_ENABLED =
+    (process.env.OPS_AUTO_RESTART_ENABLED || "false").trim().toLowerCase() === "true";
+
   const opsTick = async () => {
     if (opsRunning) return;
     opsRunning = true;
     try {
-      const record = await opsAgent.runCycle({ inProcess: true });
+      const record = await opsAgent.runCycle({
+        inProcess: true,
+        allowRestart: OPS_AUTO_RESTART_ENABLED
+      });
       const verdict = record.decision?.verdict || "unknown";
       const action = record.decision?.action || "none";
       const interesting = action !== "none" || verdict === "degraded" || verdict === "down";
@@ -6992,7 +7045,7 @@ app.post("/api/admin/self-test", requireUser, async (req, res) => {
 const upgradeAttempts = new Map(); // sha -> { count, lastTry }
 
 async function autoUpgradeTick() {
-  if (!RENDER_API_KEY || !RENDER_SERVICE_ID || !RUNNING_COMMIT) return;
+  if (!AUTO_DEPLOY_ENABLED || !RENDER_API_KEY || !RENDER_SERVICE_ID || !RUNNING_COMMIT) return;
   try {
     const gh = await fetch(`https://api.github.com/repos/${UPGRADE_REPO}/commits/main`, {
       headers: { "User-Agent": "vertex-auto-upgrade", Accept: "application/vnd.github+json" },
@@ -7041,12 +7094,12 @@ async function autoUpgradeTick() {
   }
 }
 
-if (RENDER_API_KEY) {
+if (AUTO_DEPLOY_ENABLED && RENDER_API_KEY) {
   setTimeout(autoUpgradeTick, 60 * 1000).unref();
   setInterval(autoUpgradeTick, UPGRADE_INTERVAL_MS).unref();
   console.log(`Auto-upgrade: checking ${UPGRADE_REPO} every 2 minutes`);
 } else {
-  console.log("Auto-upgrade: off (no RENDER_API_KEY set)");
+  console.log("Auto-upgrade: off (set AUTO_DEPLOY_ENABLED=true to enable)");
 }
 
 // --- Memory ---------------------------------------------------------------
