@@ -1553,10 +1553,10 @@
   <div class="q2-card" id="sec-ai">
     <div class="q2-card__head">
       <div>
-        <div class="q2-card__title">Q2 — autonomous support</div>
-        <div class="q2-card__desc" id="q2-desc">Off: AI only auto-answers what it's confident about; anything else waits for you to review and send.</div>
+        <div class="q2-card__title">Q2 — AI support drafts</div>
+        <div class="q2-card__desc" id="q2-desc">Auto-send is disabled by policy. AI replies are private drafts; you must review and send each one.</div>
       </div>
-      <button type="button" class="q2-toggle" id="q2-toggle" role="switch" aria-checked="false" aria-label="Toggle Q2 autonomous support">
+      <button type="button" class="q2-toggle" id="q2-toggle" role="switch" aria-checked="false" aria-label="Q2 auto-send is disabled" disabled>
         <span class="q2-toggle__knob"></span>
       </button>
     </div>
@@ -3578,12 +3578,13 @@
       const descEl = document.getElementById("q2-desc");
       const statusEl = document.getElementById("q2-status");
 
-      const DESC_OFF = "Off: AI only auto-answers what it's confident about; anything else waits for you to review and send.";
-      const DESC_ON = "On: AI answers every support message immediately, no review — including refund and account questions it can't be certain about.";
+      const DESC_OFF = "Auto-send is disabled. AI support replies are private drafts; every reply requires owner review.";
 
-      function render(enabled) {
-        toggleEl.setAttribute("aria-checked", enabled ? "true" : "false");
-        descEl.textContent = enabled ? DESC_ON : DESC_OFF;
+      function render(_enabled) {
+        // F-18: the effective state is always off, even if a legacy DB flag is on.
+        toggleEl.setAttribute("aria-checked", "false");
+        toggleEl.disabled = true;
+        descEl.textContent = DESC_OFF;
       }
 
       try {
@@ -3595,6 +3596,7 @@
           return;
         }
         render(data.enabled === true);
+        statusEl.textContent = "Auto-send disabled by policy. Drafts only; owner review required.";
       } catch {
         statusEl.textContent = "Could not reach the server.";
         toggleEl.disabled = true;
@@ -3617,7 +3619,9 @@
             return;
           }
           render(data.enabled === true);
-          statusEl.textContent = data.enabled ? "Q2 is live — replying to support on its own." : "Q2 is off.";
+          statusEl.textContent = data.enabled
+            ? "Q2 legacy flag is on, but auto-send is disabled. Drafts only; owner review required."
+            : "Q2 auto-send is off. Drafts only; owner review required.";
         } catch {
           statusEl.textContent = "Could not reach the server.";
         } finally {

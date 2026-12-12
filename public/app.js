@@ -5471,11 +5471,8 @@
         feedbackStatus.classList.remove("credits-status--error");
         feedbackStatus.hidden = false;
         loadFeedbackHistory();
-        // Q2's acknowledgment is written fire-and-forget on the server, so
-        // it isn't ready the instant this response lands — same pattern as
-        // the support inbox's own delayed refresh.
-        setTimeout(loadFeedbackHistory, 2500);
-        setTimeout(loadFeedbackHistory, 8000);
+        // F-18: no automatic Q2 acknowledgment is written. Any historical
+        // reply still appears; new feedback stays a build-list item.
       } catch {
         feedbackStatus.textContent = "Could not reach the server. Please try again.";
         feedbackStatus.classList.add("credits-status--error");

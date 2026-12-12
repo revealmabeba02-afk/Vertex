@@ -1,14 +1,16 @@
 -- Run this once in Supabase: Dashboard -> SQL Editor -> New query -> paste -> Run.
 -- (Safe to run again — it replaces the table/functions in place.)
 --
--- "Q2" is the admin-facing name for fully-autonomous support AI mode.
--- Normally (autopilot OFF) the AI triage in server.js only auto-replies to
--- questions it's confident about, and leaves anything it's unsure of as a
--- draft for the admin to review and send from the admin page. With Q2
--- switched ON, the AI's best-effort answer goes out immediately for EVERY
--- message, confident or not, with no human review.
--- One row, one switch, read by the server on every support message and
--- toggled from the admin page.
+-- "Q2" is the admin-facing name for the support AI drafts.
+--
+-- F-18: this switch is LEGACY / STATUS-ONLY. The server hard-disables Q2
+-- auto-send; it never writes a customer-visible reply. Every deterministic
+-- or AI support result is stored as a private ai_suggestion and the owner
+-- must review and send it from the admin page. Turning this flag on does
+-- NOT enable automatic messaging.
+--
+-- The F-18 migration also forces this flag off. Do not treat it as an
+-- approval to send customer messages.
 
 create table if not exists public.app_config (
   id int primary key default 1,
@@ -25,9 +27,8 @@ alter table public.app_config enable row level security;
 -- No public policies: all access goes through the SECURITY DEFINER
 -- functions below, same pattern as support_messages.
 
--- Read the current switch state. Called by the server (anon key, no logged
--- in user for this part) on every incoming support message, so it has no
--- auth check of its own — it's a single boolean, not sensitive.
+-- Read the legacy switch state for admin status only. F-18 does not use this
+-- flag to authorize customer sends; the server hard-disables auto-send.
 create or replace function public.get_q2_autopilot()
 returns boolean
 language sql
@@ -40,7 +41,7 @@ $$;
 revoke all on function public.get_q2_autopilot() from public;
 grant execute on function public.get_q2_autopilot() to anon, authenticated;
 
--- Flip the switch from the admin page.
+-- Legacy flag update. The admin UI disables it; the flag cannot authorize sends.
 create or replace function public.admin_set_q2_autopilot(p_enabled boolean)
 returns boolean
 language plpgsql

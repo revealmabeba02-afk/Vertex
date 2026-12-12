@@ -2,17 +2,17 @@
 -- (If you already ran an earlier version of this file, running this one
 -- again is safe — it replaces the table/functions in place.)
 --
--- A support inbox with AI triage. Users submit a message from the Help tab.
--- The server asks Claude to look at it:
---   - confident, simple questions ("how do credits work?") get answered
---     automatically, instantly, no admin involved
---   - anything it's not sure about gets saved as a DRAFT reply for you to
---     review and send yourself from the admin page
--- Same pattern as the rest of this app: no service_role key. The AI step
--- runs as the server itself (no logged-in user for that part), guarded by
--- the same shared secret already used for crediting Binance payments
--- (CREDIT_FULFILL_SECRET) — one secret, already in your Render env, instead
--- of adding a new one just for this.
+-- A support inbox with AI drafts. Users submit a message from the Help tab.
+-- F-18: no AI-generated support message is sent automatically. The AI result
+-- is stored as a private ai_suggestion; the owner reviews it in the admin page
+-- and sends the final reply manually.
+--
+-- Run f18_q2_lockdown.sql after this file on a fresh database.
+-- The F-18 migration creates the support_config table,
+-- support_secret_ok() and the suggestion-only system_set_ai_reply() used here.
+-- It also restricts customer column access so ai_suggestion is never exposed.
+-- Set SUPPORT_FULFILL_SECRET in Render to the generated support secret; do not
+-- reuse the payment secret and never put a literal secret in this file.
 
 create table if not exists public.support_messages (
   id uuid primary key default gen_random_uuid(),
@@ -21,7 +21,7 @@ create table if not exists public.support_messages (
   message text not null,
   status text not null default 'open', -- 'open' | 'resolved'
   reply text,                           -- the final answer the user sees
-  ai_suggestion text,                   -- AI's draft, shown to admin only, when it wasn't confident enough to auto-reply
+  ai_suggestion text,                   -- private AI draft; never exposed to the customer
   replied_by text,                      -- 'ai' | 'admin'
   created_at timestamptz not null default now(),
   replied_at timestamptz
@@ -32,6 +32,12 @@ alter table public.support_messages enable row level security;
 drop policy if exists "read own support messages" on public.support_messages;
 create policy "read own support messages" on public.support_messages
   for select using (auth.uid() = user_id);
+
+-- F-18: customers may read their own visible conversation, but never the
+-- private AI draft. The admin RPC is SECURITY DEFINER and still sees it.
+revoke select on public.support_messages from anon, authenticated;
+grant select (id, user_id, message, status, reply, replied_by, created_at, replied_at)
+  on public.support_messages to authenticated;
 
 create index if not exists support_messages_status_idx on public.support_messages (status, created_at);
 
@@ -69,9 +75,12 @@ $$;
 revoke all on function public.create_support_message(text) from public;
 grant execute on function public.create_support_message(text) to authenticated;
 
--- Called by the server right after the AI triage call comes back.
--- p_reply set (not null)   -> confident answer: shown to the user immediately, marked resolved.
--- p_suggestion set instead -> not confident: saved as a draft for the admin page only, stays 'open'.
+-- Called by the server after deterministic/AI support triage.
+--
+-- F-18: this function is SUGGESTION-ONLY. It never writes reply, status,
+-- replied_by or replied_at. p_reply is accepted only for compatibility with
+-- the old server path; it is stored as a draft, never sent. The owner sends
+-- the final reply through admin_reply_support_message() after PIN approval.
 create or replace function public.system_set_ai_reply(p_id uuid, p_reply text, p_suggestion text, p_secret text)
 returns public.support_messages
 language plpgsql
@@ -81,21 +90,14 @@ as $$
 declare
   v_row public.support_messages;
 begin
-  if p_secret is distinct from 'PASTE_CREDIT_FULFILL_SECRET_HERE' then
+  if not public.support_secret_ok(p_secret) then
     raise exception 'Not authorized';
   end if;
 
-  if p_reply is not null then
-    update public.support_messages
-      set reply = p_reply, status = 'resolved', replied_by = 'ai', replied_at = now()
-      where id = p_id
-      returning * into v_row;
-  else
-    update public.support_messages
-      set ai_suggestion = p_suggestion
-      where id = p_id
-      returning * into v_row;
-  end if;
+  update public.support_messages
+    set ai_suggestion = nullif(trim(coalesce(p_suggestion, p_reply)), '')
+    where id = p_id
+    returning * into v_row;
 
   if not found then
     raise exception 'Message not found';
@@ -129,7 +131,8 @@ revoke all on function public.admin_list_support_messages() from public;
 grant execute on function public.admin_list_support_messages() to authenticated;
 
 -- Lets you send (or overwrite) the final reply from the admin page — either
--- your own words, or the AI's draft, edited or not.
+-- your own words, or the AI's draft, edited or not. The server route requires
+-- the admin PIN; this function independently checks the owner email.
 create or replace function public.admin_reply_support_message(p_id uuid, p_reply text)
 returns public.support_messages
 language plpgsql
