@@ -4,8 +4,8 @@
 // when every AI provider is rate-limited or out of credit. Kept in its own
 // module so scripts/agent-eval.js can test it directly — the answers are
 // customer-facing money facts (prices, refunds, where to pay), and they had
-// already drifted once: the credits answer kept mentioning Whop for days after
-// Whop was removed. An eval that runs in one second is how that stops
+// already drifted once: the credits answer kept mentioning a retired payment
+// provider for days. An eval that runs in one second is how that stops
 // happening again.
 
 const SUPPORT_HOLD_REPLY = "Thanks — I've passed this to the team. We'll check it and get back to you here.";

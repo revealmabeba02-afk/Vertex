@@ -502,8 +502,8 @@ const BINANCE_PAY_ID = (process.env.BINANCE_PAY_ID || "1283803211").trim();
 // PayPal.Me is the one payment route that needs no integration, no webhook and
 // no API key: the buyer pays to a public link, and the order sits pending until
 // King confirms it in /admin. It exists because Binance Pay is blocked in some
-// countries and Whop needs a store review — a payment method that can't be
-// switched on is not a payment method.
+// countries and automatic card checkout needs a store review — a payment method
+// that can't be switched on is not a payment method.
 const PAYPAL_ME_HANDLE = (process.env.PAYPAL_ME_HANDLE || "").trim().replace(/^@/, "");
 // Optional branded PayPal payment links, one per bundle, created in the PayPal
 // dashboard. When a bundle has one, the app opens that exact checkout instead
@@ -650,153 +650,23 @@ if (!CREDITS_READY) {
   );
 }
 
-// --- Credits / Whop --------------------------------------------------------
-// Replaces Binance Pay as the primary way to buy credits (Binance's API
-// blocks requests from Render's server region with HTTP 451 — see the
-// pollBinancePayments code below). The Binance code stays in place as a
-// fallback but the /credits page now sends people to these Whop checkout
-// links instead.
-//
-// How a Whop payment gets credited: Whop sends a payment.succeeded webhook
-// to /api/webhooks/whop. We verify it's really from Whop (Standard
-// Webhooks-style HMAC signature, per Whop's docs), then match the payment
-// to a bundle by the amount paid (same trick used for Binance) and to a
-// Vertex account by the buyer's email, via the whop_credit_by_email()
-// Postgres function (supabase/whop_setup.sql).
-//
-// NOTE ON FIELD NAMES: Whop's exact webhook payload field names for the
-// buyer's email weren't fully confirmed from their public docs at the time
-// this was built — the handler below tries several likely locations and
-// logs the full raw payload either way, so the first real test payment can
-// be checked against Render's logs and the extraction adjusted if needed.
-const WHOP_WEBHOOK_SECRET = (process.env.WHOP_WEBHOOK_SECRET || "").trim();
-const WHOP_API_KEY = (process.env.WHOP_API_KEY || "").trim();
-const WHOP_READY = Boolean(WHOP_WEBHOOK_SECRET);
-// Whop's payload field names/units are unconfirmed. Keep automatic crediting
-// off unless the owner explicitly enables it after a real payment test.
-const WHOP_AUTO_CREDIT_ENABLED =
-  (process.env.WHOP_AUTO_CREDIT_ENABLED || "false").trim().toLowerCase() === "true";
+// --- Credits / manual payments ---------------------------------------------
+// Bank transfer and PayPal.Me claims are manual: the buyer creates a pending
+// order, the owner verifies the payment and marks it paid. No automatic
+// provider crediting is enabled.
 
+// Manual one-time broker-connect unlock price (approximately R450 in USD).
+const BROKER_ACCESS_PRICE_USD = 24.63;
+
+// Card checkout links (Yoco). Empty until the owner creates them in the Yoco
+// dashboard; the credits page then hides the card button instead of showing a
+// dead link. These are not a provider webhook and do not auto-credit.
 const YOCO_CHECKOUT_LINKS = {
   quick: (process.env.YOCO_CHECKOUT_QUICK || "").trim(),
   starter: (process.env.YOCO_CHECKOUT_STARTER || "").trim(),
   trader: (process.env.YOCO_CHECKOUT_TRADER || "").trim(),
   pro: (process.env.YOCO_CHECKOUT_PRO || "").trim()
 };
-const YOCO_READY = Object.values(YOCO_CHECKOUT_LINKS).some(Boolean);
-
-if (!WHOP_READY) {
-  console.warn(
-    "\n[WARN] WHOP_WEBHOOK_SECRET is not set. Whop checkout links will still\n" +
-    "show on the credits page, but payments won't auto-credit until this is set.\n"
-  );
-}
-
-// --- Credits / Whop custom amount -----------------------------------------
-// "Name your price" top-up, on top of the 4 fixed bundles. Unlike those
-// (static checkout links created once by hand in the Whop dashboard), a
-// custom amount has to be priced at the moment the person picks it, so this
-// calls Whop's API to create a one-off plan for that exact price and sends
-// the person to the purchase_url it returns. Needs a Whop API key
-// (dashboard > Settings > API Keys) and one Whop product to attach these
-// one-off plans to (any existing product works, or a plain hidden one made
-// just for this) — set WHOP_API_KEY and WHOP_CUSTOM_PRODUCT_ID in Render to
-// turn this on; until then the custom-amount box just says so.
-//
-// NOTE ON FIELD NAMES: same caveat as the webhook extraction above — Whop's
-// exact plan-creation response field for the checkout link wasn't fully
-// confirmed from their public docs. The code below checks the few likely
-// field names and logs the full response if none match, so the first real
-// attempt can be checked against Render's logs and adjusted if needed.
-const WHOP_CUSTOM_PRODUCT_ID = (process.env.WHOP_CUSTOM_PRODUCT_ID || "").trim();
-const WHOP_CUSTOM_READY = Boolean(WHOP_API_KEY && WHOP_CUSTOM_PRODUCT_ID);
-const CUSTOM_PRICE_PER_SCAN = 0.5; // same per-scan rate as the Taster bundle ($4.99 / 10)
-const CUSTOM_MIN_AMOUNT = 5;
-const CUSTOM_MAX_AMOUNT = 500;
-
-// --- Broker connect unlock --------------------------------------------------
-// One-time paid unlock for real MT4/MT5 broker connect (R450). Charged as
-// its USD equivalent through the same Whop one-off-plan mechanism as the
-// custom credit top-up above (reuses WHOP_CUSTOM_PRODUCT_ID), but the Whop
-// webhook tells a broker-access payment apart from a credit top-up by its
-// exact amount — see BROKER_ACCESS_PRICE_USD below and the webhook handler.
-// This is a reasonably distinctive, non-round price specifically so it's
-// unlikely to collide with someone's hand-typed custom top-up amount; if a
-// real collision ever shows up in the logs, change this value.
-const BROKER_ACCESS_PRICE_USD = 24.63;
-
-function scansForCustomAmount(amountUsd) {
-  return Math.max(1, Math.round(amountUsd / CUSTOM_PRICE_PER_SCAN));
-}
-
-if (!WHOP_CUSTOM_READY) {
-  console.warn(
-    "\n[WARN] WHOP_API_KEY and/or WHOP_CUSTOM_PRODUCT_ID not set. The \"name\n" +
-    "your price\" custom amount box will show but tell people it's not ready yet.\n"
-  );
-}
-
-// Matches a paid amount to one of the 3 bundles, same ±$0.02 tolerance used
-// for Binance.
-function bundleByAmount(amountUsd) {
-  const entries = Object.entries(CREDIT_BUNDLES);
-  for (const [key, bundle] of entries) {
-    if (Math.abs(bundle.amount - amountUsd) < 0.02) return { key, ...bundle };
-  }
-  return null;
-}
-
-// Verifies a Whop webhook per the Standard Webhooks pattern their docs
-// describe: HMAC-SHA256 over "{webhook-id}.{webhook-timestamp}.{raw body}",
-// signed with the webhook secret (the "ws_..." value), base64-encoded, sent
-// as "v1,<signature>" in the webhook-signature header.
-function verifyWhopSignature(rawBody, headers) {
-  if (!WHOP_READY) return false;
-  const id = headers["webhook-id"];
-  const timestamp = headers["webhook-timestamp"];
-  const signatureHeader = headers["webhook-signature"];
-  if (!id || !timestamp || !signatureHeader) return false;
-
-  // Reject anything older than 5 minutes, per Whop's docs.
-  const ts = Number(timestamp);
-  if (!ts || Math.abs(Date.now() / 1000 - ts) > 300) return false;
-
-  const signedContent = `${id}.${timestamp}.${rawBody}`;
-  const expected = crypto.createHmac("sha256", WHOP_WEBHOOK_SECRET).update(signedContent).digest("base64");
-
-  // The header can carry multiple "v1,<sig>" values space-separated; match
-  // against any of them.
-  const candidates = String(signatureHeader)
-    .split(" ")
-    .map((s) => s.split(",")[1])
-    .filter(Boolean);
-  return candidates.some((sig) => {
-    try {
-      return crypto.timingSafeEqual(Buffer.from(sig, "base64"), Buffer.from(expected, "base64"));
-    } catch {
-      return false;
-    }
-  });
-}
-
-// Best-effort extraction — see the NOTE above on unconfirmed field names.
-function extractWhopPaymentFields(data) {
-  const email =
-    data?.email ||
-    data?.user?.email ||
-    data?.member?.email ||
-    data?.buyer?.email ||
-    data?.customer?.email ||
-    null;
-  const amountRaw =
-    data?.final_amount ?? data?.amount ?? data?.subtotal ?? data?.total ?? null;
-  const amount = amountRaw !== null ? Number(amountRaw) : null;
-  const currency = String(
-    data?.currency || data?.currency_code || data?.payment?.currency || ""
-  ).trim().toUpperCase();
-  const id = data?.id || data?.payment_id || null;
-  return { email, amount, currency, id };
-}
 
 // --- Support AI triage -----------------------------------------------------
 // Optional: without this key, support messages still save and show up on
@@ -1016,133 +886,6 @@ app.use(
   })
 );
 
-// Mounted BEFORE express.json() because the signature must be verified
-// against the exact raw request bytes, not a re-serialized copy.
-app.post("/api/webhooks/whop", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
-  const rawBody = req.body instanceof Buffer ? req.body.toString("utf8") : "";
-  if (!verifyWhopSignature(rawBody, req.headers)) {
-    console.error("Whop webhook: signature verification failed.");
-    return res.status(401).json({ error: "Invalid signature." });
-  }
-
-  let event;
-  try {
-    event = JSON.parse(rawBody);
-  } catch {
-    return res.status(400).json({ error: "Invalid JSON." });
-  }
-
-  // Logged regardless of outcome - this is what lets us confirm/adjust the
-  // field names in extractWhopPaymentFields() against a real payment.
-  console.log("Whop webhook received:", JSON.stringify(event).slice(0, 2000));
-
-  if (event?.type !== "payment.succeeded") {
-    return res.status(200).json({ ok: true, ignored: true });
-  }
-  if (!SUPABASE_READY || !WHOP_READY) {
-    return res.status(503).json({ error: "Whop crediting is not configured." });
-  }
-  if (!WHOP_AUTO_CREDIT_ENABLED) {
-    notify({
-      title: "Whop payment needs manual review",
-      text: [
-        "A signed Whop payment succeeded, but automatic Whop crediting is disabled.",
-        "Check the Whop dashboard and credit the buyer manually. Do not rely on this webhook.",
-        SELF_URL + "/admin"
-      ].join("\n")
-    }).catch(() => {});
-    return res.status(200).json({ ok: true, manual: true });
-  }
-  if (!CREDIT_FULFILL_SECRET) {
-    return res.status(503).json({ error: "Credit fulfilment secret is not configured." });
-  }
-
-  try {
-    const { email, amount, currency, id } = extractWhopPaymentFields(event.data || {});
-    if (!email || !Number.isFinite(amount) || !id) {
-      notify({
-        title: "Whop payment could not be parsed",
-        text: "A signed Whop payment arrived but email/amount/id was unreadable. Check Whop manually."
-      }).catch(() => {});
-      return res.status(422).json({ error: "Unrecognized Whop payload." });
-    }
-    if (currency && currency !== "USD") {
-      notify({
-        title: "Whop payment not in USD",
-        text: "A Whop payment arrived in " + currency + "; automatic crediting is refused. Check it manually."
-      }).catch(() => {});
-      return res.status(422).json({ error: "Only USD Whop payments are supported." });
-    }
-
-    if (Math.abs(amount - BROKER_ACCESS_PRICE_USD) < 0.02) {
-      const grantResult = await supabaseRpc(
-        "grant_broker_access_by_email",
-        { p_email: email, p_amount_usd: amount, p_external_id: String(id), p_secret: CREDIT_FULFILL_SECRET },
-        SUPABASE_ANON_KEY
-      );
-      console.log("Whop webhook: broker access granted", grantResult);
-      return res.status(200).json({ ok: true, broker: true });
-    }
-
-    const bundle = bundleByAmount(amount);
-    let p_bundle, p_scans, p_amount_usd;
-    if (bundle) {
-      p_bundle = bundle.key;
-      p_scans = bundle.scans;
-      p_amount_usd = bundle.amount;
-    } else if (amount >= CUSTOM_MIN_AMOUNT) {
-      p_bundle = "custom";
-      p_scans = scansForCustomAmount(amount);
-      p_amount_usd = amount;
-    } else {
-      notify({
-        title: "Whop payment amount not recognized",
-        text: "A signed Whop payment for $" + amount + " did not match a bundle. Check it manually."
-      }).catch(() => {});
-      return res.status(422).json({ error: "Unknown Whop amount." });
-    }
-
-    const result = await supabaseRpc(
-      "whop_credit_by_email",
-      {
-        p_email: email,
-        p_bundle,
-        p_scans,
-        p_amount_usd,
-        p_external_id: String(id),
-        p_secret: CREDIT_FULFILL_SECRET
-      },
-      SUPABASE_ANON_KEY
-    );
-    console.log("Whop webhook: credited", result);
-    if (result?.already_processed) {
-      return res.status(200).json({ ok: true, duplicate: true });
-    }
-    sendReceiptEmail(email, p_bundle, p_scans, p_amount_usd).catch(() => {});
-
-    // Best-effort referral reward; never block a successful credit on it.
-    try {
-      const rewardResult = await supabaseRpc(
-        "reward_referral_on_purchase",
-        { p_email: email, p_secret: CREDIT_FULFILL_SECRET },
-        SUPABASE_ANON_KEY
-      );
-      if (rewardResult?.rewarded) console.log("Referral reward paid:", rewardResult);
-    } catch (refErr) {
-      console.error("Referral reward check failed:", refErr.message);
-    }
-
-    return res.status(200).json({ ok: true, credited: true });
-  } catch (err) {
-    console.error("Whop webhook: crediting failed:", err.message);
-    notify({
-      title: "Whop payment credit failed",
-      text: "A signed Whop payment could not be credited. Whop will retry; check the logs and Whop dashboard."
-    }).catch(() => {});
-    return res.status(500).json({ error: "Whop credit failed." });
-  }
-});
-
 // Peach Payment Links webhook. Raw body first: the HMAC is calculated over
 // the exact bytes Peach sent. Peach retries non-200 responses for 30 days, so
 // a temporary database error is allowed to retry instead of losing a payment.
@@ -1233,8 +976,8 @@ app.post("/api/webhooks/peach", express.raw({ type: "application/json", limit: "
       return res.json({ ok: true, manual: true });
     }
 
-    // Prefer the Peach-aware wrapper; fall back to the existing fulfilment
-    // function if supabase/peach_setup.sql has not been run yet.
+    // Prefer the Peach-aware wrapper; fall back to the shared neutral
+    // fulfilment function if supabase/peach_setup.sql has not been run yet.
     let credited;
     try {
       credited = await supabaseRpc(
@@ -1252,7 +995,7 @@ app.post("/api/webhooks/peach", express.raw({ type: "application/json", limit: "
     } catch (err) {
       if (!/function|schema cache|does not exist/i.test(err.message || "")) throw err;
       credited = await supabaseRpc(
-        "whop_credit_by_email",
+        "credit_order_by_email",
         {
           p_email: email,
           p_bundle: bundleKey,
@@ -2811,7 +2554,7 @@ async function sendAdminInboxAlert(kind, fromEmail, message) {
 }
 
 // Purchase receipt, sent to the buyer once their credits are actually added
-// — not a payment confirmation from Whop/Binance themselves, just "here's
+// - not a payment confirmation from a payment provider itself, just "here's
 // what you got". Reuses the same Resend wiring/shared sending address as
 // the admin link-click alerts above; best-effort, never blocks crediting.
 const BUNDLE_LABELS = { quick: "Taster", starter: "Starter", trader: "Trader", pro: "Pro", custom: "Custom" };
@@ -3323,8 +3066,8 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
           }
         : null,
       instructions:
-        `Send exactly $${amount.toFixed(2)} (USDT or equivalent) via Binance Pay to Binance ID ${BINANCE_PAY_ID}. ` +
-        "Your credits are added automatically once the payment is detected — usually within a minute."
+        `Send exactly $${amount.toFixed(2)} using the bank or PayPal details shown. ` +
+        "Keep your receipt, then use the I've paid button. The owner verifies the payment before credits are added."
     });
   } catch (err) {
     console.error("Create order error:", err.message);
@@ -3489,7 +3232,7 @@ app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
 
 // "Name your price" is handled entirely in the browser now: PayPal.Me takes the
 // amount in the URL, so there is no server checkout to create. The old route
-// here built a one-off Whop plan and has been removed with Whop.
+// here built a one-off payment plan and has been removed.
 
 // --- Binance Pay poller ----------------------------------------------------
 // Background job, not tied to any one request: every POLL interval, ask
@@ -3866,45 +3609,14 @@ app.get("/api/broker/mine", requireUser, async (req, res) => {
   }
 });
 
-// Starts the one-time R450 (≈ $24.63) broker-connect unlock purchase via the
-// same Whop one-off-plan mechanism as the custom credit top-up.
+// The one-time broker-connect unlock is handled manually: the owner sends the
+// payment details and unlocks the account after payment. No provider checkout
+// is created from this route.
 app.post("/api/broker/checkout", requireUser, async (req, res) => {
-  if (!WHOP_CUSTOM_READY) {
-    return res.status(503).json({
-      error: "Broker connect is unlocked by hand right now. Message support in the app and the owner will send you the payment details and unlock it after payment.",
-      code: "broker_manual"
-    });
-  }
-  try {
-    const r = await fetch("https://api.whop.com/api/v2/plans", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${WHOP_API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        product_id: WHOP_CUSTOM_PRODUCT_ID,
-        plan_type: "one_time",
-        base_currency: "usd",
-        initial_price: BROKER_ACCESS_PRICE_USD
-      }),
-      signal: AbortSignal.timeout(15000)
-    });
-    const data = await r.json().catch(() => null);
-    if (!r.ok) {
-      console.error("Whop broker-access plan failed:", r.status, JSON.stringify(data).slice(0, 1000));
-      return res.status(502).json({ error: "Could not start checkout. Please try again shortly." });
-    }
-    const checkoutUrl = data?.purchase_url || data?.direct_link || data?.checkout_url || data?.data?.purchase_url || null;
-    if (!checkoutUrl) {
-      console.error("Whop broker-access plan: no checkout URL in response:", JSON.stringify(data).slice(0, 1000));
-      return res.status(502).json({ error: "Could not start checkout. Please try again shortly." });
-    }
-    res.json({ checkoutUrl });
-  } catch (err) {
-    console.error("Whop broker-access checkout error:", err.message);
-    res.status(502).json({ error: "Could not reach checkout right now. Please try again in a moment." });
-  }
+  return res.status(503).json({
+    error: "Broker connect is unlocked by hand right now. Message support in the app and the owner will send you the payment details and unlock it after payment.",
+    code: "broker_manual"
+  });
 });
 
 app.post("/api/broker/connect", requireUser, async (req, res) => {
@@ -4752,7 +4464,7 @@ app.post("/api/admin/record-sale", requireUser, async (req, res) => {
       credited = await supabaseRpc("manual_credit_by_email", params, SUPABASE_ANON_KEY);
     } catch (err) {
       if (!/function|schema cache|does not exist/i.test(err.message || "")) throw err;
-      credited = await supabaseRpc("whop_credit_by_email", params, SUPABASE_ANON_KEY);
+      credited = await supabaseRpc("credit_order_by_email", params, SUPABASE_ANON_KEY);
     }
 
     const duplicate = Boolean(credited && credited.already_processed);
@@ -4780,7 +4492,7 @@ app.post("/api/admin/record-sale", requireUser, async (req, res) => {
       error:
         /No Vertex account found/i.test(err.message || "")
           ? "No Vertex account uses that email."
-          : "Could not record the sale. Has supabase/whop_setup.sql been run?"
+          : "Could not record the sale. Has the latest payment migration been run?"
     });
   }
 });
@@ -4800,9 +4512,9 @@ app.get("/api/admin/orders", requireUser, async (req, res) => {
 });
 
 // Who actually paid: every paid credit order, newest first, with the buyer's
-// email, what they bought and how the payment arrived (Whop webhook or marked
-// paid by hand). Read-only — the Pending payments card above is where money
-// is confirmed. Needs supabase/admin_buyers.sql.
+// email, what they bought and how the payment arrived (manual claim, manual
+// sale or a historical retired provider). Read-only — the Pending payments card
+// above is where money is confirmed. Needs supabase/admin_buyers.sql.
 app.get("/api/admin/buyers", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
@@ -4873,38 +4585,22 @@ async function checkScanProvider() {
 }
 
 async function checkPaymentsConfigured() {
-  if (WHOP_READY) {
-    return {
-      ok: true,
-      detail: WHOP_AUTO_CREDIT_ENABLED
-        ? "Whop webhook is configured with automatic crediting enabled."
-        : "Whop webhook is configured; automatic crediting is OFF for manual review."
-    };
+  if (!CREDITS_READY) {
+    return { ok: false, detail: "CREDIT_FULFILL_SECRET is missing." };
   }
-  if (!CREDITS_READY) return { ok: false, detail: "CREDIT_FULFILL_SECRET is missing, and WHOP_WEBHOOK_SECRET is not set." };
   if (!BINANCE_PAYMENTS_ENABLED || !BINANCE_READY) {
-    return { ok: true, detail: "Credit secret is set; bank/PayPal manual credits are active. Binance auto-credit is off." };
+    return { ok: true, detail: "Credit secret is set; bank/PayPal manual credits are active. No automatic provider crediting is enabled." };
   }
-  return { ok: true, detail: "Binance keys and fulfill secret are set." };
+  return { ok: true, detail: "Binance keys and the credit secret are set." };
 }
 
 async function checkPaymentsReachable() {
-  // Whop is the primary payment route now. Binance is a fallback, and its API
-  // refuses requests from some host regions (Render gets HTTP 451), which used
-  // to make the public status page report payments as broken even though
-  // buying worked fine through Whop. A configured Whop webhook is the real
-  // signal that people can pay, so check that first.
-  if (WHOP_READY) {
-    return { ok: true, detail: "Whop webhook configured (primary route). Binance is a fallback and may be unreachable from this host." };
+  // Bank transfer and PayPal.Me are manual, so there is no provider endpoint to
+  // ping. The meaningful readiness signal is the server's credit secret.
+  if (!CREDITS_READY) {
+    return { ok: false, detail: "CREDIT_FULFILL_SECRET is not configured." };
   }
-  try {
-    // A free, unsigned Binance endpoint - just checks the network path to
-    // Binance works at all, independent of whether our API key is valid.
-    const r = await fetch("https://api.binance.com/api/v3/ping", { signal: AbortSignal.timeout(6000) });
-    return { ok: r.ok, detail: r.ok ? "Binance API reachable." : `Binance responded with HTTP ${r.status}.` };
-  } catch (err) {
-    return { ok: false, detail: `Could not reach Binance: ${err.message}` };
-  }
+  return { ok: true, detail: "Manual bank/PayPal payments are active; no automatic provider is enabled." };
 }
 
 // King specifically asked for the system to tell him plainly when the

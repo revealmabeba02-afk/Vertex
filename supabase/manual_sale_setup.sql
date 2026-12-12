@@ -1,9 +1,9 @@
 -- Optional: run this once in Supabase so manual EFT/cash sales show "manual"
--- as the source in Admin -> Buyers instead of "whop".
+-- as the source in Admin -> Buyers.
 --
--- Requires supabase/whop_setup.sql to have been run first (it creates the
--- credit_orders.source / external_id columns and whop_credit_by_email()).
--- The server falls back to whop_credit_by_email() if this wrapper is absent,
+-- Requires the current supabase/credits_setup.sql (it creates the shared
+-- credit_orders.external_id/source fields and credit_order_by_email()).
+-- The server calls credit_order_by_email() directly if this wrapper is absent,
 -- so manual sales still credit without it.
 --
 -- Safe to run more than once.
@@ -24,7 +24,7 @@ as $$
 declare
   v_result jsonb;
 begin
-  v_result := public.whop_credit_by_email(
+  v_result := public.credit_order_by_email(
     p_email, p_bundle, p_scans, p_amount_usd, p_external_id, p_secret
   );
 

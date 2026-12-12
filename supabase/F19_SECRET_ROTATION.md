@@ -54,10 +54,10 @@ published in the public repository and must never be reused.
    (`refund_scan_secure`) checks the same `agent_config` secret, so a mismatch
    fails closed instead of minting credits.
 4. Revoke old keys/notes and clear SQL editor history.
-5. Do not re-run the legacy `credits_setup.sql`, `whop_setup.sql`,
-   `referrals.sql` or `weekly_recap.sql` templates as-is. They contain
-   placeholder-secret comparisons and are historical templates, not the
-   production source of truth.
+5. Do not restore the retired `whop_setup.sql`; it is intentionally absent from
+   this branch. Do not re-run historical copies of `referrals.sql` or
+   `weekly_recap.sql` as-is; use the current branch versions. The current
+   `credits_setup.sql` is the source of truth and contains no literal secret.
 
 ## Refund and charge-log secrets
 
@@ -70,6 +70,7 @@ with the real staging secret before any deploy.
 ## Rollback rule
 
 Never restore the old `admin_reply_support_message` or the old
-`system_set_ai_reply` body. Keep the F-18/F-19 functions installed. If a
-migration must be replaced, replace it with another suggestion-only,
-owner-email + secret-gated version.
+`system_set_ai_reply` body. Keep the F-18/F-19 functions installed. Never
+restore the retired Whop webhook, checkout links or `whop_credit_by_email`
+function. If a migration must be replaced, replace it with another
+suggestion-only, owner-email + secret-gated version.

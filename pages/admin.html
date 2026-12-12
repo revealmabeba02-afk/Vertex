@@ -3062,8 +3062,9 @@
       }
     }
 
-    // Who actually paid. Read-only, built from paid credit_orders rows, so it
-    // covers both Whop webhooks and orders marked paid by hand.
+    // Who actually paid. Read-only, built from paid credit_orders rows. Manual
+    // claims and admin-recorded sales dominate; historical rows from retired
+    // providers are kept and labelled as retired.
     async function loadBuyers(authHeader) {
       const tableEl = document.getElementById("buyers-table");
       const tbody = document.getElementById("buyers-tbody");
@@ -3096,7 +3097,12 @@
         tbody.innerHTML = "";
         buyers.forEach((b) => {
           const when = (() => { try { return new Date(b.paid_at).toLocaleString(); } catch { return ""; } })();
-          const via = String(b.source || "").toLowerCase() === "whop" ? "Whop" : "Manual";
+          const source = String(b.source || "").toLowerCase();
+          const via =
+            source === "whop" ? "Whop (retired)" :
+            source === "peach" ? "Peach" :
+            source === "binance" ? "Historical Binance" :
+            "Manual";
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td>

@@ -151,9 +151,9 @@ revoke all on function public.my_referral_stats() from public;
 grant execute on function public.my_referral_stats() to authenticated;
 
 -- System function, called by the server (never the browser) right after a
--- real Whop payment is credited. Pays the referrer +2 credits the first
--- time — and only the first time — their referred friend's payment clears.
--- Same secret pattern as admin_credit_order() in credits_setup.sql.
+-- real credit purchase is credited. Pays the referrer +2 credits the first
+-- time - and only the first time - their referred friend's payment clears.
+-- Same secret pattern as the payment fulfilment functions in credits_setup.sql.
 create or replace function public.reward_referral_on_purchase(p_email text, p_secret text)
 returns jsonb
 language plpgsql

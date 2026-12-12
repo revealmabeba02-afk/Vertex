@@ -153,32 +153,33 @@ host. Do not commit `.env`.
 
 ## Pricing (planned, not built yet)
 
-The landing page shows three one time scan packs:
+Every signed-in user gets two free scans a day. After that, scans use paid
+credits bought in one of four packs:
 
-| Pack | Price | Scans | Per scan |
-|---|---|---|---|
-| Starter | $8.99 | 20 | $0.45 |
-| Trader | $12.99 | 60 | $0.22 |
-| Pro | $19.99 | 150 | $0.13 |
+| Pack | Price | Scans |
+|---|---|---|
+| Taster | $4.99 | 10 |
+| Starter | $8.99 | 20 |
+| Trader | $12.99 | 60 |
+| Pro | $19.99 | 150 |
 
-**The code does not charge for or count scans yet.** Every logged in user
-can scan freely (within the rate limit). Before taking payments:
+The supported payment methods are **bank transfer** and **PayPal.Me manual
+claims**. The buyer creates a pending order and taps "I've paid"; the owner
+verifies the money in the bank or PayPal account, then marks the order paid in
+`/admin`. Branded PayPal links and Yoco card links appear only when they are
+explicitly configured, and they are still manual until a provider webhook is
+implemented and tested.
 
-1. **Credits**: a `credits` balance per user in Supabase, deducted by one on
-   each successful scan, checked in `server.js` before Claude is called.
-2. **Checkout**: Stripe or PayFast checkout for each pack, with a webhook that
-   adds the credits once payment is confirmed.
-3. **Measure real cost per scan**: log `message.usage` from each Claude call.
-   Estimated cost is roughly $0.02 to $0.04 per scan on Claude Sonnet 5.
-4. **Cap the model's thinking** so cost per scan stays predictable and the
-   JSON answer is never cut off by `max_tokens`.
+No automatic provider crediting is enabled. The retired Whop integration,
+Binance polling and Peach links are not active payment methods. Do not
+advertise them or re-enable them without a durable transaction ledger and a
+tested end-to-end payment-to-credit flow.
 
 ## Before going live
 
-- Credits and checkout (above).
+- Prove one manual payment-to-credit flow end to end (bank or PayPal claim).
 - A forgot password page (Supabase supports reset emails).
 - Custom SMTP in Supabase (step 6 of SUPABASE_SETUP.md).
-- Upgrade `multer` to 2.x (1.x has known vulnerabilities).
 - The app returns entry, stop loss and take profit levels. Get advice on
   whether charging for that needs FSCA (or local equivalent) authorisation,
   and keep the "not financial advice" wording visible.

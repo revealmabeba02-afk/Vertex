@@ -5,8 +5,8 @@
 -- in-process check inside the already-running server (a timer that checks
 -- roughly once an hour whether a week has passed), not a separate paid
 -- Render cron job — avoids new infrastructure for something this small.
--- Gated by the same shared secret as the Whop/Binance crediting functions
--- in credits_setup.sql (CREDIT_FULFILL_SECRET), since this is also a
+-- Gated by the same shared secret as the credit-fulfilment functions in
+-- credits_setup.sql (CREDIT_FULFILL_SECRET), since this is also a
 -- no-user-JWT system call.
 --
 -- Run this first:

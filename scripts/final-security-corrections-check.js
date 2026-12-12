@@ -21,11 +21,14 @@ const f19Test = read("supabase/tests/f19_billing_security_test.sql");
 const f20Test = read("supabase/tests/f20_final_security_test.sql");
 const f21Test = read("supabase/tests/f21_admin_read_test.sql");
 const f22Test = read("supabase/tests/f22_scan_idempotency_test.sql");
+const f22Removal = read("supabase/f22_whop_removal.sql");
+const f23Test = read("supabase/tests/f23_whop_removal_test.sql");
 const freeScans = read("supabase/free_scans.sql");
 const credits = read("supabase/credits_setup.sql");
 const userBans = read("supabase/user_bans.sql");
 const agentMoney = read("supabase/agent_money.sql");
-const whop = read("supabase/whop_setup.sql");
+const manualSale = read("supabase/manual_sale_setup.sql");
+const peach = read("supabase/peach_setup.sql");
 const orderDoc = read("supabase/FINAL_MIGRATION_ORDER.md");
 
 const tests = [];
@@ -138,19 +141,31 @@ test("sensitive GET mutations are retired and Q3 cannot be enabled", () => {
 });
 
 test("payment safety defaults and amount checks are present", () => {
-  assert(server.includes("WHOP_AUTO_CREDIT_ENABLED"));
-  assert(server.includes("BINANCE_PAYMENTS_ENABLED"));
+  assert(!server.toLowerCase().includes("whop"));
+  assert(!env.toLowerCase().includes("whop"));
+  assert(!server.includes("/api/webhooks/whop"));
+  assert(!appJs.toLowerCase().includes("whop.com"));
   assert(server.includes("findRecentPendingOrder"));
   assert(server.includes("Peach payment amount mismatch"));
   assert(server.includes("idempotencyKey"));
-  assert(server.includes("create_credit_order_idempotent"));
   assert(server.includes("That sale reference was missing or invalid"));
   assert(!server.includes("${Date.now()}-${crypto.randomBytes(4).toString(\"hex\")}"));
+  assert(server.includes("BINANCE_PAYMENTS_ENABLED"));
+  assert(server.includes("create_credit_order_idempotent"));
+  assert(server.includes("credit_order_by_email"));
+  assert(credits.includes("create or replace function public.credit_order_by_email"));
+  assert(manualSale.includes("credit_order_by_email"));
+  assert(peach.includes("credit_order_by_email"));
+  assert(!manualSale.includes("whop_credit_by_email"));
+  assert(!peach.includes("whop_credit_by_email"));
+  assert(!fs.existsSync(path.join(root, "supabase/whop_setup.sql")));
+  assert(f22Removal.includes("drop function"));
+  assert(f22Removal.includes("credit_order_by_email"));
+  assert(f23Test.includes("whop_credit_by_email still exists"));
   assert(f21.includes("create_credit_order_idempotent"));
   assert(f21.includes("credit_orders_user_idempotency_idx"));
   assert(appJs.includes("getPaymentClaimKey"));
   assert(appJs.includes('clearScanRequestId("pair", sym, timeframe)'));
-  assert(env.includes("WHOP_AUTO_CREDIT_ENABLED=false"));
   assert(env.includes("BINANCE_PAYMENTS_ENABLED=false"));
   assert(!server.includes("res.status(200).json({ ok: true });\n\n  if (event?.type"));
 });
@@ -163,7 +178,9 @@ test("migration prerequisites are documented and legacy secret grants are gone",
     "agent_money.sql",
     "f20_final_security_corrections.sql",
     "f21_final_blocker_corrections.sql",
-    "f22_scan_idempotency_test.sql"
+    "f22_scan_idempotency_test.sql",
+    "f22_whop_removal.sql",
+    "f23_whop_removal_test.sql"
   ]) {
     assert(orderDoc.includes(item), `missing ${item}`);
   }
@@ -172,10 +189,10 @@ test("migration prerequisites are documented and legacy secret grants are gone",
   assert(orderSection.indexOf("low_credit_alert.sql") < orderSection.indexOf("free_scans.sql"));
   assert(f22Test.includes("f22-key-1"));
   assert(f22Test.includes("duplicate paid refund"));
+  assert(f23Test.includes("historical whop-labelled order"));
   assert(agentMoney.includes("set admin_email = excluded.admin_email"));
   assert(!agentMoney.includes("set money_secret = excluded.money_secret"));
   assert(!credits.includes("PASTE_CREDIT_FULFILL_SECRET_HERE"));
-  assert(!whop.includes("PASTE_CREDIT_FULFILL_SECRET_HERE"));
   assert(f20Test.includes("admin_adjust_credits_secure"));
   assert(f20Test.includes("Order not found"));
 });

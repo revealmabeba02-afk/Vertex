@@ -1,10 +1,10 @@
 -- Run this once in Supabase if you want Peach orders labelled "peach" in the
 -- admin Buyers list. It is optional: the Peach webhook falls back to the
--- existing whop_credit_by_email() function if this wrapper is not installed,
--- but the order would then show "whop" as the source.
+-- shared credit_order_by_email() function if this wrapper is not installed,
+-- but the order would then show "manual" as the source.
 --
--- Requires supabase/whop_setup.sql to have been run first (it creates the
--- credit_orders.source / external_id columns and whop_credit_by_email()).
+-- Requires the current supabase/credits_setup.sql (it creates the shared
+-- credit_orders.external_id/source fields and credit_order_by_email()).
 --
 -- Safe to run more than once.
 
@@ -26,7 +26,7 @@ declare
 begin
   -- The inner function performs the shared-secret check and refuses an
   -- unknown caller. The wrapper does not relax that check.
-  v_result := public.whop_credit_by_email(
+  v_result := public.credit_order_by_email(
     p_email, p_bundle, p_scans, p_amount_usd, p_external_id, p_secret
   );
 

@@ -51,6 +51,19 @@ create table if not exists public.credit_orders (
   paid_at timestamptz
 );
 
+-- Shared payment-order fields. These are not provider-specific: manual sales,
+-- bank/PayPal claims and historical rows all use the same table. Historical
+-- source values (including old rows labelled 'whop') are preserved.
+alter table public.credit_orders
+  add column if not exists external_id text;
+alter table public.credit_orders
+  add column if not exists source text not null default 'manual';
+alter table public.credit_orders
+  alter column source set default 'manual';
+create unique index if not exists credit_orders_external_id_idx
+  on public.credit_orders (external_id)
+  where external_id is not null;
+
 alter table public.credit_orders enable row level security;
 
 drop policy if exists "read own orders" on public.credit_orders;
@@ -138,6 +151,97 @@ end;
 $$;
 revoke all on function public.create_credit_order(text) from public;
 grant execute on function public.create_credit_order(text) to authenticated;
+
+-- Shared server-only fulfilment for a payment that has already been verified
+-- by a human or a trusted webhook. This is provider-neutral and idempotent:
+-- the same external payment id returns the existing order instead of crediting
+-- twice. It does not enable automatic crediting for any provider.
+create or replace function public.credit_order_by_email(
+  p_email text,
+  p_bundle text,
+  p_scans integer,
+  p_amount_usd numeric,
+  p_external_id text,
+  p_secret text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_user_id uuid;
+  v_existing public.credit_orders;
+  v_order public.credit_orders;
+begin
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from
+       (select money_secret from public.agent_config where id = 1) then
+    raise exception 'Not authorized';
+  end if;
+  if p_external_id is null or length(trim(p_external_id)) = 0 then
+    raise exception 'External payment id is required';
+  end if;
+  if p_scans is null or p_scans <= 0
+     or p_amount_usd is null or p_amount_usd <= 0
+     or p_bundle is null or length(trim(p_bundle)) = 0 then
+    raise exception 'Invalid credit amount';
+  end if;
+
+  select * into v_existing
+  from public.credit_orders
+  where external_id = p_external_id;
+  if found then
+    return jsonb_build_object(
+      'already_processed', true,
+      'order_id', v_existing.id
+    );
+  end if;
+
+  select id into v_user_id
+  from auth.users
+  where lower(email) = lower(p_email)
+  limit 1;
+  if v_user_id is null then
+    raise exception 'No Vertex account found for email %', p_email;
+  end if;
+
+  begin
+    insert into public.credit_orders
+      (user_id, bundle, scans, amount_usd, status, paid_at, external_id, source)
+    values
+      (v_user_id, p_bundle, p_scans, p_amount_usd, 'paid', now(), p_external_id, 'manual')
+    returning * into v_order;
+  exception when unique_violation then
+    select * into v_existing
+    from public.credit_orders
+    where external_id = p_external_id;
+    if found then
+      return jsonb_build_object(
+        'already_processed', true,
+        'order_id', v_existing.id
+      );
+    end if;
+    raise;
+  end;
+
+  insert into public.credit_balances (user_id, balance, updated_at)
+  values (v_user_id, p_scans, now())
+  on conflict (user_id) do update
+    set balance = public.credit_balances.balance + p_scans,
+        updated_at = now();
+
+  return jsonb_build_object(
+    'already_processed', false,
+    'order_id', v_order.id,
+    'user_id', v_user_id
+  );
+end;
+$$;
+revoke all on function public.credit_order_by_email(text, text, integer, numeric, text, text)
+  from public, anon, authenticated;
+grant execute on function public.credit_order_by_email(text, text, integer, numeric, text, text)
+  to anon, authenticated;
 
 -- Spends exactly one credit for the signed-in user. Raises an exception
 -- (caught server-side) if they have none left, so there is never a way to

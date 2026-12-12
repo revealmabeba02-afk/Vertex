@@ -4564,9 +4564,9 @@
   }
 
   // "Name your price" — PayPal.Me accepts a custom amount in the URL, so this
-  // needs no backend at all. (It used to create a one-off Whop checkout, which
-  // is gone.) Credits are added by hand when the payment shows up, exactly like
-  // the other PayPal and bank-transfer claims.
+  // needs no backend at all. (The legacy one-off checkout flow is gone.)
+  // Credits are added by hand when the payment shows up, exactly like the other
+  // PayPal and bank-transfer claims.
   const customAmountInput = document.getElementById("custom-amount-input");
   const customAmountBtn = document.getElementById("custom-amount-btn");
   const customAmountHint = document.getElementById("custom-amount-hint");
