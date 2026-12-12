@@ -6,6 +6,11 @@
 -- Once those are used, scanning falls back to paid credit balance exactly
 -- as before. Free scans never touch credit_balances, so they can't be
 -- "spent" by buying more — they're just a daily allowance on top.
+--
+-- Every successful use_scan() creates one row in scan_charge_log and returns
+-- its charge_id. Failed scans are refunded against that exact charge by
+-- public.refund_scan_secure() in f19_billing_security.sql. There is no
+-- client-callable refund_scan() here.
 
 create table if not exists public.free_scan_log (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -20,16 +25,41 @@ alter table public.free_scan_log enable row level security;
 -- REST access, so RLS being on with no policies is the safe default (deny
 -- all direct access).
 
+create table if not exists public.scan_charge_log (
+  charge_id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  source text not null check (source in ('free', 'paid')),
+  charged_on date not null default current_date,
+  status text not null default 'pending' check (status in ('pending', 'completed', 'refunded')),
+  request_key text,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  refunded_at timestamptz
+);
+alter table public.scan_charge_log
+  add column if not exists request_key text;
+
+alter table public.scan_charge_log enable row level security;
+revoke all on public.scan_charge_log from public, anon, authenticated;
+create index if not exists scan_charge_log_pending_idx
+  on public.scan_charge_log (status, created_at);
+create index if not exists scan_charge_log_user_idx
+  on public.scan_charge_log (user_id, created_at);
+create unique index if not exists scan_charge_log_request_idx
+  on public.scan_charge_log (user_id, request_key)
+  where request_key is not null;
+
 -- Spends one scan for the signed-in user: today's free allowance first (2 a
 -- day), then falls back to their paid credit balance. Raises an exception
--- (caught server-side, same as the old spend_credit) only when both are
--- exhausted, so there's never a way to scan into a negative balance even
--- with two requests at once — Postgres serializes the row locks here.
-create or replace function public.use_scan()
+-- (caught server-side) only when both are exhausted, so there's never a way
+-- to scan into a negative balance even with two requests at once — Postgres
+-- serializes the row locks here. Returns the charge_id used by the refund
+-- path.
+create or replace function public.use_scan(p_request_key text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_free_count integer;
@@ -37,6 +67,8 @@ declare
   v_low_sent boolean;
   v_new_balance integer;
   v_low_alert boolean := false;
+  v_charge_id uuid;
+  v_existing public.scan_charge_log;
   v_free_limit constant integer := 2;
   v_low_threshold constant integer := 2;
 begin
@@ -46,6 +78,33 @@ begin
 
   if exists (select 1 from public.user_bans where user_id = auth.uid()) then
     raise exception 'Account suspended';
+  end if;
+
+  -- A retry of the same request within 30 seconds reuses its charge instead
+  -- of charging twice. A refunded request is allowed to start a new charge.
+  if p_request_key is not null then
+    select * into v_existing
+    from public.scan_charge_log
+    where user_id = auth.uid()
+      and request_key = p_request_key
+      and created_at > now() - interval '30 seconds'
+    order by created_at desc
+    limit 1
+    for update;
+
+    if found then
+      if v_existing.status = 'refunded' then
+        update public.scan_charge_log
+          set request_key = null
+          where charge_id = v_existing.charge_id;
+      else
+        return jsonb_build_object(
+          'source', v_existing.source,
+          'charge_id', v_existing.charge_id,
+          'replayed', true
+        );
+      end if;
+    end if;
   end if;
 
   insert into public.free_scan_log (user_id, scan_date, count)
@@ -61,16 +120,27 @@ begin
     update public.free_scan_log
       set count = count + 1
       where user_id = auth.uid() and scan_date = current_date;
-    return jsonb_build_object('source', 'free', 'free_remaining', v_free_limit - v_free_count - 1);
+
+    insert into public.scan_charge_log (user_id, source, charged_on, request_key)
+    values (auth.uid(), 'free', current_date, p_request_key)
+    returning charge_id into v_charge_id;
+
+    return jsonb_build_object(
+      'source', 'free',
+      'free_remaining', v_free_limit - v_free_count - 1,
+      'charge_id', v_charge_id
+    );
   end if;
 
-  -- Free scans used up for today — fall back to paid credits, same logic
-  -- spend_credit() used to do on its own.
+  -- Free scans used up for today — fall back to paid credits.
   insert into public.credit_balances (user_id, balance)
   values (auth.uid(), 0)
   on conflict (user_id) do nothing;
 
-  select balance, low_alert_sent into v_balance, v_low_sent from public.credit_balances where user_id = auth.uid() for update;
+  select balance, low_alert_sent into v_balance, v_low_sent
+  from public.credit_balances
+  where user_id = auth.uid()
+  for update;
 
   if v_balance is null or v_balance <= 0 then
     raise exception 'No credits left';
@@ -85,43 +155,20 @@ begin
         updated_at = now()
     where user_id = auth.uid();
 
-  return jsonb_build_object('source', 'paid', 'balance', v_new_balance, 'low_credit_alert', v_low_alert);
+  insert into public.scan_charge_log (user_id, source, charged_on, request_key)
+  values (auth.uid(), 'paid', current_date, p_request_key)
+  returning charge_id into v_charge_id;
+
+  return jsonb_build_object(
+    'source', 'paid',
+    'balance', v_new_balance,
+    'low_credit_alert', v_low_alert,
+    'charge_id', v_charge_id
+  );
 end;
 $$;
-revoke all on function public.use_scan() from public;
-grant execute on function public.use_scan() to authenticated;
-
--- Undoes whatever use_scan() did, for a scan that was charged but then
--- failed (provider error) — so a failed scan never costs the user a free
--- scan or a paid credit. p_source is whatever use_scan() returned.
-create or replace function public.refund_scan(p_source text)
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if auth.uid() is null then
-    raise exception 'Not authenticated';
-  end if;
-
-  if p_source = 'free' then
-    update public.free_scan_log
-      set count = greatest(count - 1, 0)
-      where user_id = auth.uid() and scan_date = current_date;
-  else
-    insert into public.credit_balances (user_id, balance)
-    values (auth.uid(), 0)
-    on conflict (user_id) do nothing;
-
-    update public.credit_balances
-      set balance = balance + 1, updated_at = now()
-      where user_id = auth.uid();
-  end if;
-end;
-$$;
-revoke all on function public.refund_scan(text) from public;
-grant execute on function public.refund_scan(text) to authenticated;
+revoke all on function public.use_scan(text) from public;
+grant execute on function public.use_scan(text) to authenticated;
 
 -- How many free scans the signed-in user has left today, for the credits
 -- page to display (resets at midnight UTC, same logic as use_scan()).
@@ -129,7 +176,7 @@ create or replace function public.free_scans_remaining()
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_free_count integer;

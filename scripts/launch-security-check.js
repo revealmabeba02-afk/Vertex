@@ -79,8 +79,8 @@ test("scan charging is fail-closed and not tied to Binance", () => {
   assert(server.includes("const BINANCE_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET)"));
   assert(server.includes("const CREDITS_READY = Boolean(CREDIT_FULFILL_SECRET)"));
   assert(!server.includes("CREDITS_READY && !isAdminRequest(req)"));
-  assert(server.includes("if (!BINANCE_READY || !CREDITS_READY || !SUPABASE_READY) return;"));
-  assert(server.includes("if (BINANCE_READY && CREDITS_READY && SUPABASE_READY)"));
+  assert(server.includes("if (!BINANCE_PAYMENTS_ENABLED || !BINANCE_READY || !CREDITS_READY || !SUPABASE_READY) return;"));
+  assert(server.includes("if (BINANCE_PAYMENTS_ENABLED && BINANCE_READY && CREDITS_READY && SUPABASE_READY)"));
 });
 
 test("large admin uploads require the PIN before multer parses them", () => {

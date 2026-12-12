@@ -55,8 +55,10 @@ begin
   );
 end;
 $$;
-revoke all on function public.admin_set_user_banned(text, boolean, text) from public, anon;
-grant execute on function public.admin_set_user_banned(text, boolean, text) to authenticated;
+-- F-20: this email-only function is historical. Clients use the
+-- server-secret admin_set_user_banned_secure() wrapper instead.
+revoke all on function public.admin_set_user_banned(text, boolean, text)
+  from public, anon, authenticated;
 
 -- admin_list_users() (admin_setup.sql) already lists everyone; this adds the
 -- banned flag to that same listing so the admin page can show it without a

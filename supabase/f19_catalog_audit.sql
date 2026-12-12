@@ -51,7 +51,20 @@ where n.nspname = 'public'
     'admin_list_support_messages',
     'admin_list_feedback',
     'create_support_message',
-    'create_feedback_message'
+    'create_feedback_message',
+    'admin_mark_order_paid',
+    'admin_mark_order_paid_secure',
+    'admin_adjust_credits',
+    'admin_adjust_credits_secure',
+    'admin_set_user_banned',
+    'admin_set_user_banned_secure',
+    'admin_set_q3_insight',
+    'billing_secret_ok',
+    'refund_scan',
+    'refund_credit',
+    'refund_scan_secure',
+    'mark_scan_charge_completed',
+    'recover_orphaned_scan_charges'
   )
 order by p.proname, p.oid::regprocedure::text;
 
@@ -101,7 +114,7 @@ select
 from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
-  and c.relname in ('support_messages', 'feedback_messages', 'support_config', 'support_security_audit')
+  and c.relname in ('support_messages', 'feedback_messages', 'support_config', 'support_security_audit', 'scan_charge_log')
 order by c.relname;
 
 -- 7. Column privileges for the private suggestion column.

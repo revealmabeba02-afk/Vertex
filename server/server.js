@@ -39,6 +39,12 @@ function signAdminPinToken(expiresAt) {
 }
 
 function requireAdminPin(req, res, next) {
+  // Two independent browser gates: the hidden entry cookie and the PIN.
+  // The admin email/session is still checked by the individual routes that
+  // need it. Fail closed if either gate is not configured.
+  if (!adminEntryOpen(req)) {
+    return res.status(401).json({ error: "Open /admin through the private entry link first." });
+  }
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
@@ -78,7 +84,7 @@ const ADMIN_ENTRY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function signEntryToken(expiresAt) {
   const hmac = crypto
-    .createHmac("sha256", (ADMIN_PIN || "no-pin-set") + ":entry")
+    .createHmac("sha256", `${ADMIN_ENTRY_KEY}:${ADMIN_PIN || "no-pin-set"}:entry`)
     .update(String(expiresAt))
     .digest("hex");
   return `${expiresAt}.${hmac}`;
@@ -516,6 +522,10 @@ const CREDIT_FULFILL_SECRET = (process.env.CREDIT_FULFILL_SECRET || "").trim();
 // unavailable. Do not tie scan charging to Binance: missing Binance keys must
 // never turn every signed-in scan into a free scan.
 const BINANCE_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET);
+// The Binance poller is now opt-in: it cannot persist a transaction ID, so it
+// must not auto-credit until that is fixed. Bank/PayPal/manual paths remain.
+const BINANCE_PAYMENTS_ENABLED =
+  (process.env.BINANCE_PAYMENTS_ENABLED || "false").trim().toLowerCase() === "true";
 const CREDITS_READY = Boolean(CREDIT_FULFILL_SECRET);
 if (!CREDIT_FULFILL_SECRET) {
   console.warn(
@@ -657,6 +667,10 @@ if (!CREDITS_READY) {
 const WHOP_WEBHOOK_SECRET = (process.env.WHOP_WEBHOOK_SECRET || "").trim();
 const WHOP_API_KEY = (process.env.WHOP_API_KEY || "").trim();
 const WHOP_READY = Boolean(WHOP_WEBHOOK_SECRET);
+// Whop's payload field names/units are unconfirmed. Keep automatic crediting
+// off unless the owner explicitly enables it after a real payment test.
+const WHOP_AUTO_CREDIT_ENABLED =
+  (process.env.WHOP_AUTO_CREDIT_ENABLED || "false").trim().toLowerCase() === "true";
 
 const YOCO_CHECKOUT_LINKS = {
   quick: (process.env.YOCO_CHECKOUT_QUICK || "").trim(),
@@ -772,8 +786,11 @@ function extractWhopPaymentFields(data) {
   const amountRaw =
     data?.final_amount ?? data?.amount ?? data?.subtotal ?? data?.total ?? null;
   const amount = amountRaw !== null ? Number(amountRaw) : null;
+  const currency = String(
+    data?.currency || data?.currency_code || data?.payment?.currency || ""
+  ).trim().toUpperCase();
   const id = data?.id || data?.payment_id || null;
-  return { email, amount, id };
+  return { email, amount, currency, id };
 }
 
 // --- Support AI triage -----------------------------------------------------
@@ -869,19 +886,13 @@ async function aiTriageSupportMessage(message, isAdmin) {
 // from the admin panel.
 const Q2_AUTO_SEND_ENABLED = false;
 
-// "Q3" — "Ask about this scan". Off by default. Q3 only ever explains a scan
-// result the server itself already produced for that user, and nothing else —
-// it has no access to other pairs, other users' data, or general trading
-// advice, specifically to keep this out of "is this a good trade"
-// financial-advice territory. Read fresh each time, same fail-closed pattern.
+// "Q3" — "Ask about this scan". Disabled by policy until ownership, quota and
+// rate-limit controls are implemented and approved. The server does not read
+// the legacy DB flag at all; the admin setter is revoked by F-20.
+const Q3_FEATURE_ENABLED = false;
+
 async function getQ3Insight() {
-  try {
-    const result = await supabaseRpc("get_q3_insight", {}, SUPABASE_ANON_KEY);
-    return result === true;
-  } catch (err) {
-    console.error("Q3 insight read failed:", err.message);
-    return false; // fail closed
-  }
+  return Q3_FEATURE_ENABLED;
 }
 
 const Q3_AI_MODEL = (process.env.Q3_AI_MODEL || SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
@@ -1016,36 +1027,56 @@ app.post("/api/webhooks/whop", express.raw({ type: "application/json", limit: "1
     return res.status(400).json({ error: "Invalid JSON." });
   }
 
-  // Logged regardless of outcome — this is what lets us confirm/adjust the
+  // Logged regardless of outcome - this is what lets us confirm/adjust the
   // field names in extractWhopPaymentFields() against a real payment.
   console.log("Whop webhook received:", JSON.stringify(event).slice(0, 2000));
 
-  // Acknowledge immediately; do the actual crediting after. Whop only cares
-  // about getting a 2xx within 5 seconds.
-  res.status(200).json({ ok: true });
-
-  if (event?.type !== "payment.succeeded") return;
-  if (!SUPABASE_READY || !WHOP_READY) return;
+  if (event?.type !== "payment.succeeded") {
+    return res.status(200).json({ ok: true, ignored: true });
+  }
+  if (!SUPABASE_READY || !WHOP_READY) {
+    return res.status(503).json({ error: "Whop crediting is not configured." });
+  }
+  if (!WHOP_AUTO_CREDIT_ENABLED) {
+    notify({
+      title: "Whop payment needs manual review",
+      text: [
+        "A signed Whop payment succeeded, but automatic Whop crediting is disabled.",
+        "Check the Whop dashboard and credit the buyer manually. Do not rely on this webhook.",
+        SELF_URL + "/admin"
+      ].join("\n")
+    }).catch(() => {});
+    return res.status(200).json({ ok: true, manual: true });
+  }
+  if (!CREDIT_FULFILL_SECRET) {
+    return res.status(503).json({ error: "Credit fulfilment secret is not configured." });
+  }
 
   try {
-    const { email, amount, id } = extractWhopPaymentFields(event.data || {});
-    if (!email || amount === null || !id) {
-      console.error("Whop webhook: could not extract email/amount/id from payload.", { email: Boolean(email), amount, id });
-      return;
+    const { email, amount, currency, id } = extractWhopPaymentFields(event.data || {});
+    if (!email || !Number.isFinite(amount) || !id) {
+      notify({
+        title: "Whop payment could not be parsed",
+        text: "A signed Whop payment arrived but email/amount/id was unreadable. Check Whop manually."
+      }).catch(() => {});
+      return res.status(422).json({ error: "Unrecognized Whop payload." });
+    }
+    if (currency && currency !== "USD") {
+      notify({
+        title: "Whop payment not in USD",
+        text: "A Whop payment arrived in " + currency + "; automatic crediting is refused. Check it manually."
+      }).catch(() => {});
+      return res.status(422).json({ error: "Only USD Whop payments are supported." });
     }
 
     if (Math.abs(amount - BROKER_ACCESS_PRICE_USD) < 0.02) {
-      try {
-        const grantResult = await supabaseRpc(
-          "grant_broker_access_by_email",
-          { p_email: email, p_amount_usd: amount, p_external_id: String(id), p_secret: CREDIT_FULFILL_SECRET },
-          SUPABASE_ANON_KEY
-        );
-        console.log("Whop webhook: broker access granted", grantResult);
-      } catch (err) {
-        console.error("Whop webhook: broker access grant failed:", err.message);
-      }
-      return;
+      const grantResult = await supabaseRpc(
+        "grant_broker_access_by_email",
+        { p_email: email, p_amount_usd: amount, p_external_id: String(id), p_secret: CREDIT_FULFILL_SECRET },
+        SUPABASE_ANON_KEY
+      );
+      console.log("Whop webhook: broker access granted", grantResult);
+      return res.status(200).json({ ok: true, broker: true });
     }
 
     const bundle = bundleByAmount(amount);
@@ -1055,15 +1086,17 @@ app.post("/api/webhooks/whop", express.raw({ type: "application/json", limit: "1
       p_scans = bundle.scans;
       p_amount_usd = bundle.amount;
     } else if (amount >= CUSTOM_MIN_AMOUNT) {
-      // Doesn't match a fixed bundle's price — treat it as a custom-amount
-      // purchase and credit scans at the same rate used to sell it.
       p_bundle = "custom";
       p_scans = scansForCustomAmount(amount);
       p_amount_usd = amount;
     } else {
-      console.error(`Whop webhook: paid amount $${amount} doesn't match any known bundle.`);
-      return;
+      notify({
+        title: "Whop payment amount not recognized",
+        text: "A signed Whop payment for $" + amount + " did not match a bundle. Check it manually."
+      }).catch(() => {});
+      return res.status(422).json({ error: "Unknown Whop amount." });
     }
+
     const result = await supabaseRpc(
       "whop_credit_by_email",
       {
@@ -1077,11 +1110,12 @@ app.post("/api/webhooks/whop", express.raw({ type: "application/json", limit: "1
       SUPABASE_ANON_KEY
     );
     console.log("Whop webhook: credited", result);
+    if (result?.already_processed) {
+      return res.status(200).json({ ok: true, duplicate: true });
+    }
     sendReceiptEmail(email, p_bundle, p_scans, p_amount_usd).catch(() => {});
 
-    // Real money just changed hands — if this buyer was referred by someone
-    // and hasn't triggered a reward yet, pay the referrer now. Best-effort:
-    // never block or fail the purchase over this.
+    // Best-effort referral reward; never block a successful credit on it.
     try {
       const rewardResult = await supabaseRpc(
         "reward_referral_on_purchase",
@@ -1092,8 +1126,15 @@ app.post("/api/webhooks/whop", express.raw({ type: "application/json", limit: "1
     } catch (refErr) {
       console.error("Referral reward check failed:", refErr.message);
     }
+
+    return res.status(200).json({ ok: true, credited: true });
   } catch (err) {
     console.error("Whop webhook: crediting failed:", err.message);
+    notify({
+      title: "Whop payment credit failed",
+      text: "A signed Whop payment could not be credited. Whop will retry; check the logs and Whop dashboard."
+    }).catch(() => {});
+    return res.status(500).json({ error: "Whop credit failed." });
   }
 });
 
@@ -1168,6 +1209,21 @@ app.post("/api/webhooks/peach", express.raw({ type: "application/json", limit: "
           paidAmount ? `Paid: ${paidCurrency} ${paidAmount.toFixed(2)}` : "",
           "Check the Peach dashboard and credit the buyer manually."
         ].filter(Boolean).join("\n")
+      }).catch(() => {});
+      return res.json({ ok: true, manual: true });
+    }
+
+    const expectedZar = PEACH_ZAR[bundleKey];
+    if (!Number.isFinite(paidAmount) || paidCurrency !== "ZAR" ||
+        Math.abs(paidAmount - expectedZar) > 0.01) {
+      notify({
+        title: "Peach payment amount mismatch",
+        text: [
+          "A Peach payment completed but did not match the expected bundle price.",
+          `Expected: ZAR ${Number(expectedZar).toFixed(2)}`,
+          `Paid: ${paidCurrency} ${Number.isFinite(paidAmount) ? paidAmount.toFixed(2) : "unknown"}`,
+          "No credits were added. Check the Peach dashboard and credit manually."
+        ].join("\n")
       }).catch(() => {});
       return res.json({ ok: true, manual: true });
     }
@@ -1249,6 +1305,17 @@ app.use((req, res, next) => {
     res.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
   }
   next();
+});
+
+// The PIN and hidden-entry gates apply to every admin API route, including
+// reads and routes that do their own admin-email check. Unlock/enter and the
+// external YouTube OAuth callback are the only exceptions.
+app.use("/api/admin", (req, res, next) => {
+  const p = req.path;
+  if (p === "/unlock" || p === "/enter" || p === "/youtube/callback") {
+    return next();
+  }
+  return requireAdminPin(req, res, next);
 });
 
 // --- Pages ---------------------------------------------------------------
@@ -1981,20 +2048,13 @@ const { uploadVideo: uploadToYoutube } = require("./video/youtubeUpload");
 // No-parameter version for a plain link that can't get mangled by a
 // messaging app trimming a URL at its "&" characters — fixed demo numbers,
 // just proves the generate-and-upload pipeline itself works end to end.
-app.get("/api/admin/videos/demo-post", async (req, res) => {
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
-    return res.status(401).send("Unlock /admin with the PIN first, then try this link again.");
-  }
-  req.query = { pair: "XAUUSD", direction: "BUY", entry: "3640", sl: "3630", tp: "3660" };
-  return quickPostHandler(req, res);
+app.get("/api/admin/videos/demo-post", (req, res) => {
+  return res.status(410).send("This GET action is retired. Use the authenticated admin video form.");
 });
 
-// One-click version of the route below for when typing into a form isn't
-// convenient — same PIN gate, just reads from the URL's query string and
-// always uploads straight to YouTube. Example:
-// /api/admin/videos/quick-post?pair=XAUUSD&direction=BUY&entry=3640&sl=3630&tp=3660
-app.get("/api/admin/videos/quick-post", quickPostHandler);
-
+app.get("/api/admin/videos/quick-post", (req, res) => {
+  return res.status(410).send("This GET action is retired. Use the authenticated admin video form.");
+});
 async function quickPostHandler(req, res) {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).send("Unlock /admin with the PIN first, then try this link again.");
@@ -2484,12 +2544,9 @@ app.post("/api/admin/image-self-test", requireAdminPin, upload.single("chart"), 
 // Runs one real pair scan with no login and no credit spent, so the read can
 // be inspected (and screenshotted) without touching anyone's balance. Costs one
 // FXSynapse call. Read-only: nothing is charged, refunded or written to history.
-app.get("/api/admin/pair-check", async (req, res) => {
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
-    return res.status(401).json({ error: "Unlock /admin with the PIN first." });
-  }
-  const symbol = String(req.query?.symbol || "XAUUSD").trim().toUpperCase();
-  const timeframe = String(req.query?.timeframe || "H4").trim().toUpperCase();
+app.post("/api/admin/pair-check", async (req, res) => {
+  const symbol = String(req.body?.symbol || req.query?.symbol || "XAUUSD").trim().toUpperCase();
+  const timeframe = String(req.body?.timeframe || req.query?.timeframe || "H4").trim().toUpperCase();
   if (!isValidTimeframe(timeframe)) {
     return res.status(400).json({ error: "Pick a valid timeframe (M1, M5, M15, M30, H1, H4, D1, W1)." });
   }
@@ -2906,25 +2963,77 @@ function logAdminAction(token, action, detail) {
   });
 }
 
-// Best-effort refund: a failed scan should never cost a credit, but if the
-// refund call itself fails, we log it rather than blocking the error
-// response the user is already waiting on.
-async function refundIfSpent(user, source) {
+// Stable per-request key for the 30-second charge dedupe. The client is not
+// required to send anything; a retried identical request reuses the charge.
+function scanRequestKey(...parts) {
+  // The 30-second bucket matches the database replay window and prevents the
+  // unique request-key index from blocking a legitimate repeat scan later.
+  const bucket = Math.floor(Date.now() / 30000);
+  return crypto.createHash("sha256").update(parts.concat(bucket).join("|")).digest("hex").slice(0, 40);
+}
+
+// Mark a charge consumed only after the result exists. A completed charge
+// cannot be refunded later.
+async function markScanChargeCompleted(chargeId) {
+  if (!chargeId || !CREDIT_FULFILL_SECRET) return null;
+  try {
+    return await supabaseRpc(
+      "mark_scan_charge_completed",
+      { p_charge_id: chargeId, p_secret: CREDIT_FULFILL_SECRET },
+      SUPABASE_ANON_KEY
+    );
+  } catch (err) {
+    console.error("Could not mark scan charge complete:", err.message);
+    return null;
+  }
+}
+
+// Best-effort refund against the exact charge. The database function is
+// idempotent and refuses completed/refunded charges, so a retry cannot mint.
+async function refundIfSpent(user, source, chargeId) {
   if (!source || source === "admin") return;
-  if (!user?.id || !CREDIT_FULFILL_SECRET) {
-    console.error("Scan refund skipped: missing user id or CREDIT_FULFILL_SECRET.");
+  if (!user?.id || !chargeId || !CREDIT_FULFILL_SECRET) {
+    console.error("Scan refund skipped: missing user id, charge id or CREDIT_FULFILL_SECRET.");
+    notify({
+      title: "Scan refund needs attention",
+      text: "A failed scan could not be refunded automatically because the charge id or credit secret is missing. Reconcile the account manually."
+    }).catch(() => {});
     return;
   }
   try {
-    // F-19 billing hardening: refund_scan() is revoked from clients because it
-    // could mint credits. The server calls the secret-gated wrapper instead.
+    // The old refund_scan() RPC is revoked from clients. This is the only
+    // per-charge, secret-gated refund path.
     await supabaseRpc(
       "refund_scan_secure",
-      { p_user_id: user.id, p_source: source, p_secret: CREDIT_FULFILL_SECRET },
+      { p_charge_id: chargeId, p_user_id: user.id, p_secret: CREDIT_FULFILL_SECRET },
       SUPABASE_ANON_KEY
     );
   } catch (err) {
     console.error("Scan refund failed:", err.message);
+    notify({
+      title: "Scan refund failed",
+      text: "A failed scan could not be refunded automatically. Reconcile the account manually; the charge id is in the server log."
+    }).catch(() => {});
+  }
+}
+
+async function recoverOrphanedScanCharges() {
+  if (!CREDIT_FULFILL_SECRET) return;
+  try {
+    const count = await supabaseRpc(
+      "recover_orphaned_scan_charges",
+      { p_secret: CREDIT_FULFILL_SECRET, p_minutes: 30 },
+      SUPABASE_ANON_KEY
+    );
+    if (Number(count) > 0) {
+      console.log(`Recovered ${count} orphaned scan charge(s) after startup.`);
+      notify({
+        title: "Orphaned scan charges recovered",
+        text: `${count} pending scan charge(s) older than 30 minutes were refunded after a restart.`
+      }).catch(() => {});
+    }
+  } catch (err) {
+    console.error("Orphaned scan charge recovery failed:", err.message);
   }
 }
 
@@ -3105,6 +3214,34 @@ app.post("/api/credits/peach-link", requireUser, async (req, res) => {
   }
 });
 
+// Reuse a recent pending order instead of creating duplicate claims on every
+// click. RLS ensures the user can only see their own orders.
+async function findRecentPendingOrder(user, bundle, minutes = 10) {
+  if (!user?.id || !user?.token || !bundle) return null;
+  const since = new Date(Date.now() - minutes * 60 * 1000).toISOString();
+  const url =
+    `${SUPABASE_URL}/rest/v1/credit_orders?select=*` +
+    `&user_id=eq.${encodeURIComponent(user.id)}` +
+    `&bundle=eq.${encodeURIComponent(bundle)}` +
+    `&status=eq.pending` +
+    `&created_at=gte.${encodeURIComponent(since)}` +
+    `&order=created_at.desc&limit=1`;
+  try {
+    const r = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${user.token}`
+      },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return Array.isArray(rows) && rows[0] ? rows[0] : null;
+  } catch {
+    return null;
+  }
+}
+
 app.post("/api/credits/order", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if (!CREDITS_READY) return res.status(503).json({ error: "Buying credits is not set up on this server yet." });
@@ -3115,7 +3252,10 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
   }
 
   try {
-    const order = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+    let order = await findRecentPendingOrder(req.user, bundle);
+    if (!order) {
+      order = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+    }
     const amount = Number(order.amount_usd);
     res.json({
       order,
@@ -3158,10 +3298,13 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
   // Postgres, not the client, so the buyer cannot edit the price.
   let claimOrder = null;
   if (bundle) {
-    try {
-      claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
-    } catch (err) {
-      console.error("PayPal claim order failed:", err.message);
+    claimOrder = await findRecentPendingOrder(req.user, bundle);
+    if (!claimOrder) {
+      try {
+        claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+      } catch (err) {
+        console.error("PayPal claim order failed:", err.message);
+      }
     }
   }
   const orderRef = (claimOrder && claimOrder.id) || orderId || "";
@@ -3231,11 +3374,13 @@ app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
   }
   const note = String(req.body?.note || "").trim().slice(0, 300);
   const shownAmount = Number(req.body?.amount);
-  let claimOrder = null;
-  try {
-    claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
-  } catch (err) {
-    console.error("Bank claim order failed:", err.message);
+  let claimOrder = await findRecentPendingOrder(req.user, bundle);
+  if (!claimOrder) {
+    try {
+      claimOrder = await supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+    } catch (err) {
+      console.error("Bank claim order failed:", err.message);
+    }
   }
   const orderRef = (claimOrder && claimOrder.id) || "";
   const orderAmount =
@@ -3358,7 +3503,7 @@ async function fetchRecentBinancePayTransactions() {
 }
 
 async function pollBinancePayments() {
-  if (!BINANCE_READY || !CREDITS_READY || !SUPABASE_READY) return;
+  if (!BINANCE_PAYMENTS_ENABLED || !BINANCE_READY || !CREDITS_READY || !SUPABASE_READY) return;
   try {
     const pendingOrders = await supabaseRpc(
       "list_pending_orders",
@@ -3399,12 +3544,12 @@ async function pollBinancePayments() {
   }
 }
 
-if (BINANCE_READY && CREDITS_READY && SUPABASE_READY) {
+if (BINANCE_PAYMENTS_ENABLED && BINANCE_READY && CREDITS_READY && SUPABASE_READY) {
   const POLL_MS = Number(process.env.CREDIT_POLL_INTERVAL_MS) || 20000;
   setInterval(pollBinancePayments, POLL_MS);
   console.log(`Binance Pay poller running every ${Math.round(POLL_MS / 1000)}s.`);
 } else {
-  console.log("Binance Pay poller: off (missing Binance keys or credit secret).");
+  console.log("Binance Pay poller: off (requires BINANCE_PAYMENTS_ENABLED=true and all keys).");
 }
 
 app.get("/api/history", requireUser, async (req, res) => {
@@ -4465,8 +4610,15 @@ app.post("/api/admin/credits/adjust", requireUser, async (req, res) => {
   if (!email || !Number.isInteger(delta) || delta === 0) {
     return res.status(400).json({ error: "Email and a non-zero whole-number delta are required." });
   }
+  if (!CREDIT_FULFILL_SECRET) {
+    return res.status(503).json({ error: "Credit adjustment is not configured." });
+  }
   try {
-    const rows = await supabaseRpc("admin_adjust_credits", { p_email: email, p_delta: delta, p_reason: reason || null }, req.user.token);
+    const rows = await supabaseRpc(
+      "admin_adjust_credits_secure",
+      { p_email: email, p_delta: delta, p_reason: reason || null, p_secret: CREDIT_FULFILL_SECRET },
+      req.user.token
+    );
     const result = Array.isArray(rows) && rows[0] ? rows[0] : null;
     res.json({ ok: true, newBalance: result ? result.new_balance : null });
   } catch (err) {
@@ -4490,8 +4642,15 @@ app.post("/api/admin/users/ban", requireUser, async (req, res) => {
   const banned = !!req.body?.banned;
   const reason = String(req.body?.reason || "").trim().slice(0, 300);
   if (!email) return res.status(400).json({ error: "Email is required." });
+  if (!CREDIT_FULFILL_SECRET) {
+    return res.status(503).json({ error: "User moderation is not configured." });
+  }
   try {
-    await supabaseRpc("admin_set_user_banned", { p_email: email, p_banned: banned, p_reason: reason || null }, req.user.token);
+    await supabaseRpc(
+      "admin_set_user_banned_secure",
+      { p_email: email, p_banned: banned, p_reason: reason || null, p_secret: CREDIT_FULFILL_SECRET },
+      req.user.token
+    );
     res.json({ ok: true });
   } catch (err) {
     console.error("Admin ban user error:", err.message);
@@ -4539,7 +4698,11 @@ app.post("/api/admin/record-sale", requireUser, async (req, res) => {
   const bundle = CREDIT_BUNDLES[bundleKey];
   if (!email || !bundle) return res.status(400).json({ error: "Enter the buyer’s email and pick a pack." });
 
-  const externalId = `manual-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const suppliedKey = String(req.body?.idempotencyKey || "").trim();
+  const idempotencyKey = /^[A-Za-z0-9_-]{8,80}$/.test(suppliedKey)
+    ? suppliedKey
+    : `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  const externalId = `manual-${idempotencyKey}`;
   const params = {
     p_email: email,
     p_bundle: bundleKey,
@@ -4558,18 +4721,23 @@ app.post("/api/admin/record-sale", requireUser, async (req, res) => {
       credited = await supabaseRpc("whop_credit_by_email", params, SUPABASE_ANON_KEY);
     }
 
-    notify({
-      title: "Manual sale recorded",
-      text: [
-        `${email} — ${bundle.label} (${bundle.scans} scans).`,
-        note ? `Reference: ${note}` : "",
-        "Credits were added and the order is in Buyers."
-      ].filter(Boolean).join("\n")
-    }).catch(() => {});
-
+    const duplicate = Boolean(credited && credited.already_processed);
+    if (!duplicate) {
+      notify({
+        title: "Manual sale recorded",
+        text: [
+          `${email} — ${bundle.label} (${bundle.scans} scans).`,
+          note ? `Reference: ${note}` : "",
+          "Credits were added and the order is in Buyers."
+        ].filter(Boolean).join("\n")
+      }).catch(() => {});
+    }
     res.json({
       ok: true,
-      message: `Recorded ${bundle.label} for ${email}. ${bundle.scans} credits added.`,
+      duplicate,
+      message: duplicate
+        ? `That sale was already recorded for ${email}; no credits were added twice.`
+        : `Recorded ${bundle.label} for ${email}. ${bundle.scans} credits added.`,
       order: credited
     });
   } catch (err) {
@@ -4623,8 +4791,15 @@ app.post("/api/admin/orders/:id/mark-paid", requireUser, async (req, res) => {
   if (!adminPinCookieIsValid(req.headers.cookie)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
+  if (!CREDIT_FULFILL_SECRET) {
+    return res.status(503).json({ error: "Order crediting is not configured." });
+  }
   try {
-    const rows = await supabaseRpc("admin_mark_order_paid", { p_order_id: req.params.id }, req.user.token);
+    const rows = await supabaseRpc(
+      "admin_mark_order_paid_secure",
+      { p_order_id: req.params.id, p_secret: CREDIT_FULFILL_SECRET },
+      req.user.token
+    );
     const order = Array.isArray(rows) && rows[0] ? rows[0] : null;
     if (order && order.email) {
       sendReceiptEmail(order.email, order.bundle, order.scans, order.amount_usd).catch(() => {});
@@ -4664,9 +4839,18 @@ async function checkScanProvider() {
 }
 
 async function checkPaymentsConfigured() {
-  if (WHOP_READY) return { ok: true, detail: "Whop webhook is configured (primary route)." };
+  if (WHOP_READY) {
+    return {
+      ok: true,
+      detail: WHOP_AUTO_CREDIT_ENABLED
+        ? "Whop webhook is configured with automatic crediting enabled."
+        : "Whop webhook is configured; automatic crediting is OFF for manual review."
+    };
+  }
   if (!CREDITS_READY) return { ok: false, detail: "CREDIT_FULFILL_SECRET is missing, and WHOP_WEBHOOK_SECRET is not set." };
-  if (!BINANCE_READY) return { ok: true, detail: "Credit secret is set; bank/PayPal manual credits are active. Binance poller is off." };
+  if (!BINANCE_PAYMENTS_ENABLED || !BINANCE_READY) {
+    return { ok: true, detail: "Credit secret is set; bank/PayPal manual credits are active. Binance auto-credit is off." };
+  }
   return { ok: true, detail: "Binance keys and fulfill secret are set." };
 }
 
@@ -5206,13 +5390,7 @@ app.get("/api/admin/q3", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  try {
-    const enabled = await getQ3Insight();
-    res.json({ enabled });
-  } catch (err) {
-    console.error("Q3 status read error:", err.message);
-    res.status(502).json({ error: "Could not read Q3 status." });
-  }
+  res.json({ enabled: false, retired: true });
 });
 
 // --- Q2 Chat — talk to Q2 directly, in one place --------------------------
@@ -5303,18 +5481,15 @@ app.post("/api/admin/q2/chat", requireUser, async (req, res) => {
   }
 });
 
-app.post("/api/admin/q3", requireUser, async (req, res) => {
+app.post("/api/admin/q3", requireUser, (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  try {
-    const enabled = await supabaseRpc("admin_set_q3_insight", { p_enabled: req.body?.enabled === true }, req.user.token);
-    res.json({ enabled: enabled === true });
-  } catch (err) {
-    console.error("Q3 toggle error:", err.message);
-    res.status(502).json({ error: "Could not update Q3. Has supabase/q3_insight.sql been run?" });
-  }
+  return res.status(410).json({
+    error: "Q3 is disabled until ownership, quota and rate-limit controls are approved.",
+    retired: true
+  });
 });
 
 // Public (to any logged-in user) read of whether Q3 is on, so the frontend
@@ -5669,13 +5844,14 @@ async function runImageJob(job) {
     job.status = "done";
     job.analysis = analysis;
     job.error = null;
+    await markScanChargeCompleted(job.scanChargeId);
     noteScan(job.user, analysis, job.timeframe, "image");
     emailPostDraft({ user: job.user }, analysis, job.timeframe);
     saveHistoryRow(job.user, analysis, job.timeframe, "image");
   } catch (err) {
     job.status = "failed";
     job.error = err.message || "Could not read that chart image. Please try again.";
-    await refundIfSpent(job.user, job.scanSource);
+    await refundIfSpent(job.user, job.scanSource, job.scanChargeId);
     saveScanFailure(job.user, "chart image", job.timeframe, job.error);
   } finally {
     job.buffer = null;
@@ -5728,6 +5904,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
   imageScansActive += 1;
 
   let scanSource = null;
+  let scanChargeId = null;
   let job = null;
 
   try {
@@ -5737,8 +5914,11 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
 
     if (!isAdminRequest(req)) {
       try {
-        const result = await supabaseRpc("use_scan", {}, req.user.token);
+        const imageHash = crypto.createHash("sha256").update(req.file.buffer).digest("hex");
+        const requestKey = scanRequestKey(req.user.id, "image", timeframe, imageHash);
+        const result = await supabaseRpc("use_scan", { p_request_key: requestKey }, req.user.token);
         scanSource = result?.source || "paid";
+        scanChargeId = result?.charge_id || null;
         if (result?.low_credit_alert) {
           fetch(
             `${SUPABASE_URL}/rest/v1/user_prefs?select=low_credit_alert_opt_out&limit=1`,
@@ -5778,6 +5958,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       buffer: prepared.buffer,
       mimeType: prepared.mimeType,
       scanSource,
+      scanChargeId,
       status: "pending",
       createdAt: Date.now(),
       updatedAt: Date.now()
@@ -5796,7 +5977,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
     }
     scansInFlight.delete(req.user.id);
     imageScansActive = Math.max(0, imageScansActive - 1);
-    if (scanSource) await refundIfSpent(req.user, scanSource);
+    if (scanSource) await refundIfSpent(req.user, scanSource, scanChargeId);
     if (!res.headersSent) {
       const status = err.status === 400 || err.status === 402 || err.status === 403 ? err.status : 502;
       res.status(status).json({ error: err.message || "Could not start the image scan.", code: err.code });
@@ -5850,10 +6031,13 @@ async function runAnalyze(req, res, symbol, timeframe) {
   // fails below, whatever was spent gets refunded, so a failed scan never
   // costs the user anything.
   let scanSource = null;
+  let scanChargeId = null;
   if (!isAdminRequest(req)) {
     try {
-      const result = await supabaseRpc("use_scan", {}, req.user.token);
+      const requestKey = scanRequestKey(req.user.id, "pair", symbol, timeframe);
+      const result = await supabaseRpc("use_scan", { p_request_key: requestKey }, req.user.token);
       scanSource = result?.source || "paid";
+      scanChargeId = result?.charge_id || null;
       if (result?.low_credit_alert) {
         fetch(
           `${SUPABASE_URL}/rest/v1/user_prefs?select=low_credit_alert_opt_out&limit=1`,
@@ -5907,7 +6091,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
       fxData = JSON.parse(rawBody);
     } catch {
       console.error("FXSynapse returned non-JSON response:", rawBody.slice(0, 500));
-      await refundIfSpent(req.user, scanSource);
+      await refundIfSpent(req.user, scanSource, scanChargeId);
       saveScanFailure(req.user, symbol, timeframe, "Unreadable response from FXSynapse");
       return res.status(502).json({ error: "The analysis provider sent back something unreadable. Please try again." });
     }
@@ -5931,12 +6115,13 @@ async function runAnalyze(req, res, symbol, timeframe) {
           : fxRes.status === 503
           ? "Prices are temporarily unavailable from the analysis provider. Please try again shortly."
           : fxData?.error || fxData?.message || "Something went wrong while analyzing that chart.";
-      await refundIfSpent(req.user, scanSource);
+      await refundIfSpent(req.user, scanSource, scanChargeId);
       saveScanFailure(req.user, symbol, timeframe, `FXSynapse ${fxRes.status}: ${message}`);
       return res.status(502).json({ error: message });
     }
 
     const analysis = mapFxSynapseToAnalysis(fxData);
+    await markScanChargeCompleted(scanChargeId);
     res.json({ analysis, timeframe: timeframe || null });
     noteScan(req.user, analysis, timeframe || null, "pair");
     emailPostDraft(req, analysis, timeframe || null);
@@ -5944,7 +6129,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
     autoPostScanVideo(req.user, analysis); // fire-and-forget, King's own scans only
   } catch (err) {
     console.error("Analysis error:", err);
-    await refundIfSpent(req.user, scanSource);
+    await refundIfSpent(req.user, scanSource, scanChargeId);
     saveScanFailure(req.user, symbol, timeframe, err.message || "Unknown server error");
     res.status(502).json({ error: "Something went wrong while analyzing that chart. Please try again." });
   }
@@ -6679,6 +6864,11 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`Vertex Chart Scanner running at http://localhost:${PORT}`);
   console.log(`Using provider: FXSynapse AI (${FXSYNAPSE_BASE_URL})`);
+  if (!ADMIN_PIN) {
+    console.warn(
+      "Admin PIN: ADMIN_PIN is not set. Every /api/admin route fails closed; set it before using the dashboard."
+    );
+  }
   if (!ADMIN_ENTRY_KEY) {
     console.warn(
       "Admin entry: ADMIN_ENTRY_KEY is not set — /admin and /brain return 404. Set a long random segment in Render to open the hidden door."
@@ -6687,6 +6877,11 @@ app.listen(PORT, () => {
     console.log("Admin entry: hidden entry configured; /admin and /brain are 404 without it.");
   }
   watcher.start();
+  // Refund charges left pending by a previous restart. Conservative: only
+  // charges older than 30 minutes are touched.
+  recoverOrphanedScanCharges().catch((err) =>
+    console.error("Orphaned scan charge recovery startup error:", err.message)
+  );
 });
 
 // Memory watch. The free instance has 512 MB and Node's heap is capped by

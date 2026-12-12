@@ -1,8 +1,8 @@
 -- ============================================================================
--- F-19 billing security verification (staging only)
+-- F-19 billing / refund verification (staging only)
 -- ============================================================================
--- Run after supabase/f19_billing_security.sql. Uses a dummy UUID and rolls
--- back. It never prints a secret and never creates a real balance.
+-- Run after supabase/f19_billing_security.sql. Uses dummy UUIDs and rolls back.
+-- It never prints a secret and never creates a real balance.
 -- ============================================================================
 
 begin;
@@ -30,13 +30,45 @@ begin
     end if;
   end if;
 
-  if has_function_privilege('anon', 'public.refund_scan_secure(uuid, text, text)', 'EXECUTE') is not true then
-    raise exception 'server role cannot execute refund_scan_secure';
+  if not (select relrowsecurity from pg_class where oid = 'public.scan_charge_log'::regclass) then
+    raise exception 'scan_charge_log RLS is disabled';
+  end if;
+  if has_table_privilege('authenticated', 'public.scan_charge_log', 'SELECT') then
+    raise exception 'authenticated can read scan_charge_log';
   end if;
 
-  if pg_get_functiondef('public.refund_scan_secure(uuid, text, text)'::regprocedure)
-       !~* 'money_secret' then
-    raise exception 'refund_scan_secure does not check agent_config';
+  if pg_get_functiondef('public.use_scan(text)'::regprocedure) !~* 'scan_charge_log' then
+    raise exception 'use_scan does not write scan_charge_log';
+  end if;
+  if pg_get_functiondef('public.use_scan(text)'::regprocedure) !~* 'charge_id' then
+    raise exception 'use_scan does not return charge_id';
+  end if;
+  if pg_get_functiondef('public.use_scan(text)'::regprocedure) !~* 'request_key' then
+    raise exception 'use_scan has no request-key idempotency';
+  end if;
+
+  if to_regprocedure('public.use_scan()') is not null then
+    raise exception 'legacy no-argument use_scan still exists';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.refund_scan_secure(uuid, uuid, text)', 'EXECUTE') is not true then
+    raise exception 'authenticated cannot execute refund_scan_secure';
+  end if;
+  if pg_get_functiondef('public.refund_scan_secure(uuid, uuid, text)'::regprocedure) !~* 'refunded_at' then
+    raise exception 'refund_scan_secure does not mark refunded_at';
+  end if;
+  if pg_get_functiondef('public.refund_scan_secure(uuid, uuid, text)'::regprocedure) !~* 'for update' then
+    raise exception 'refund_scan_secure does not lock the charge';
+  end if;
+
+  if has_function_privilege('anon', 'public.mark_scan_charge_completed(uuid, text)', 'EXECUTE') is not true then
+    raise exception 'server role cannot execute mark_scan_charge_completed';
+  end if;
+  if has_function_privilege('anon', 'public.recover_orphaned_scan_charges(text, integer)', 'EXECUTE') is not true then
+    raise exception 'server role cannot execute recover_orphaned_scan_charges';
+  end if;
+  if has_function_privilege('authenticated', 'public.billing_secret_ok(text)', 'EXECUTE') then
+    raise exception 'authenticated can execute billing_secret_ok';
   end if;
 
   select money_secret into v_secret from public.agent_config where id = 1;
@@ -48,7 +80,7 @@ begin
   begin
     perform public.refund_scan_secure(
       '00000000-0000-0000-0000-000000000000'::uuid,
-      'paid',
+      '00000000-0000-0000-0000-000000000000'::uuid,
       'wrong-secret'
     );
   exception when others then
@@ -56,6 +88,22 @@ begin
   end;
   if not denied then
     raise exception 'refund_scan_secure accepted a wrong secret';
+  end if;
+
+  -- A correct secret must pass authorization and then fail on the missing
+  -- charge, proving the secret path without touching a real balance.
+  denied := false;
+  begin
+    perform public.refund_scan_secure(
+      '00000000-0000-0000-0000-000000000000'::uuid,
+      '00000000-0000-0000-0000-000000000000'::uuid,
+      v_secret
+    );
+  exception when others then
+    if sqlerrm ilike '%Charge not found%' then denied := true; else raise; end if;
+  end;
+  if not denied then
+    raise exception 'refund_scan_secure did not reach the missing-charge check';
   end if;
 end $$;
 

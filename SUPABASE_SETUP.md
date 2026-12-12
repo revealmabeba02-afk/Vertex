@@ -117,3 +117,12 @@ Then update the **Site URL** and **Redirect URLs** in step 4 to the live address
 | "Please confirm your email first" when logging in | Confirmation is on and the link has not been clicked. Check spam. |
 | No email arrives | The built in email limit was hit. Set up custom SMTP (step 6), or turn confirmation off while testing. |
 | "Could not verify your account right now" when scanning | The server cannot reach Supabase. Check `SUPABASE_URL` is right and the project is not paused. Free projects pause after a week without activity; resume it from the dashboard. |
+
+## Database security migrations
+
+The account setup on this page is not enough for a secure deployment. The
+support/feedback, refund, charge-log, admin-send and final admin security
+migrations must also be applied in order. See
+`supabase/FINAL_MIGRATION_ORDER.md` before running the app in staging or
+production. Do not apply them to production without a verified database backup
+and an approved maintenance window.

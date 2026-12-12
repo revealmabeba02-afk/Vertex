@@ -71,7 +71,7 @@ create or replace function public.system_set_ai_reply(
 returns public.support_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_row public.support_messages;

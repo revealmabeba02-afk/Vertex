@@ -19,7 +19,8 @@
 --   * it cannot read a user row, a password, an email, or a bank detail,
 --   * with a wrong or missing secret it raises an error instead of answering.
 --
--- Replace PASTE_SECRET_HERE with the value given to you before running this.
+-- First run only: replace PASTE_SECRET_HERE with the value given to you.
+-- Reruns preserve an existing money_secret; they only refresh admin_email.
 
 create table if not exists public.agent_config (
   id integer primary key check (id = 1),
@@ -36,8 +37,9 @@ revoke all on public.agent_config from anon, authenticated;
 insert into public.agent_config (id, money_secret, admin_email)
 values (1, 'PASTE_SECRET_HERE', 'revealmabeba02@gmail.com')
 on conflict (id) do update
-  set money_secret = excluded.money_secret,
-      admin_email = excluded.admin_email;
+  -- Never overwrite a real secret on a rerun. Replace the placeholder once,
+  -- then this file can be re-run without breaking refunds or agent money.
+  set admin_email = excluded.admin_email;
 
 create or replace function public.agent_money(p_secret text)
 returns jsonb

@@ -12,14 +12,13 @@
 --     payments). Those functions take a secret text parameter instead of
 --     checking auth.uid(), the same way admin_user_count() checks a
 --     hardcoded email. The secret lives in Render's environment as
---     CREDIT_FULFILL_SECRET and must match the value baked in below.
+--     CREDIT_FULFILL_SECRET and must match public.agent_config.money_secret.
 --
--- IMPORTANT: the secret already baked into this file (search for
--- PASTE_CREDIT_FULFILL_SECRET_HERE below) must be set as
--- CREDIT_FULFILL_SECRET in Render's environment variables, exactly as-is.
--- Treat it like a password — anyone who has it could credit themselves free
--- scans. If you ever want to rotate it, generate a new random string,
--- replace it in both places below, and update Render too.
+-- IMPORTANT: there is no literal secret in this file. Run agent_money.sql
+-- first to create agent_config, then set Render CREDIT_FULFILL_SECRET to the
+-- same value. The system functions check agent_config directly. Treat it like
+-- a password — anyone who has it could credit themselves free scans. Rotate
+-- both copies together.
 
 -- ---------------------------------------------------------------------
 -- Tables
@@ -64,6 +63,18 @@ create policy "read own orders" on public.credit_orders
 
 create index if not exists credit_orders_status_idx on public.credit_orders (status, created_at);
 
+-- The server-only secret store is created here as well so the system
+-- functions below can resolve it before agent_money.sql runs. agent_money.sql
+-- seeds the row and preserves an existing money_secret on rerun.
+create table if not exists public.agent_config (
+  id integer primary key check (id = 1),
+  money_secret text not null,
+  admin_email text not null
+);
+
+alter table public.agent_config enable row level security;
+revoke all on public.agent_config from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------
 -- User-facing functions (run as the signed-in user, via their own token)
 -- ---------------------------------------------------------------------
@@ -73,7 +84,7 @@ create or replace function public.my_credit_balance()
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   result integer;
@@ -95,7 +106,7 @@ create or replace function public.create_credit_order(p_bundle text)
 returns public.credit_orders
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_scans integer;
@@ -136,7 +147,7 @@ create or replace function public.spend_credit()
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_balance integer;
@@ -172,7 +183,7 @@ create or replace function public.refund_credit()
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_balance integer;
@@ -193,8 +204,10 @@ begin
   return v_balance;
 end;
 $$;
-revoke all on function public.refund_credit() from public;
-grant execute on function public.refund_credit() to authenticated;
+-- F-19/F-20: refund_credit() grants authenticated users a direct credit mint.
+-- It is retained only as a historical function; refunds go through the
+-- per-charge, secret-gated refund_scan_secure() in f19_billing_security.sql.
+revoke all on function public.refund_credit() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- System functions (called by the server itself, no logged-in user —
@@ -206,10 +219,11 @@ create or replace function public.list_pending_orders(p_secret text)
 returns setof public.credit_orders
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 begin
-  if p_secret is distinct from 'PASTE_CREDIT_FULFILL_SECRET_HERE' then
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from (select money_secret from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -231,12 +245,13 @@ create or replace function public.admin_credit_order(p_order_id uuid, p_secret t
 returns public.credit_orders
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_order public.credit_orders;
 begin
-  if p_secret is distinct from 'PASTE_CREDIT_FULFILL_SECRET_HERE' then
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from (select money_secret from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -270,7 +285,7 @@ create or replace function public.admin_paying_users_count()
 returns integer
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   result integer;
@@ -290,7 +305,7 @@ create or replace function public.admin_paid_summary()
 returns table (user_id uuid, paid_usd numeric, paid_scans integer, orders_count integer)
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 begin
   if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
@@ -328,7 +343,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 begin
   if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
@@ -363,7 +378,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_order public.credit_orders;
@@ -394,8 +409,10 @@ begin
     from auth.users u where u.id = v_order.user_id;
 end;
 $$;
-revoke all on function public.admin_mark_order_paid(uuid) from public;
-grant execute on function public.admin_mark_order_paid(uuid) to authenticated;
+-- F-20: this email-only function is historical. Clients use the
+-- server-secret admin_mark_order_paid_secure() wrapper instead.
+revoke all on function public.admin_mark_order_paid(uuid)
+  from public, anon, authenticated;
 
 -- Manual credit adjustment for support cases (refunds, goodwill credits,
 -- fixing a missed webhook) — admin-gated like the other admin_* functions.
@@ -445,5 +462,7 @@ begin
   return query select v_user_id, p_email, v_balance;
 end;
 $$;
-revoke all on function public.admin_adjust_credits(text, int, text) from public, anon;
-grant execute on function public.admin_adjust_credits(text, int, text) to authenticated;
+-- F-20: this email-only function is historical. Clients use the
+-- server-secret admin_adjust_credits_secure() wrapper instead.
+revoke all on function public.admin_adjust_credits(text, int, text)
+  from public, anon, authenticated;

@@ -12,10 +12,9 @@
 -- Run this first:
 --   alter table public.app_config add column if not exists weekly_recap_last_sent timestamptz;
 --
--- IMPORTANT: before running this, replace REPLACE_WITH_CREDIT_FULFILL_SECRET
--- below with the actual value of CREDIT_FULFILL_SECRET (same one already
--- hardcoded in credits_setup.sql / whop_setup.sql's functions) — left as a
--- placeholder here so the real secret isn't sitting in a fresh file.
+-- This file contains no literal secret. Its functions check
+-- public.agent_config.money_secret, which must match Render
+-- CREDIT_FULFILL_SECRET. Run agent_money.sql first.
 --
 -- Only returns a row for a user who actually logged at least one journal
 -- trade in the last 7 days, so nobody gets a blank "you did nothing" email.
@@ -29,10 +28,11 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = public, auth, pg_temp
 as $$
 begin
-  if p_secret is distinct from 'REPLACE_WITH_CREDIT_FULFILL_SECRET' then
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from (select money_secret from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -92,13 +92,14 @@ create or replace function public.weekly_recap_claim_if_due(p_secret text)
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_last timestamptz;
   v_due boolean;
 begin
-  if p_secret is distinct from 'REPLACE_WITH_CREDIT_FULFILL_SECRET' then
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from (select money_secret from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 

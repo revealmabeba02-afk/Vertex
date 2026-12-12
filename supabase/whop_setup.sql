@@ -31,14 +31,15 @@ create or replace function public.whop_credit_by_email(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_user_id uuid;
   v_existing public.credit_orders;
   v_order public.credit_orders;
 begin
-  if p_secret is distinct from 'PASTE_CREDIT_FULFILL_SECRET_HERE' then
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from (select money_secret from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 

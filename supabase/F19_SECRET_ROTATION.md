@@ -59,6 +59,14 @@ published in the public repository and must never be reused.
    placeholder-secret comparisons and are historical templates, not the
    production source of truth.
 
+## Refund and charge-log secrets
+
+`refund_scan_secure`, `mark_scan_charge_completed` and
+`recover_orphaned_scan_charges` use the same `agent_config.money_secret` /
+`CREDIT_FULFILL_SECRET` pair. A mismatch makes failed-scan refunds fail closed;
+the server receives a 503/exception and logs it. The billing SQL test must pass
+with the real staging secret before any deploy.
+
 ## Rollback rule
 
 Never restore the old `admin_reply_support_message` or the old

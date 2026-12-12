@@ -34,7 +34,7 @@ create or replace function public.my_referral_code()
 returns text
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_code text;
@@ -73,7 +73,7 @@ create or replace function public.claim_referral_code(p_code text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_referrer uuid;
@@ -111,7 +111,7 @@ create or replace function public.my_referral_stats()
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_count integer;
@@ -158,14 +158,15 @@ create or replace function public.reward_referral_on_purchase(p_email text, p_se
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_buyer uuid;
   v_referrer uuid;
   v_bonus constant integer := 2;
 begin
-  if p_secret is distinct from 'PASTE_CREDIT_FULFILL_SECRET_HERE' then
+  if p_secret is null or length(p_secret) < 24
+     or p_secret is distinct from (select money_secret from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 

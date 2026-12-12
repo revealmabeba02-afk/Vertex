@@ -1,0 +1,84 @@
+# Vertex final security migration order
+
+This is a review-only runbook. Do not run any of it in production without a
+verified database backup/PITR, an approved maintenance window and a tested
+rollback.
+
+## Prerequisites
+
+- `credits_setup.sql` — credit balances/orders and the legacy helpers.
+- `free_scans.sql` — daily free scans, `scan_charge_log` and the charge-returning
+  `use_scan(text)`.
+- `agent_money.sql` — seeds `agent_config` (the shared server secret). It must
+  not overwrite an existing `money_secret` on rerun.
+- `user_bans.sql` — `use_scan(text)` reads `user_bans`.
+- `low_credit_alert.sql` — adds `credit_balances.low_alert_sent`.
+- `feedback_setup.sql` — creates `feedback_messages` and the feedback RPCs.
+- `q2_autopilot.sql` — creates `app_config`.
+- `q3_insight.sql` — creates the Q3 flag/getter; Q3 stays off.
+- `support_setup.sql` — support table/config/functions.
+- `admin_audit_log.sql` and `admin_setup.sql` — admin audit/read functions.
+- `whop_setup.sql`, `manual_sale_setup.sql`, `peach_setup.sql` — only if those
+  payment paths are explicitly approved and tested.
+
+## Required order
+
+1. `credits_setup.sql`
+2. `free_scans.sql`
+3. `agent_money.sql`
+4. `user_bans.sql`
+5. `low_credit_alert.sql`
+6. `feedback_setup.sql`
+7. `q2_autopilot.sql`
+8. `q3_insight.sql` (Q3 remains off)
+9. `support_setup.sql`
+10. `admin_audit_log.sql`
+11. `admin_setup.sql`
+12. `f18_q2_lockdown.sql`
+13. `f19_security_corrections.sql`
+14. `f19_billing_security.sql`
+15. `f20_final_security_corrections.sql`
+16. Run the staging SQL tests and the read-only catalog audit.
+
+## Code and SQL sequencing
+
+The old `c6843de` server calls `refund_scan` and `admin_reply_support_message`.
+F-19 revokes both. The new server calls `refund_scan_secure`,
+`mark_scan_charge_completed`, `admin_send_support_reply`,
+`admin_mark_order_paid_secure` and `admin_adjust_credits_secure`.
+
+Use a **single combined maintenance window**: apply the SQL and deploy the new
+code together, with old manual support/refunds/scan calls expected to fail
+closed only for the brief cutover, then verify immediately. Do not leave a long
+migration-first or code-first gap.
+
+A phased create-then-revoke release would require the migrations to be split
+into separate create and revoke files; this branch does not provide that split,
+so do not improvise it in production.
+
+Do not deploy the new code without `f19_billing_security.sql` and
+`f20_final_security_corrections.sql`, and do not apply those migrations without
+a code deploy ready.
+
+## Rollback
+
+- Roll back code only to a version that still calls the hardened functions, or
+  keep the SQL and accept that old manual support/refunds fail closed.
+- Never restore `admin_reply_support_message`, `system_set_feedback_reply` or
+  the old `refund_scan`/`refund_credit` grants.
+- Never restore the old `system_set_ai_reply` body.
+- If a migration must be replaced, replace it with another suggestion-only,
+  per-charge, secret-gated version.
+
+## Verification
+
+- Apply all three SQL tests in a disposable staging project.
+- Confirm direct authenticated calls to old financial/refund/support RPCs fail.
+- Confirm `refund_scan_secure` rejects a second refund for the same charge.
+- Confirm `recover_orphaned_scan_charges` refunds only old pending charges.
+- Confirm Q3 `admin_set_q3_insight` is not executable by clients and the flag is
+  false.
+- Confirm `feedback_messages` exists before F-19.
+- Confirm `CREDIT_FULFILL_SECRET` matches `agent_config.money_secret` without
+  printing either value.
+- Confirm `ADMIN_PIN` and `ADMIN_ENTRY_KEY` are set before using `/admin`.

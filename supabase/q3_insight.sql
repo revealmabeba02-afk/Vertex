@@ -33,5 +33,9 @@ begin
   return p_enabled;
 end;
 $$;
-revoke all on function public.admin_set_q3_insight(boolean) from public;
-grant execute on function public.admin_set_q3_insight(boolean) to authenticated;
+-- F-20: Q3 is disabled by policy. The setter is retained only for historical
+-- review; clients cannot execute it. Do not re-grant it without an approved
+-- ownership/quota/rate-limit design.
+revoke all on function public.admin_set_q3_insight(boolean)
+  from public, anon, authenticated;
+update public.app_config set q3_insight = false, updated_at = now() where id = 1;

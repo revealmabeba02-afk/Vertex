@@ -7,6 +7,7 @@
 -- is stored as a private ai_suggestion; the owner reviews it in the admin page
 -- and sends the final reply manually.
 --
+-- Requires agent_money.sql / agent_config for the admin identity.
 -- Run f18_q2_lockdown.sql, then f19_security_corrections.sql, after this file
 -- on a fresh database. The F-18 migration creates the support_config table,
 -- support_secret_ok() and the suggestion-only system_set_ai_reply() used here.
@@ -73,13 +74,24 @@ $$;
 
 revoke all on function public.support_secret_ok(text) from public, anon, authenticated;
 
+-- Admin identity store. credits_setup.sql / agent_money.sql create the same
+-- table; this idempotent copy lets a fresh support-only setup resolve the
+-- admin-email subquery. agent_money.sql seeds the row.
+create table if not exists public.agent_config (
+  id integer primary key check (id = 1),
+  money_secret text not null,
+  admin_email text not null
+);
+alter table public.agent_config enable row level security;
+revoke all on public.agent_config from public, anon, authenticated;
+
 -- Creates the message. No AI reply yet — the server adds one right after,
 -- via system_set_ai_reply below, once it's heard back from Claude.
 create or replace function public.create_support_message(p_message text)
 returns public.support_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_row public.support_messages;
@@ -117,7 +129,7 @@ create or replace function public.system_set_ai_reply(p_id uuid, p_reply text, p
 returns public.support_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_row public.support_messages;
@@ -146,10 +158,11 @@ create or replace function public.admin_list_support_messages()
 returns setof public.support_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from
+     (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -174,7 +187,8 @@ as $$
 declare
   v_row public.support_messages;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from
+     (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
   if not public.support_secret_ok(p_secret) then

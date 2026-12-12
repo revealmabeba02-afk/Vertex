@@ -19,7 +19,7 @@ create or replace function public.manual_credit_by_email(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
   v_result jsonb;
