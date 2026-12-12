@@ -10,6 +10,7 @@ const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const server = read("server/server.js");
 const admin = read("pages/admin.html");
+const appJs = read("public/app.js");
 const env = read("server/.env.example");
 const f19 = read("supabase/f19_billing_security.sql");
 const f20 = read("supabase/f20_final_security_corrections.sql");
@@ -92,6 +93,8 @@ test("sensitive GET mutations are retired and Q3 cannot be enabled", () => {
   assert(server.includes("Q3 is disabled until ownership"));
   assert(admin.includes('id="q3-toggle"') && admin.includes("disabled"));
   assert(!admin.includes('body: JSON.stringify({ enabled: next })'));
+  assert(appJs.includes("escapeHtmlClient(ev.forecast"));
+  assert(appJs.includes("escapeHtmlClient(ev.previous"));
   assert(f20.includes("q3_insight = false"));
   assert(f20.includes("revoke all on function public.admin_set_q3_insight(boolean)"));
 });

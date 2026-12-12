@@ -20,7 +20,7 @@ declare
   v_this_signups int;
   v_last_signups int;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 

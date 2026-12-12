@@ -4613,9 +4613,9 @@
     const stats = document.createElement("div");
     stats.className = "news-card__stats";
     stats.innerHTML = `
-      <div><span>Forecast</span><strong>${ev.forecast ?? "—"}</strong></div>
-      <div><span>Previous</span><strong>${ev.previous ?? "—"}</strong></div>
-      <div class="news-card__actual"><span>Actual</span><strong>${ev.locked ? "🔒" : ev.actual ?? (ev.released ? "—" : "Not out yet")}</strong></div>
+      <div><span>Forecast</span><strong>${escapeHtmlClient(ev.forecast ?? "—")}</strong></div>
+      <div><span>Previous</span><strong>${escapeHtmlClient(ev.previous ?? "—")}</strong></div>
+      <div class="news-card__actual"><span>Actual</span><strong>${ev.locked ? "🔒" : escapeHtmlClient(ev.actual ?? (ev.released ? "—" : "Not out yet"))}</strong></div>
     `;
     card.appendChild(stats);
 

@@ -28,7 +28,7 @@ security definer
 set search_path to 'public'
 as $$
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -44,7 +44,7 @@ security definer
 set search_path to 'public'
 as $$
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 

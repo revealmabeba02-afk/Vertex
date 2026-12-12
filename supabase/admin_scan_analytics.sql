@@ -19,7 +19,7 @@ declare
   v_top_pairs json;
   v_by_hour json;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 

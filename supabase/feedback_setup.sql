@@ -65,7 +65,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -88,7 +88,7 @@ as $$
 declare
   v_row public.feedback_messages;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
   if p_status not in ('new', 'planned', 'done', 'dismissed') then

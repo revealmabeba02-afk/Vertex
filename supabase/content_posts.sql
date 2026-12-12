@@ -24,7 +24,7 @@ create or replace function public.admin_add_content_post(
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_row public.content_posts;
 begin
-  if auth.jwt() ->> 'email' is distinct from 'revealmabeba02@gmail.com' then
+  if auth.jwt() ->> 'email' is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
   insert into public.content_posts (platform, caption, scheduled_for)
@@ -40,7 +40,7 @@ create or replace function public.admin_list_content_posts()
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_result jsonb;
 begin
-  if auth.jwt() ->> 'email' is distinct from 'revealmabeba02@gmail.com' then
+  if auth.jwt() ->> 'email' is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
   select coalesce(jsonb_agg(row_to_json(t)), '[]'::jsonb) into v_result
@@ -58,7 +58,7 @@ grant execute on function public.admin_list_content_posts() to authenticated;
 create or replace function public.admin_set_content_post_status(p_id uuid, p_status text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if auth.jwt() ->> 'email' is distinct from 'revealmabeba02@gmail.com' then
+  if auth.jwt() ->> 'email' is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
   if p_status not in ('planned', 'scheduled', 'posted') then
@@ -73,7 +73,7 @@ grant execute on function public.admin_set_content_post_status(uuid, text) to au
 create or replace function public.admin_delete_content_post(p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if auth.jwt() ->> 'email' is distinct from 'revealmabeba02@gmail.com' then
+  if auth.jwt() ->> 'email' is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
   delete from public.content_posts where id = p_id;

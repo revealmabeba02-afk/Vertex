@@ -34,11 +34,16 @@ rollback.
 9. `support_setup.sql`
 10. `admin_audit_log.sql`
 11. `admin_setup.sql`
-12. `f18_q2_lockdown.sql`
-13. `f19_security_corrections.sql`
-14. `f19_billing_security.sql`
-15. `f20_final_security_corrections.sql`
-16. Run the staging SQL tests and the read-only catalog audit.
+12. `admin_buyers.sql`, `admin_month_comparison.sql`, `admin_recent_scans.sql`,
+    `admin_scan_analytics.sql`, `broker_accounts.sql`, `content_posts.sql`,
+    `link_clicks.sql`, `purchase_day_pattern.sql`, `scan_failures.sql`
+    (these admin read helpers resolve `agent_config.admin_email`; run after
+    `agent_money.sql`)
+13. `f18_q2_lockdown.sql`
+14. `f19_security_corrections.sql`
+15. `f19_billing_security.sql`
+16. `f20_final_security_corrections.sql`
+17. Run the staging SQL tests and the read-only catalog audit.
 
 ## Code and SQL sequencing
 
@@ -72,7 +77,11 @@ a code deploy ready.
 
 ## Verification
 
-- Apply all three SQL tests in a disposable staging project.
+- Apply the current SQL tests in a disposable staging project:
+  `f19_security_corrections_test.sql`, `f19_billing_security_test.sql` and
+  `f20_final_security_test.sql`.
+- The older `f18_q2_lockdown_test.sql` exercises the pre-F-19 email-only sender
+  and is historical; do not use it as the current security proof.
 - Confirm direct authenticated calls to old financial/refund/support RPCs fail.
 - Confirm `refund_scan_secure` rejects a second refund for the same charge.
 - Confirm `recover_orphaned_scan_charges` refunds only old pending charges.
@@ -81,4 +90,6 @@ a code deploy ready.
 - Confirm `feedback_messages` exists before F-19.
 - Confirm `CREDIT_FULFILL_SECRET` matches `agent_config.money_secret` without
   printing either value.
+- Confirm `agent_config.admin_email` matches Render `ADMIN_EMAIL`; the database
+  and server admin identity must be the same.
 - Confirm `ADMIN_PIN` and `ADMIN_ENTRY_KEY` are set before using `/admin`.

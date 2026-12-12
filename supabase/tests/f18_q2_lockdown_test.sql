@@ -1,9 +1,11 @@
 -- ============================================================================
 -- F-18 staging verification — pre-F-19 only
 -- ============================================================================
--- Run this after f18_q2_lockdown.sql and BEFORE f19_security_corrections.sql.
--- F-19 revokes the legacy admin_reply_support_message() that this historical
--- test exercises. Use f19_security_corrections_test.sql after F-19.
+-- HISTORICAL ONLY. This test exercises the pre-F-19 email-only sender and is
+-- not runnable against the current support_setup.sql (which no longer creates
+-- it). Do not use it as current security proof. Use
+-- f19_security_corrections_test.sql, f19_billing_security_test.sql and
+-- f20_final_security_test.sql instead.
 -- This file is a read-only assertion suite except for temporary JWT claim
 -- settings inside a transaction. It does not delete or edit customer data.
 --

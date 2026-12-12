@@ -290,7 +290,7 @@ as $$
 declare
   result integer;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -308,7 +308,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -346,7 +346,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -383,7 +383,7 @@ as $$
 declare
   v_order public.credit_orders;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
@@ -430,7 +430,7 @@ declare
   v_user_id uuid;
   v_balance int;
 begin
-  if (auth.jwt() ->> 'email') is distinct from 'revealmabeba02@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from (select admin_email from public.agent_config where id = 1) then
     raise exception 'Not authorized';
   end if;
 
