@@ -2629,6 +2629,7 @@
     }
 
     async function loadSystemPanel() {
+      const isolationMode = Boolean(window.APP_CONFIG && window.APP_CONFIG.isolation);
       const set = (id, v) => {
         const el = document.getElementById(id);
         if (el) el.textContent = v === null || v === undefined ? "—" : String(v);
@@ -2637,7 +2638,9 @@
       try {
         const [tRes, kRes] = await Promise.all([
           fetch("/api/admin/truth", { headers: window.__adminAuthHeader || {}, signal: AbortSignal.timeout(15000) }),
-          fetch("/api/admin/key-check", { headers: window.__adminAuthHeader || {}, signal: AbortSignal.timeout(30000) }).catch(() => null)
+          isolationMode
+            ? Promise.resolve(null)
+            : fetch("/api/admin/key-check", { headers: window.__adminAuthHeader || {}, signal: AbortSignal.timeout(30000) }).catch(() => null)
         ]);
         const t = await tRes.json().catch(() => null);
         if (!t || !t.money) throw new Error(t?.note || "no money data");
@@ -2669,8 +2672,16 @@
               el.appendChild(row);
             });
           }
+        } else if (isolationMode) {
+          const el = document.getElementById("sys-providers");
+          if (el) el.textContent = "AI key check disabled in isolation mode.";
         }
-        if (statusEl) statusEl.textContent = "Updated " + new Date().toLocaleTimeString();
+        if (statusEl) {
+          statusEl.textContent =
+            (isolationMode ? "Isolation mode — AI key check disabled. " : "") +
+            "Updated " +
+            new Date().toLocaleTimeString();
+        }
       } catch (err) {
         if (statusEl) {
           statusEl.classList.add("admin-status--error");

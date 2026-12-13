@@ -1,17 +1,20 @@
 const path = require("path");
 const crypto = require("crypto");
+const ISOLATION = require("./isolation");
+const ISOLATED_TEST_MODE = ISOLATION.ISOLATED_TEST_MODE;
 
 const SERVER_INSTANCE_ID =
   typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : crypto.randomBytes(16).toString("hex");
 
-// Load server/.env by absolute path, so it is found no matter which folder the
-// server is started from (project root, server/, a process manager, ...).
-// Variables already set in the real environment (Render, Railway, a VPS) win
-// over the file, so hosting settings are never overridden.
-const ENV_PATH = path.join(__dirname, ".env");
-const envLoad = require("dotenv").config({ path: ENV_PATH });
+// Load server/.env by absolute path, unless the process is running in
+// isolation mode. Isolation deliberately skips the file so a production
+// .env can never enter a local test process. Variables already set in the
+// real environment win over the file, so hosting settings are not overridden.
+const ENV_PATH = ISOLATED_TEST_MODE ? null : path.join(__dirname, ".env");
+const envLoad = ENV_PATH ? require("dotenv").config({ path: ENV_PATH }) : { error: null };
+ISOLATION.afterEnvLoad();
 
 const express = require("express");
 const cors = require("cors");
@@ -1208,6 +1211,14 @@ app.get("/api/admin/key-check", requireUser, async (req, res) => {
     return res.status(403).json({ error: "This account is not the admin." });
   }
 
+  if (ISOLATED_TEST_MODE) {
+    return res.json({
+      isolated: true,
+      probed: false,
+      message: "AI key checks are disabled in isolation mode."
+    });
+  }
+
   const fresh = String(req.query.fresh || "") === "1";
   if (!fresh && KEY_CHECK_CACHE.data && Date.now() - KEY_CHECK_CACHE.at < KEY_CHECK_TTL_MS) {
     return res.json({ ...KEY_CHECK_CACHE.data, cached: true });
@@ -1952,7 +1963,8 @@ app.get("/config.js", (req, res) => {
         // Card checkout links (Yoco). Empty until the owner creates them in the
         // Yoco dashboard, so the app can say "card checkout isn't live yet"
         // instead of opening a checkout that doesn't exist.
-        yoco: YOCO_CHECKOUT_LINKS
+        yoco: YOCO_CHECKOUT_LINKS,
+        isolation: ISOLATED_TEST_MODE
       }) +
       ";"
   );
@@ -2080,7 +2092,7 @@ app.get("/api/health", (req, res) => {
 app.get("/api/watch/feed", requireUser, (req, res) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 100);
-    watcher.maybeTick();
+    if (!ISOLATED_TEST_MODE) watcher.maybeTick();
     res.json({ ok: true, ...watcher.feed({ limit, full: req.query.full === "1" }) });
   } catch (err) {
     console.error("Watch feed error:", err.message);
@@ -3294,7 +3306,7 @@ async function pollBinancePayments() {
   }
 }
 
-if (BINANCE_PAYMENTS_ENABLED && BINANCE_READY && CREDITS_READY && SUPABASE_READY) {
+if (!ISOLATED_TEST_MODE && BINANCE_PAYMENTS_ENABLED && BINANCE_READY && CREDITS_READY && SUPABASE_READY) {
   const POLL_MS = Number(process.env.CREDIT_POLL_INTERVAL_MS) || 20000;
   setInterval(pollBinancePayments, POLL_MS);
   console.log(`Binance Pay poller running every ${Math.round(POLL_MS / 1000)}s.`);
@@ -4530,6 +4542,9 @@ async function checkAccounts(adminToken) {
 }
 
 async function checkScanProvider() {
+  if (ISOLATED_TEST_MODE) {
+    return { ok: true, detail: "Not probed — isolation mode.", skipped: true };
+  }
   if (!FXSYNAPSE_API_KEY) return { ok: false, detail: "FXSYNAPSE_API_KEY not configured." };
   try {
     // Network reachability only — this does not spend a scan or confirm the
@@ -4577,6 +4592,9 @@ const AI_CHECK_TTL_MS = 10 * 60 * 1000;
 let aiCheckCache = null; // { at, result }
 
 async function probeAiAssistant() {
+  if (ISOLATED_TEST_MODE) {
+    return { ok: true, detail: "Not probed — isolation mode.", skipped: true };
+  }
   if (!hasProvider()) {
     return { ok: false, detail: "No AI key configured (GEMINI_API_KEY or ANTHROPIC_API_KEY) — Q2 can't talk at all." };
   }
@@ -4598,6 +4616,9 @@ async function probeAiAssistant() {
 }
 
 async function checkAiAssistant({ force = false } = {}) {
+  if (ISOLATED_TEST_MODE) {
+    return { ok: true, detail: "Not probed — isolation mode.", skipped: true };
+  }
   if (!force && aiCheckCache && Date.now() - aiCheckCache.at < AI_CHECK_TTL_MS) {
     return aiCheckCache.result;
   }
@@ -4728,7 +4749,9 @@ app.get("/api/admin/health", requireUser, async (req, res) => {
       checkScanProvider(),
       checkPaymentsConfigured(),
       checkPaymentsReachable(),
-      checkAiAssistant()
+      ISOLATED_TEST_MODE
+        ? Promise.resolve({ ok: true, detail: "Not probed — isolation mode.", skipped: true })
+        : checkAiAssistant()
     ]);
     const checks = [
       { name: "Accounts & database", ...accounts },
@@ -4755,6 +4778,7 @@ app.get("/api/admin/health", requireUser, async (req, res) => {
 const BRIEFING_AI_SYSTEM_PROMPT = `You are a loyal, sharp AI assistant giving the owner of "Vertex Chart Scanner" a short status briefing, in the style of a calm, capable aide reporting to their commander. Always address them as "sir". Open with a short "Welcome back, sir" style greeting, then report the real numbers you're given in plain, confident language. If something needs attention (a failing system check, open support tickets, pending payments, failed scans), flag it clearly and say what to do about it. When failedScans is greater than 0, always mention the count and, if failedScanReasons is non-empty, name the top reason — this is the kind of thing sir specifically wants surfaced, not buried. If everything looks good, say so and keep it short. Never invent numbers you weren't given — only use what's in the data. Keep it under 90 words, plain text, no markdown, no bullet points, written as natural spoken sentences.`;
 
 async function aiBriefing(data) {
+  if (ISOLATED_TEST_MODE) return null;
   if (!hasProvider()) return null;
   try {
     const out = await generateText({
@@ -4839,6 +4863,13 @@ app.get("/api/admin/briefing", requireUser, async (req, res) => {
         : []
     };
 
+    if (ISOLATED_TEST_MODE) {
+      return res.json({
+        text: "Isolation mode (no AI): " + fallbackBriefing(data),
+        source: "isolation-fallback",
+        isolation: true
+      });
+    }
     const aiText = await aiBriefing(data);
     res.json({ text: aiText || fallbackBriefing(data), source: aiText ? "ai" : "fallback" });
   } catch (err) {
@@ -6679,17 +6710,19 @@ app.listen(PORT, () => {
   } else {
     console.log("Admin entry: hidden entry configured; /admin and /brain are 404 without it.");
   }
-  watcher.start();
+  if (!ISOLATED_TEST_MODE) watcher.start();
   // Refund charges whose lease expired. This runs at startup and every five
   // minutes; active jobs keep a future lease and are not touched.
-  recoverOrphanedScanCharges().catch((err) =>
-    console.error("Orphaned scan charge recovery startup error:", err.message)
-  );
-  setInterval(() => {
+  if (!ISOLATED_TEST_MODE) {
     recoverOrphanedScanCharges().catch((err) =>
-      console.error("Orphaned scan charge recovery sweep error:", err.message)
+      console.error("Orphaned scan charge recovery startup error:", err.message)
     );
-  }, 5 * 60 * 1000).unref();
+    setInterval(() => {
+      recoverOrphanedScanCharges().catch((err) =>
+        console.error("Orphaned scan charge recovery sweep error:", err.message)
+      );
+    }, 5 * 60 * 1000).unref();
+  }
 });
 
 // Memory watch. The free instance has 512 MB and Node's heap is capped by
@@ -6709,11 +6742,11 @@ setInterval(() => {
 // so it doesn't matter when the server happens to be up — runWeeklyRecap's
 // own ~6.5-day gate (weekly_recap_claim_if_due) is what actually decides
 // whether it's due, persisted in app_config so it survives restarts.
-setInterval(() => { runWeeklyRecap(false).catch(() => {}); }, 60 * 60 * 1000);
+if (!ISOLATED_TEST_MODE) setInterval(() => { runWeeklyRecap(false).catch(() => {}); }, 60 * 60 * 1000);
 
 // Also check shortly after startup, in case the server was down across the
 // moment it would have fired.
-setTimeout(() => { runWeeklyRecap(false).catch(() => {}); }, 60 * 1000);
+if (!ISOLATED_TEST_MODE) setTimeout(() => { runWeeklyRecap(false).catch(() => {}); }, 60 * 1000);
 
 // --- Staying warm ----------------------------------------------------------
 // The free plan spins the service down after ~15 minutes without inbound
@@ -6726,7 +6759,7 @@ setTimeout(() => { runWeeklyRecap(false).catch(() => {}); }, 60 * 1000);
 // reading the page. /api/health touches nothing external, so it spends no
 // provider quota.
 const SELF_PING_MS = 10 * 60 * 1000;
-const SELF_PING_ENABLED = Boolean(process.env.RENDER) || process.env.PORT === "10000";
+const SELF_PING_ENABLED = !ISOLATED_TEST_MODE && (Boolean(process.env.RENDER) || process.env.PORT === "10000");
 if (SELF_PING_ENABLED) {
   let selfPingFailing = false;
   let selfPingConfirmed = false;
@@ -6780,7 +6813,7 @@ async function runDailyAgent() {
   }
 }
 
-if (DAILY_AGENT_ENABLED) {
+if (!ISOLATED_TEST_MODE && DAILY_AGENT_ENABLED) {
   setTimeout(() => runDailyAgent().catch(() => {}), 90 * 1000).unref();
   setInterval(() => runDailyAgent().catch(() => {}), 10 * 60 * 1000).unref();
   console.log(`Daily agent: posts at ${String(DAILY_AGENT_HOUR_UTC).padStart(2, "0")}:00 UTC`);
@@ -6837,7 +6870,7 @@ async function runDailyReach() {
   }
 }
 
-if (DAILY_REACH_ENABLED) {
+if (!ISOLATED_TEST_MODE && DAILY_REACH_ENABLED) {
   setTimeout(() => runDailyReach().catch(() => {}), 2 * 60 * 1000).unref();
   setInterval(() => runDailyReach().catch(() => {}), 10 * 60 * 1000).unref();
   console.log(`Daily 002: intel at ${String(DAILY_REACH_HOUR_UTC).padStart(2, "0")}:00 UTC`);
@@ -6904,7 +6937,7 @@ async function runHourlyDigest() {
   }
 }
 
-if (HOURLY_DIGEST_ENABLED) {
+if (!ISOLATED_TEST_MODE && HOURLY_DIGEST_ENABLED) {
   setTimeout(() => runHourlyDigest().catch(() => {}), 3 * 60 * 1000).unref();
   setInterval(() => runHourlyDigest().catch(() => {}), 10 * 60 * 1000).unref();
   console.log("Hourly digest: one email per hour (HOURLY_DIGEST=false to stop)");
@@ -7018,7 +7051,7 @@ async function runAgentSelfTest({ force = false } = {}) {
   return { ok: failed.length === 0, results };
 }
 
-if (SELF_TEST_ENABLED) {
+if (!ISOLATED_TEST_MODE && SELF_TEST_ENABLED) {
   // 07:00 UTC, before the owner's morning: a quiet day costs one email.
   setTimeout(() => runAgentSelfTest().catch(() => {}), 6 * 60 * 1000).unref();
   setInterval(() => runAgentSelfTest().catch(() => {}), 30 * 60 * 1000).unref();
@@ -7094,7 +7127,7 @@ async function autoUpgradeTick() {
   }
 }
 
-if (AUTO_DEPLOY_ENABLED && RENDER_API_KEY) {
+if (!ISOLATED_TEST_MODE && AUTO_DEPLOY_ENABLED && RENDER_API_KEY) {
   setTimeout(autoUpgradeTick, 60 * 1000).unref();
   setInterval(autoUpgradeTick, UPGRADE_INTERVAL_MS).unref();
   console.log(`Auto-upgrade: checking ${UPGRADE_REPO} every 2 minutes`);
