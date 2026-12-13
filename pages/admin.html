@@ -1717,8 +1717,6 @@
       <select id="manual-sale-bundle" class="input" style="flex:0 1 200px; margin-bottom:0;">
         <option value="quick">Taster — 10 scans</option>
         <option value="starter">Starter — 20 scans</option>
-        <option value="trader">Trader — 60 scans</option>
-        <option value="pro">Pro — 150 scans</option>
       </select>
       <input id="manual-sale-note" class="input" placeholder="Reference / note (optional)" style="flex:1 1 220px; margin-bottom:0;" />
       <button type="submit" class="btn btn--primary" id="manual-sale-btn">Record sale</button>
@@ -2549,6 +2547,7 @@
     // Every loader runs behind safeCall. Before this, one throw — or one element
     // that no longer exists — stopped the rest of the boot sequence, so panels
     // after it sat on "Loading…" forever. That was one bug wearing nine masks.
+    let watchTimer = null;
     const safeCall = (label, fn) => {
       try {
         const r = fn();
@@ -3643,7 +3642,6 @@
     // --- Watcher control room ----------------------------------------------
     // Reads the same feed the user's Watcher tab sees, plus a manual sweep
     // button (POST /api/watch/tick) that only the admin email can call.
-    let watchTimer = null;
     function wireWatcher(authHeader) {
       const dotEl = document.getElementById("admin-watch-dot");
       const stateEl = document.getElementById("admin-watch-state");

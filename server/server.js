@@ -509,8 +509,10 @@ const PAYPAL_ME_HANDLE = (process.env.PAYPAL_ME_HANDLE || "").trim().replace(/^@
 // dashboard. When a bundle has one, the app opens that exact checkout instead
 // of paypal.me/handle/amount, so the buyer sees "Vertex AI" and a fixed price.
 const PAYPAL_CHECKOUT_LINKS = {
-  quick: (process.env.PAYPAL_CHECKOUT_QUICK || "").trim(),
-  starter: (process.env.PAYPAL_CHECKOUT_STARTER || "").trim(),
+  // Defaults are the two live branded products. An env var still overrides
+  // them, so the owner can rotate a link without a code change.
+  quick: (process.env.PAYPAL_CHECKOUT_QUICK || "https://www.paypal.com/ncp/payment/68P7PDLQLR2B2").trim(),
+  starter: (process.env.PAYPAL_CHECKOUT_STARTER || "https://www.paypal.com/ncp/payment/VJ4SJH9C9FXFA").trim(),
   trader: (process.env.PAYPAL_CHECKOUT_TRADER || "").trim(),
   pro: (process.env.PAYPAL_CHECKOUT_PRO || "").trim()
 };
@@ -552,6 +554,9 @@ if (!SUPPORT_FULFILL_SECRET) {
   );
 }
 
+// Only Taster and Starter are offered in the app. Trader and Pro stay defined
+// so old orders, admin manual sales and payment webhooks still resolve.
+const ACTIVE_BUNDLE_KEYS = ["quick", "starter"];
 const CREDIT_BUNDLES = {
   quick: { scans: 10, amount: 4.99, label: "Taster" },
   starter: { scans: 20, amount: 8.99, label: "Starter" },
@@ -694,7 +699,7 @@ const SUPPORT_AI_SYSTEM_PROMPT = `You are the support triage assistant for Verte
 
 What Vertex does: users type a pair/symbol (e.g. EURUSD, XAUUSD, US30) and pick a timeframe, and get back a technical read calculated from live price bars — market bias, structure, key levels, a BUY/SELL/No-trade signal, stop loss, take-profit targets, and a confidence % (shown as an animated ring by the pair name and an animated bar in the trade stats — it reflects how aligned the plan, risk/reward and top-down timeframes are, not a win-rate promise). Users can also upload a chart screenshot; the pair scanner is faster and more reliable, so suggest it when an image scan is slow or fails. A pair scan and an uploaded-chart scan each use one scan credit. It is a technical read, not financial advice.
 
-Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans, Trader R259 / about $12.99 for 60 scans, Pro R399 / about $19.99 for 150 scans) or as a custom "name your price" amount from $5, at the same ~$0.50/scan rate. Bank transfer is the main live path; PayPal.Me custom top-ups are handled manually when configured, and card (Yoco) or branded fixed PayPal bundle links appear only when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
+Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans). Bank transfer is the main live path; PayPal.Me top-ups are handled manually when configured, and card (Yoco) or branded fixed PayPal bundle links appear only when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
 
 News tab: a live economic calendar (NFP, CPI, PMIs, etc.) with a BUY/SELL tag per event once a clear bias shows. Small/medium events are fully free and unlimited, actual result included. Big ("High" importance) events are free to see on the calendar (time, forecast, previous) but the actual-vs-forecast result only unlocks after the event releases — 2 unlocks are free per user per calendar month, and after that each extra unlock costs 2 credits from the same balance used for scans.
 
@@ -1470,62 +1475,6 @@ app.get("/api/admin/truth", requireUser, async (req, res) => {
   });
 });
 
-// A real, current read for the landing page sample card. Cached for 45 minutes
-// so the public page can never hammer the paid provider: one request at most
-// every 45 min no matter how much traffic the site gets. The card used to show
-// a frozen example with old gold prices (2,418 when gold trades near 3,566),
-// which told any trader who glanced at it that the product was stale — or that
-// the numbers were made up. Now it shows what the scanner actually says, and
-// falls back to the static example only if the provider is down.
-let sampleCache = { at: 0, data: null };
-const SAMPLE_CACHE_MS = 45 * 60 * 1000;
-
-app.get("/api/sample", async (req, res) => {
-  res.set("Cache-Control", "public, max-age=300");
-  if (sampleCache.data && Date.now() - sampleCache.at < SAMPLE_CACHE_MS) {
-    return res.json({ ok: true, cached: true, ...sampleCache.data });
-  }
-  if (!FXSYNAPSE_API_KEY) {
-    return res.json({ ok: false, error: "no key" });
-  }
-
-  try {
-    const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${FXSYNAPSE_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ symbol: "XAUUSD", timeframe: "H4", top_down: true }),
-      signal: AbortSignal.timeout(12000)
-    });
-    const data = await fxRes.json().catch(() => null);
-    if (!fxRes.ok) throw new Error("provider " + fxRes.status);
-
-    const a = mapFxSynapseToAnalysis(data);
-    const entry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
-    const firstLevel = Array.isArray(a.market_structure?.key_levels) ? a.market_structure.key_levels[0] : null;
-    const payload = {
-      pair: "XAUUSD",
-      timeframe: "H4",
-      call: String(entry?.type || "").toLowerCase() === "short" ? "SELL" : entry ? "BUY" : "—",
-      bias: a.market_bias || "Neutral / Ranging",
-      confidence: Number.isFinite(Number(a.confidence)) ? Math.round(Number(a.confidence)) : null,
-      structure: a.market_structure?.trend || "",
-      entry: entry?.entry_zone || "—",
-      stop: a.stop_loss?.suggestion || "—",
-      target: a.take_profit?.[0]?.target || "—",
-      level: firstLevel ? String(firstLevel).split(" · ")[0] : "—",
-      rr: a.risk_reward_estimate || "—",
-      invalidation: a.invalidation || ""
-    };
-    sampleCache = { at: Date.now(), data: payload };
-    return res.json({ ok: true, cached: false, ...payload });
-  } catch (err) {
-    // Serve the last good read rather than nothing; the page keeps its static
-    // example if this has never succeeded.
-    if (sampleCache.data) return res.json({ ok: true, cached: true, stale: true, ...sampleCache.data });
-    return res.json({ ok: false, error: err.message });
-  }
-});
-
 // --- Who am I (admin only) ------------------------------------------------
 // Answers the one question that decides whether the owner's own scans are free:
 // which email does THIS server treat as the admin? The default lives in code,
@@ -1994,6 +1943,9 @@ app.get("/config.js", (req, res) => {
         // Optional branded checkout links, one per bundle. Payment URLs are
         // meant to be public; the buyer is sent straight to PayPal.
         paypalCheckout: PAYPAL_CHECKOUT_LINKS,
+        // Whether bank details are ready, so the app can pick a working
+        // fallback instead of opening an empty bank panel.
+        bankTransferReady: BANK_TRANSFER_READY,
         // Peach Payment Links: when configured, the main Buy button creates a
         // secure card/Capitec Pay link on the server and credits via webhook.
         peachEnabled: PEACH_READY,
@@ -6201,7 +6153,9 @@ async function buildAgentFacts({ money }) {
     product: {
       url: SELF_URL,
       freeTrialScans: 2,
-      bundles: Object.entries(CREDIT_BUNDLES).map(([key, b]) => ({ key, scans: b.scans, usd: b.amount })),
+      bundles: Object.entries(CREDIT_BUNDLES)
+        .filter(([key]) => ACTIVE_BUNDLE_KEYS.includes(key))
+        .map(([key, b]) => ({ key, scans: b.scans, usd: b.amount })),
       paypalEnabled: Boolean(PAYPAL_ME_HANDLE),
       mentorshipPageLive: true
     }

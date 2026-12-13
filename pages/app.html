@@ -43,13 +43,15 @@
 <!-- Flat corners on the scan-result screen only, to match the admin page's
      new look — the rest of the app (landing, login, etc.) is untouched. -->
 <style>
-  #state-result,
-  #state-result *,
-  #state-result button,
-  #state-result input,
-  #state-result select,
-  #state-result textarea {
+  #state-result .result-page-actions,
+  #state-result .result-page-actions *,
+  #state-result .result__head,
+  #state-result .result__head * {
     border-radius: 0 !important;
+  }
+  /* The plan metrics are cards, not admin-table cells: keep them soft. */
+  #state-result .keyline__item {
+    border-radius: 20px !important;
   }
 </style>
 </head>
@@ -181,14 +183,14 @@
  <div class="view" id="view-scan" role="tabpanel" aria-labelledby="tab-scan">
 
   <!-- ============ HERO + INPUT ============ -->
-  <section class="hero" aria-label="Scan a pair">
+  <section class="hero" aria-label="Upload a chart">
     <p class="eyebrow">
       <span class="eyebrow__dot" aria-hidden="true"></span>
-      <span id="scan-mode-eyebrow">Live market read</span>
+      <span id="scan-mode-eyebrow">Chart photo read</span>
     </p>
     <span id="streak-badge" class="streak-badge" hidden>🔥 <span id="streak-value">0</span> day streak</span>
-    <h1 class="hero__title" id="scan-mode-title">Scan a pair. Get a plan.</h1>
-    <p class="hero__lede" id="scan-mode-lede">Pick a pair and timeframe, then scan. Upload is optional.</p>
+    <h1 class="hero__title" id="scan-mode-title">Upload a chart. Get a plan.</h1>
+    <p class="hero__lede" id="scan-mode-lede">Upload a chart, pick the timeframe, then scan.</p>
 
     <div class="session-clock" id="session-clock" aria-label="Market session status">
       <div class="session-clock__pill" data-session="sydney"><span class="session-clock__dot"></span><span class="session-clock__name">Sydney</span></div>
@@ -201,18 +203,9 @@
 
     <form id="scan-form" class="scanform" novalidate>
 
-      <div class="scan-modes" role="tablist" aria-label="Scan mode">
-        <button type="button" class="scan-mode is-active" data-scan-mode="pair" role="tab" aria-selected="true">
-          Pick a pair
-        </button>
-        <button type="button" class="scan-mode" data-scan-mode="image" role="tab" aria-selected="false">
-          Upload chart
-        </button>
-      </div>
-
       <p id="scan-fallback-note" class="scan-panel__note" hidden></p>
 
-      <div class="scan-panel" id="scan-image-panel" hidden>
+      <div class="scan-panel" id="scan-image-panel">
         <label class="dropzone" id="chart-dropzone" for="chart-file">
           <input type="file" id="chart-file" accept="image/png,image/jpeg,image/webp" hidden />
           <span class="dropzone__empty" id="chart-dropzone-empty">
@@ -232,38 +225,10 @@
           <span class="corner corner--br" aria-hidden="true"></span>
         </label>
         <p class="scan-panel__note" id="image-mode-note" hidden></p>
-        <p style="margin:8px 0 0; text-align:center; font-size:12px; color:var(--text-faint);">Image reading can take a few seconds. Fastest: use Pick a pair.</p>
       </div>
 
-      <div class="scan-panel" id="scan-pair-panel">
-
-      <div class="watchlist" id="watchlist-strip" hidden>
-        <span class="watchlist__label">Watchlist</span>
-        <div class="watchlist__tiles" id="watchlist-tiles"></div>
-        <button type="button" class="watchlist__scan-all" id="watchlist-scan-all">Scan all</button>
-      </div>
-      <div class="watchlist-results" id="watchlist-results" hidden></div>
-
-      <div class="quickpick" id="quickpick-pairs" role="group" aria-label="Quick-pick pair">
-        <button type="button" class="quickpick__pill" data-symbol="XAUUSD"><span class="quickpick__name">Gold</span><span class="quickpick__ticker">XAUUSD</span></button>
-        <button type="button" class="quickpick__pill" data-symbol="EURUSD"><span class="quickpick__name">Euro / Dollar</span><span class="quickpick__ticker">EURUSD</span></button>
-        <button type="button" class="quickpick__pill" data-symbol="US30"><span class="quickpick__name">Dow Jones</span><span class="quickpick__ticker">US30</span></button>
-        <button type="button" class="quickpick__pill" data-symbol="NAS100"><span class="quickpick__name">Nasdaq 100</span><span class="quickpick__ticker">NAS100</span></button>
-      </div>
-
-      <label class="symbol-field" for="symbol-input">
-        <span class="symbol-field__label">Pair or symbol</span>
-        <input
-          type="text"
-          id="symbol-input"
-          class="symbol-field__input"
-          placeholder="e.g. EURUSD, XAUUSD, US30, NAS100"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck="false"
-        />
-        <span class="symbol-field__hint">e.g. Gold, EURUSD, US30, NAS100</span>
-      </label>
+      <div class="scan-panel" id="scan-pair-panel" hidden>
+        <input type="hidden" id="symbol-input" value="XAUUSD" />
       </div>
 
       <fieldset class="tf">
@@ -290,18 +255,25 @@
         </select>
       </fieldset>
 
-      <p id="first-scan-hint" class="first-scan-hint" hidden>
-        First time? Gold on H4 is the cleanest read to start with. Tap <strong>Scan now</strong>.
-      </p>
-
       <button type="submit" id="scan-btn" class="scan-btn" disabled>
         <span class="scan-btn__label">Scan now</span>
         <span class="scan-btn__spinner" aria-hidden="true"></span>
       </button>
 
       <p id="form-error" class="form-error" role="alert" hidden></p>
-      <p class="scan-credit-line">2 free scans daily · 1 scan per read. <a href="#credits" data-view="credits">Buy credits</a></p>
-      <a href="#credits" id="low-balance-nudge" class="low-balance-nudge" hidden>You're out of free scans for today — <span>top up credits to keep scanning →</span></a>
+      <p class="scan-credit-line"><span id="scan-limit-text">2 free scans daily</span> &middot; 1 scan per read. <a href="#credits" data-view="credits">Buy credits</a></p>
+      <div id="low-balance-nudge" class="scan-paywall" hidden role="dialog" aria-modal="true" aria-labelledby="scan-paywall-title">
+        <div class="scan-paywall__card">
+          <div class="scan-paywall__copy">
+            <p class="scan-paywall__title" id="scan-paywall-title">You're out of scans</p>
+            <p class="scan-paywall__text">Free scans reset daily. Buy a pack to keep scanning now.</p>
+          </div>
+          <div class="scan-paywall__actions">
+            <a href="#credits" data-view="credits" class="btn btn--primary" id="scan-paywall-buy">View credit packs</a>
+            <button type="button" class="btn btn--ghost" id="scan-paywall-dismiss">Not now</button>
+          </div>
+        </div>
+      </div>
     </form>
 
     <figure class="motivation" id="motivation">
@@ -649,7 +621,6 @@
       <p id="error-text" class="state-error__text"></p>
       <p id="bundle-suggestion" class="settings-row__desc" hidden></p>
       <button type="button" id="retry-btn" class="ghost-btn">Try again</button>
-      <button type="button" id="image-fallback-btn" class="ghost-btn" hidden>Use Pick a pair instead</button>
     </div>
 
   </section>
@@ -743,34 +714,7 @@
           <button type="button" class="bundle-card__bank" data-bank-bundle="starter">Bank transfer</button>
         </div>
       </div>
-      <div class="bundle-card bundle-card--popular" data-bundle="trader">
-        <span class="bundle-card__badge">Weekly workhorse</span>
-        <p class="bundle-card__name">Trader</p>
-        <p class="bundle-card__desc">60 reads — the pack for reading the market every week.</p>
-        <p class="bundle-card__price">R259 <span class="bundle-card__usd">$12.99</span></p>
-        <p class="bundle-card__scans">60 scans · R4.32 per scan</p>
-        <p class="bundle-card__best">Best for several pairs each week.</p>
-        <button type="button" class="scan-btn bundle-card__btn" data-bundle="trader">Buy Trader</button>
-        <div class="bundle-card__pay-options">
-          <button type="button" class="bundle-card__paypal" data-paypal-bundle="trader" hidden>PayPal</button>
-          <span aria-hidden="true">·</span>
-          <button type="button" class="bundle-card__bank" data-bank-bundle="trader">Bank transfer</button>
-        </div>
-      </div>
-      <div class="bundle-card" data-bundle="pro">
-        <span class="bundle-card__badge">Best value</span>
-        <p class="bundle-card__name">Pro</p>
-        <p class="bundle-card__desc">150 reads for active traders. Lowest cost per read.</p>
-        <p class="bundle-card__price">R399 <span class="bundle-card__usd">$19.99</span></p>
-        <p class="bundle-card__scans">150 scans · R2.66 per scan</p>
-        <p class="bundle-card__best">Best for several pairs every day.</p>
-        <button type="button" class="scan-btn bundle-card__btn" data-bundle="pro">Buy Pro</button>
-        <div class="bundle-card__pay-options">
-          <button type="button" class="bundle-card__paypal" data-paypal-bundle="pro" hidden>PayPal</button>
-          <span aria-hidden="true">·</span>
-          <button type="button" class="bundle-card__bank" data-bank-bundle="pro">Bank transfer</button>
-        </div>
-      </div>
+
     </div>
 
     <p class="bundle-shared">

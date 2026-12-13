@@ -15,9 +15,9 @@ const { deterministicSupportReply } = require("../server/supportBrain");
 const cases = [
   {
     q: "how much do credits cost",
-    want: [/4\.99/, /8\.99/, /19\.99/],
-    forbid: [/whop/i],
-    why: "prices must be current and must not mention the removed processor"
+    want: [/4\.99/, /8\.99/],
+    forbid: [/whop/i, /19\.99/, /12\.99/, /\bTrader\b/, /\bPro\b/],
+    why: "prices must match the two current packs and not mention removed plans or the removed processor"
   },
   { q: "what is the price of 20 scans", want: [/8\.99/, /20/], forbid: [/whop/i], why: "bundle lookup" },
   { q: "can i pay with paypal", want: [/paypal\.me\/jthanos/i, /email/i], forbid: [], why: "exact PayPal destination" },

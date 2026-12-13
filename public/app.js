@@ -370,7 +370,7 @@
   const imageModeNote = document.getElementById("image-mode-note");
 
   const imageScanEnabled = !!(window.APP_CONFIG && window.APP_CONFIG.imageScan);
-  let scanMode = "pair";
+  let scanMode = "image";
   let chartFile = null;
   let chartPreviewUrl = null;
 
@@ -794,7 +794,7 @@
 
     if (imageModeNote) {
       if (scanMode === "image" && !imageScanEnabled) {
-        imageModeNote.textContent = "Chart-photo reading isn't switched on for this server yet. Add an ANTHROPIC_API_KEY on Render, or use the pair scanner for now.";
+        imageModeNote.textContent = "Chart-photo reading isn't switched on for this server yet. Add a vision key on the server to enable it.";
         imageModeNote.hidden = false;
       } else {
         imageModeNote.hidden = true;
@@ -874,7 +874,8 @@
     });
   }
 
-  setScanMode("pair");
+  setScanMode("image");
+  window.addEventListener("pageshow", () => setScanMode("image"));
 
   // ---- Watchlist: a quick-glance strip of saved pairs, stored per-browser
   // in localStorage (no backend table needed for a convenience list like
@@ -1293,41 +1294,29 @@
     }
   });
 
-  if (imageFallbackBtn) {
-    imageFallbackBtn.addEventListener("click", () => {
-      setChartFile(null);
-      setScanMode("pair");
-      clearFormError();
-      showState("empty");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      symbolInput.focus();
-    });
-  }
-
   if (backToScannerBtn) {
     backToScannerBtn.addEventListener("click", () => {
-      // Return to the exact upload/pair setup that produced this image scan.
+      // Return to the exact upload setup that produced this image scan.
       // Keep chartFile, its preview URL, the selected timeframe and scan mode.
       if (scanView) scanView.classList.remove("view-scan--result");
       if (scanFallbackNote) scanFallbackNote.hidden = true;
       showState("empty");
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (scanMode === "image") scanBtn.focus();
-      else symbolInput.focus();
+      scanBtn.focus();
     });
   }
 
   scanAgainBtn.addEventListener("click", () => {
-    // A genuinely fresh scan starts with no old symbol, timeframe or upload.
+    // A genuinely fresh scan starts with no old timeframe or upload.
     if (scanView) scanView.classList.remove("view-scan--result");
     if (scanFallbackNote) scanFallbackNote.hidden = true;
     setChartFile(null);
-    setScanMode("pair");
+    setScanMode("image");
     clearForm();
     clearFormError();
     showState("empty");
     window.scrollTo({ top: 0, behavior: "smooth" });
-    symbolInput.focus();
+    scanBtn.focus();
   });
 
   // "Rescan this chart": re-runs the same symbol/timeframe that was just
@@ -1423,11 +1412,10 @@
       const recentCount = items.filter((i) => new Date(i.created_at).getTime() >= cutoff).length;
       const perDay = recentCount / 14;
 
-      let bundle, label;
-      if (perDay >= 5) { bundle = "pro"; label = "Pro (150 scans)"; }
-      else if (perDay >= 2) { bundle = "trader"; label = "Trader (60 scans)"; }
-      else if (perDay >= 0.5) { bundle = "starter"; label = "Starter (20 scans)"; }
-      else { bundle = "quick"; label = "Taster (10 scans)"; }
+      // Only two packs are offered now: Taster for occasional scans and
+      // Starter for regular use. Heavy users still get the largest pack.
+      const bundle = perDay >= 0.5 ? "starter" : "quick";
+      const label = perDay >= 0.5 ? "Starter (20 scans)" : "Taster (10 scans)";
 
       el.textContent = `Based on how often you've been scanning, ${label} should last you a while.`;
       el.hidden = false;
@@ -2111,8 +2099,6 @@
       h4.checked = true;
       if (timeframeSelect) timeframeSelect.value = "H4";
     }
-    const hint = document.getElementById("first-scan-hint");
-    if (hint) hint.hidden = false;
     syncQuickpickActive();
     updateScanBtnState();
   })();
@@ -2292,6 +2278,7 @@
         link.textContent = "Buy more credits →";
         errorText.appendChild(link);
         suggestBundleFromUsage();
+        showScanPaywall();
       } else if (err.name === "TypeError" && /fetch|network/i.test(err.message || "")) {
         // The browser's raw fetch failure (offline, DNS, no connection) —
         // never surface "Failed to fetch" verbatim.
@@ -4135,12 +4122,21 @@
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
   const PEACH_ENABLED = Boolean(window.APP_CONFIG && window.APP_CONFIG.peachEnabled);
+  const BANK_TRANSFER_READY = Boolean(window.APP_CONFIG && window.APP_CONFIG.bankTransferReady);
   const PAYPAL_BUNDLES = {
     quick: { amount: 4.99, zar: 99, label: "Taster · 10 scans" },
-    starter: { amount: 8.99, zar: 179, label: "Starter · 20 scans" },
-    trader: { amount: 12.99, zar: 259, label: "Trader · 60 scans" },
-    pro: { amount: 19.99, zar: 399, label: "Pro · 150 scans" }
+    starter: { amount: 8.99, zar: 179, label: "Starter · 20 scans" }
   };
+  // Branded checkout links are preferred. If there are none and bank details
+  // are not configured either, PayPal.Me is the last working route: it needs
+  // only the public handle, so buyers are not left with a dead Buy button.
+  function paypalCheckoutFor(bundle) {
+    const branded = PAYPAL_CHECKOUT[bundle] || "";
+    if (branded) return branded;
+    const info = PAYPAL_BUNDLES[bundle];
+    if (!PAYPAL_HANDLE || !info) return "";
+    return `https://paypal.me/${encodeURIComponent(PAYPAL_HANDLE)}/${info.amount.toFixed(2)}`;
+  }
   const paypalPanel = document.getElementById("paypal-panel");
   const paypalPanelAmount = document.getElementById("paypal-panel-amount");
   const paypalPanelHandle = document.getElementById("paypal-panel-handle");
@@ -4165,13 +4161,12 @@
   const bankCopyBtn = document.getElementById("bank-copy-btn");
   let bankDetailsData = null;
 
-  // Only offer PayPal when that bundle has a branded Vertex checkout link.
-  // The old paypal.me/handle page showed the owner's personal name, which is a
-  // trust problem and a dead end on a phone. No branded link means the Buy
-  // button goes to bank transfer instead.
+  // Prefer branded checkout. If that is not configured, PayPal.Me remains a
+  // real payment route when bank details are also missing; otherwise the Buy
+  // button would have nowhere to go.
   document.querySelectorAll(".bundle-card__paypal").forEach((btn) => {
     const bundle = btn.dataset.paypalBundle;
-    btn.hidden = !(bundle && PAYPAL_CHECKOUT[bundle]);
+    btn.hidden = !(bundle && (PAYPAL_CHECKOUT[bundle] || (!BANK_TRANSFER_READY && paypalCheckoutFor(bundle))));
   });
 
   let currentBalance = null;
@@ -4214,6 +4209,14 @@
       if (freeScansValue) {
         freeScansValue.textContent = unlimited ? "Unlimited" : freeRemaining === null ? "—" : `${freeRemaining} / 2`;
       }
+      const limitText = document.getElementById("scan-limit-text");
+      if (limitText) {
+        if (unlimited) limitText.textContent = "Unlimited scans (owner)";
+        else if (freeRemaining === 0 && currentBalance === 0) limitText.textContent = "No scans left";
+        else if (freeRemaining > 0) limitText.textContent = `${freeRemaining} free scan${freeRemaining === 1 ? "" : "s"} left today`;
+        else if (currentBalance > 0) limitText.textContent = `${currentBalance} credit${currentBalance === 1 ? "" : "s"} left`;
+        else limitText.textContent = "2 free scans daily";
+      }
       const lowBalanceNudge = document.getElementById("low-balance-nudge");
       if (lowBalanceNudge) {
         lowBalanceNudge.hidden = unlimited || !(currentBalance === 0 && freeRemaining === 0);
@@ -4221,6 +4224,31 @@
     } catch {
       // Best-effort — leave whatever was last shown.
     }
+  }
+
+  function showScanPaywall() {
+    const el = document.getElementById("low-balance-nudge");
+    if (!el) return;
+    const limitText = document.getElementById("scan-limit-text");
+    if (limitText) limitText.textContent = "No scans left";
+    setCreditPill(0, 0, false);
+    el.hidden = false;
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  const scanPaywallDismiss = document.getElementById("scan-paywall-dismiss");
+  if (scanPaywallDismiss) {
+    scanPaywallDismiss.addEventListener("click", () => {
+      const el = document.getElementById("low-balance-nudge");
+      if (el) el.hidden = true;
+    });
+  }
+  const scanPaywallBuy = document.getElementById("scan-paywall-buy");
+  if (scanPaywallBuy) {
+    scanPaywallBuy.addEventListener("click", () => {
+      const el = document.getElementById("low-balance-nudge");
+      if (el) el.hidden = true;
+    });
   }
 
   // Balance shows up as soon as the page is ready to scan, not just when
@@ -4299,7 +4327,7 @@
 
   async function openPaypalPanel(bundle) {
     const info = PAYPAL_BUNDLES[bundle];
-    const checkout = PAYPAL_CHECKOUT[bundle] || "";
+    const checkout = paypalCheckoutFor(bundle);
     if (!info || !paypalPanel) return;
     if (!checkout) {
       openBankPanel(bundle);
@@ -4547,11 +4575,13 @@
       }
       const link = CHECKOUT_LINKS[bundle];
       if (!link) {
-        // No card link. Use the branded PayPal checkout if one exists; if not,
-        // go straight to bank transfer. Never send a buyer to the old
-        // paypal.me page — it shows the owner's personal name.
+        // No card link. Use a branded PayPal checkout if one exists, then bank
+        // transfer if its details are configured, then PayPal.Me. Only when
+        // none of those exist do we explain that checkout is not set up yet.
         if (PAYPAL_CHECKOUT[bundle]) openPaypalPanel(bundle);
-        else openBankPanel(bundle);
+        else if (BANK_TRANSFER_READY) openBankPanel(bundle);
+        else if (paypalCheckoutFor(bundle)) openPaypalPanel(bundle);
+        else showCreditsStatus("Checkout isn't configured yet. Please contact support and we'll send a payment link.", true);
         return;
       }
       window.open(link, "_blank", "noopener");

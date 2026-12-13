@@ -154,14 +154,12 @@ host. Do not commit `.env`.
 ## Pricing (planned, not built yet)
 
 Every signed-in user gets two free scans a day. After that, scans use paid
-credits bought in one of four packs:
+credits bought in one of two packs:
 
 | Pack | Price | Scans |
 |---|---|---|
 | Taster | $4.99 | 10 |
 | Starter | $8.99 | 20 |
-| Trader | $12.99 | 60 |
-| Pro | $19.99 | 150 |
 
 The supported payment methods are **bank transfer** and **PayPal.Me manual
 claims**. The buyer creates a pending order and taps "I've paid"; the owner

@@ -34,6 +34,17 @@
 .dm-fab__label { white-space: nowrap; }
 /* touch-action:none so dragging the button doesn't scroll the page underneath. */
 .dm-fab { touch-action: none; }
+@media (max-width: 760px) {
+  .dm-fab {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    width: 56px;
+    min-height: 56px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .dm-fab__label { display: none; }
+}
 @media (max-width: 480px) {
   .dm-fab { bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
@@ -533,6 +544,10 @@ body::after {
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
 }
 .scan-mode:hover { color: var(--text); }
+.scan-mode:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .scan-mode.is-active {
   color: var(--action-ink);
   background: linear-gradient(135deg, #F3B968, #D8892F);
@@ -553,6 +568,13 @@ body::after {
 }
 
 .scan-panel[hidden] { display: none; }
+
+/* The pair panel is a layout wrapper, not a card: its global raised-panel
+   shadow drew a faint rectangle behind the quick-pick pills and symbol field. */
+#scan-pair-panel,
+#scan-pair-panel:hover {
+  box-shadow: none;
+}
 
 .scan-panel__note {
   margin: 12px 0 0;
@@ -594,6 +616,40 @@ body::after {
 .symbol-field:focus-within {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+/* The pair card became redundant once the quick-pick tiles were added.
+   Keep a compact custom-pair input without the raised-card chrome. */
+.symbol-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.symbol-field--inline:hover,
+.symbol-field--inline:focus-within {
+  border: 0;
+  box-shadow: none;
+}
+.symbol-field--inline .symbol-field__label {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.symbol-field--inline .symbol-field__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 17px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.symbol-field--inline .symbol-field__input:focus {
+  border-bottom-color: var(--accent);
 }
 
 .symbol-field:hover {
@@ -1027,6 +1083,63 @@ body::after {
 .low-balance-nudge:hover {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* Soft paywall: a focused card over the scanner, shown when today's free
+   scans and paid credits are both 0, or when the server answers "no_credits". */
+.scan-paywall {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(4, 3, 2, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.scan-paywall__card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 30px 80px -40px rgba(0, 0, 0, 0.95);
+}
+
+.scan-paywall__title {
+  margin: 0 0 5px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.scan-paywall__text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.scan-paywall__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scan-paywall__actions .btn {
+  min-height: 42px;
+  flex: 1 1 160px;
 }
 
 .platforms {
@@ -1535,8 +1648,11 @@ body.scanning .scan-hud {
   margin-top: 18px;
   padding: 14px 16px 10px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 18px 36px -32px rgba(0, 0, 0, 0.9);
 }
 
 .chart-wrap__head {
@@ -1583,41 +1699,63 @@ body.scanning .scan-hud {
 /* Plan strip: Entry / Stop / Target first, then Key level / Low / High. */
 .keyline {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-  gap: 8px;
-  margin: 4px 0 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 18px;
 }
 
 .keyline[hidden] { display: none; }
 
 .keyline__item {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 11px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--panel) 70%, transparent);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 52%),
+    color-mix(in srgb, var(--panel) 82%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 18px 36px -30px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.keyline__item::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.keyline__item:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
 }
 
 .keyline__item[hidden] { display: none; }
 
 .keyline__label {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-faint);
 }
 
 .keyline__value {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--text);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -1626,42 +1764,49 @@ body.scanning .scan-hud {
 }
 
 .keyline__item--entry {
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
-  background: color-mix(in srgb, var(--accent) 7%, color-mix(in srgb, var(--panel) 70%, transparent));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%),
+    color-mix(in srgb, var(--panel) 82%, transparent);
 }
 .keyline__item--entry .keyline__value { color: var(--accent); }
 
 .keyline__item--stop {
-  border-color: color-mix(in srgb, var(--bear) 30%, var(--border));
-  background: color-mix(in srgb, var(--bear) 6%, color-mix(in srgb, var(--panel) 70%, transparent));
+  border-color: color-mix(in srgb, var(--bear) 24%, var(--border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bear) 9%, transparent), transparent 65%),
+    color-mix(in srgb, var(--panel) 82%, transparent);
 }
 .keyline__item--stop .keyline__value { color: var(--bear); }
 
 .keyline__item--level {
-  border-color: color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--border));
 }
 .keyline__item--level .keyline__value {
   color: color-mix(in srgb, var(--accent) 60%, var(--text));
 }
 
 .keyline__item--target {
-  border-color: color-mix(in srgb, var(--bull) 28%, var(--border));
+  border-color: color-mix(in srgb, var(--bull) 22%, var(--border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bull) 8%, transparent), transparent 65%),
+    color-mix(in srgb, var(--panel) 82%, transparent);
 }
 .keyline__item--target .keyline__value { color: var(--bull); }
 
 .keyline__item--low {
-  border-color: color-mix(in srgb, var(--bear) 26%, var(--border));
+  border-color: color-mix(in srgb, var(--bear) 20%, var(--border));
 }
 .keyline__item--low .keyline__value { color: var(--bear); }
 
 .keyline__item--high {
-  border-color: color-mix(in srgb, var(--bull) 22%, var(--border));
+  border-color: color-mix(in srgb, var(--bull) 18%, var(--border));
 }
 .keyline__item--high .keyline__value {
   color: color-mix(in srgb, var(--bull) 75%, var(--text));
 }
 
-@media (max-width: 720px) {
+@media (max-width: 600px) {
   .keyline {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1702,9 +1847,12 @@ body.scanning .scan-hud {
 
 .result-section {
   padding: 18px 20px;
-  border-radius: 14px;
+  border-radius: 18px;
   border: 1px solid var(--border-soft);
   background: color-mix(in srgb, var(--bg) 45%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 18px 36px -32px rgba(0, 0, 0, 0.9);
   min-width: 0;
 }
 
@@ -3195,7 +3343,10 @@ html.lightbox-open body { overflow: hidden; }
 }
 
 @media (max-width: 760px) {
-  .app-shell { flex-direction: column; max-width: 100vw; }
+  .app-shell { flex-direction: column; max-width: 100vw; align-items: stretch; }
+  .hero { padding-top: 24px; }
+  .hero__lede { margin-bottom: 22px; }
+  .dropzone { min-height: 190px; }
 
   .mobile-topbar { display: flex; }
 
@@ -3301,11 +3452,11 @@ html.lightbox-open body { overflow: hidden; }
   .status { padding: 7px 11px; font-size: 11.5px; }
 
   .page { padding: 16px 14px 48px; }
-  .hero { padding-top: 36px; }
+  .hero { padding-top: 24px; }
   .eyebrow { font-size: 10.5px; margin-bottom: 18px; }
   .hero__lede { margin-bottom: 26px; }
 
-  .dropzone { min-height: 230px; }
+  .dropzone { min-height: 190px; }
   .dropzone__text { font-size: 18px; }
   .dropzone__icon { width: 54px; height: 54px; }
   .dropzone__preview { padding: 18px; }
@@ -4210,7 +4361,8 @@ html.lightbox-open body { overflow: hidden; }
 }
 .quickpick__pill:hover {
   color: var(--text);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel-alt));
 }
 .quickpick__pill.is-active {
   color: var(--action-ink);
