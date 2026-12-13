@@ -206,7 +206,8 @@
 .cc-fact:last-child { border-bottom: 0; }
 .cc-fact__k { color: var(--text-dim, #9fb3a8); flex: none; }
 .cc-fact__v { text-align: right; color: var(--text, #e6edf3); }
-.cc-fact--wide .cc-fact__v { text-align: left; }
+.cc-fact--wide { flex-direction: column; align-items: flex-start; gap: 2px; }
+.cc-fact--wide .cc-fact__v { text-align: left; width: 100%; }
 
 .cc-bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; padding-top: 6px; }
 .cc-bars__bar {
