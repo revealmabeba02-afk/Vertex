@@ -26,6 +26,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="stylesheet" href="/site.css" />
+<link rel="stylesheet" href="/admin-command.css" />
 <style>
   .admin-wrap {
     max-width: 920px;
@@ -1275,7 +1276,7 @@
 </style>
 <style>
   /* Admin is a black console: pure black background, near-black panels. */
-  :root { --bg: #000000; --panel: #070707; --panel-alt: #0d0d0d; --accent: #4FE3A0; --action: #4FE3A0; --accent2: #4FE3A0; --border: #1A2620; --border-soft: #111A15; --text-dim: #9FB3A8; }
+  :root { --bg: #000000; --panel: #0d1320; --panel-alt: #131a2a; --accent: #4FE3A0; --action: #4FE3A0; --accent2: #4FE3A0; --border: #1a2636; --border-soft: #111827; --text-dim: #9fb3a8; }
   html, body, .command-shell, .command-main { background: #000000 !important; }
 </style>
 </head>
@@ -1298,11 +1299,11 @@
       <span class="brand__mark" aria-hidden="true">
         <svg viewBox="0 0 200 200" width="20" height="20">
           <defs>
-            <linearGradient id="vb-ring-admin" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/></linearGradient>
+            <linearGradient id="vb-ring-admin" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#E9FFF6"/><stop offset="35%" stop-color="#4FE3A0"/><stop offset="70%" stop-color="#1E7A55"/><stop offset="100%" stop-color="#4FE3A0"/></linearGradient>
             <linearGradient id="vb-silver-admin" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
-            <linearGradient id="vb-green-admin" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/></linearGradient>
+            <linearGradient id="vb-green-admin" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#D8FFEF"/><stop offset="35%" stop-color="#4FE3A0"/><stop offset="75%" stop-color="#2BB57C"/><stop offset="100%" stop-color="#127A52"/></linearGradient>
             <linearGradient id="vb-sheen-admin" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
-            <radialGradient id="vb-bg-admin" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/></radialGradient>
+            <radialGradient id="vb-bg-admin" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#0A0F1A"/><stop offset="100%" stop-color="#000000"/></radialGradient>
             <clipPath id="vb-clip-admin"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
           </defs>
           <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-admin)"/>
@@ -1327,24 +1328,19 @@
 <nav class="command-rail" aria-label="Admin sections" id="command-rail">
   <div class="command-rail__head">
     <div class="command-rail__mark" aria-hidden="true"></div>
-    <span class="command-rail__title">Vertex Admin</span>
+    <span class="command-rail__title">Vertex Command Center</span>
   </div>
 
-  <a href="#overview" data-panel-link="overview" title="Overview">Overview</a>
-<a href="/brain" title="All hunters, live">Hunters</a>
-  <a href="#money" data-panel-link="money" title="Revenue">Money</a>
-  <a href="#users" data-panel-link="users" title="Users">Users</a>
-  <a href="#inbox" data-panel-link="inbox" title="Outreach inbox">Inbox</a>
-  <a href="#orders" data-panel-link="orders" title="Pending payments">Payments</a>
-  <a href="#support" data-panel-link="support" title="Support">Support</a>
-
-  <details class="command-rail__group">
-    <summary>Extra</summary>
-    <a href="#health" data-panel-link="health" title="Health">Health</a>
-    <a href="#analytics" data-panel-link="analytics" title="Usage analytics">Analytics</a>
-    <a href="#feedback" data-panel-link="feedback" title="Feedback">Feedback</a>
-    <a href="#audit" data-panel-link="audit" title="Audit log">Audit log</a>
-  </details>
+    <a href="#overview" data-panel-link="overview" title="Overview">Overview</a>
+  <a href="#s-brain" data-panel-link="s-brain" title="Central Brain">Central Brain</a>
+  <a href="#s-hunters" data-panel-link="s-hunters" title="Hunters &amp; AIs">Hunters &amp; AIs</a>
+  <a href="#s-approvals" data-panel-link="s-approvals" title="Approvals">Approvals</a>
+  <a href="#s-activity" data-panel-link="s-activity" title="Activity &amp; Logs">Activity &amp; Logs</a>
+  <a href="#s-users" data-panel-link="s-users" title="Users">Users</a>
+  <a href="#s-payments" data-panel-link="s-payments" title="Payments &amp; Credits">Payments &amp; Credits</a>
+  <a href="#s-intelligence" data-panel-link="s-intelligence" title="Intelligence">Intelligence</a>
+  <a href="#s-support" data-panel-link="s-support" title="Support">Support</a>
+  <a href="#s-settings" data-panel-link="s-settings" title="Settings &amp; Security">Settings &amp; Security</a>
 </nav>
 <main class="admin-wrap command-main">
 
@@ -1365,6 +1361,9 @@
   </p>
   <h1 class="hero__title" style="font-size: clamp(28px, 4vw, 38px);">Vertex Scanner</h1>
   <p class="hero__lede" style="margin-bottom: 0;">Only you can see this page.</p>
+  <div class="cc-inline-actions">
+    <button type="button" class="cc-btn cc-btn--ghost" onclick="window.__ccRefresh && window.__ccRefresh()">Refresh Command Center data</button>
+  </div>
 
   <!-- System status banner — King explicitly asked that the system tell
        him plainly when something is broken (like Anthropic credit running
@@ -1376,6 +1375,17 @@
     <div class="briefing-card__label"><span class="briefing-card__dot" aria-hidden="true"></span>Vertex Scanner Briefing</div>
     <div class="briefing-card__text" id="briefing-text">Reading systems…</div>
   </div>
+
+  <div class="cc-grid cc-grid--4" style="margin-top:20px;">
+  <div class="cc-card cc-stat"><div class="cc-stat__label">System health</div><div class="cc-stat__value" id="cc-health">—</div><div class="cc-stat__hint" id="cc-health-hint">Loading…</div></div>
+  <div class="cc-card cc-stat"><div class="cc-stat__label">Active hunters</div><div class="cc-stat__value" id="cc-hunters">—</div><div class="cc-stat__hint" id="cc-hunters-hint">Loading…</div></div>
+  <div class="cc-card cc-stat"><div class="cc-stat__label">Pending approvals</div><div class="cc-stat__value" id="cc-approvals">—</div><div class="cc-stat__hint" id="cc-approvals-hint">Loading…</div></div>
+  <div class="cc-card cc-stat"><div class="cc-stat__label">Recent alerts</div><div class="cc-stat__value" id="cc-alerts">—</div><div class="cc-stat__hint" id="cc-alerts-hint">Loading…</div></div>
+</div>
+<div class="cc-grid cc-grid--2" style="margin-top:16px;">
+  <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">What needs you</div><a class="cc-card__action" href="#s-approvals" data-panel-link="s-approvals">Open approvals</a></div><div class="cc-list" id="cc-approval-list"><div class="cc-empty">Loading…</div></div></div>
+  <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Recent alerts</div><a class="cc-card__action" href="#s-activity" data-panel-link="s-activity">View logs</a></div><div class="cc-list" id="cc-alert-list"><div class="cc-empty">Loading…</div></div></div>
+</div>
 
   <!-- Money row: King asked for revenue the moment he opens /admin, without
        digging into the Stats tab. Fed by wireMoney() so it never depends on
@@ -1394,6 +1404,179 @@
       <div class="stat-card__value" id="ov-money-buyers">—</div>
     </div>
   </div>
+</div>
+
+<div class="command-panel" data-panel="s-brain">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Central Brain</div>
+    <h1 class="cc-title">Brain inbox</h1>
+    <p class="cc-sub">Real hunter events in one place. Every line carries its source and time. The event buffer is in memory and resets on restart — nothing here is invented.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card">
+      <div class="cc-card__head"><div class="cc-card__title">Hunter events</div><span id="cc-brain-event-count" class="cc-pill cc-pill--muted">—</span></div>
+      <div class="cc-list" id="cc-brain-events"><div class="cc-empty">Loading…</div></div>
+      <div class="cc-note">Source: in-memory agent event buffer. Resets on restart. No fabricated activity.</div>
+    </div>
+    <div class="cc-card">
+      <div class="cc-card__head"><div class="cc-card__title">Watchman feed</div></div>
+      <div class="cc-list" id="cc-brain-watcher"><div class="cc-empty">Loading…</div></div>
+      <div class="cc-card__head" style="margin-top:16px;"><div class="cc-card__title">Providers</div></div>
+      <div class="cc-list" id="cc-brain-providers"><div class="cc-empty">Loading…</div></div>
+    </div>
+  </div>
+  <div class="cc-card" style="margin-top:16px;">
+    <div class="cc-card__head"><div class="cc-card__title">Hunter Council</div><span class="cc-pill cc-pill--info">design approved · not active</span></div>
+    <p class="cc-sub" style="margin:0 0 12px;">One shared conversation with all six roles, Q2 coordinating summaries, source and evidence on every reply, and owner approval for consequential actions. No council messages exist yet because the backend is deliberately not built.</p>
+    <div class="cc-sublinks"><a class="cc-sublink" href="#s-hunters" data-panel-link="s-hunters">Hunter capabilities</a><a class="cc-sublink" href="#s-approvals" data-panel-link="s-approvals">Approval queue</a><a class="cc-sublink" href="/brain">Open live hunters map</a></div>
+  </div>
+</div>
+
+<div class="command-panel" data-panel="s-hunters">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Hunters &amp; AIs</div>
+    <h1 class="cc-title">Six roles. Honest status.</h1>
+    <p class="cc-sub">Capabilities come from the audit. Live status comes from real endpoints only; when a role cannot converse, the card says so.</p>
+  </div>
+  <div class="cc-grid cc-grid--3">
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">001</div><div><div class="cc-hunter__name">Operator</div><div class="cc-hunter__role">support · health · money</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-001">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Ops triage, digest, health, money brief, restart request</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-001">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Restart capped 2/h · auto-restart off · cannot push code</span></div></div>
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">002</div><div><div class="cc-hunter__name">Intel</div><div class="cc-hunter__role">daily research brief</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-002">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">One scheduled brief per day from the watcher feed. Not a chat agent.</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-002">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">No chat · one send per day · 09:00 UTC window</span></div></div>
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">003</div><div><div class="cc-hunter__name">Warden</div><div class="cc-hunter__role">text fallback · Groq</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-003">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Answers only when the main text provider fails. Not an independent agent.</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-003">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">No schedule · no restart · text generation only</span></div></div>
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">004</div><div><div class="cc-hunter__name">Watchman</div><div class="cc-hunter__role">market alerts</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-004">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Re-reads the pair list, diffs bias and levels, alerts on change. Deterministic, no AI.</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-004">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">120 calls/day · state in memory · no conversation</span></div></div>
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">Q2</div><div><div class="cc-hunter__name">Assistant</div><div class="cc-hunter__role">drafts · analysis</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-q2">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Support drafts, sentiment insight, admin chat with a live snapshot.</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-q2">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Auto-send OFF · owner approval required · admin only</span></div></div>
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">Q3</div><div><div class="cc-hunter__name">Scan explainer</div><div class="cc-hunter__role">scan explanation</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-q3">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Would explain a single scan result only.</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-q3">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Feature flag off · no pairs, sizing or advice</span></div></div>
+  </div>
+  <div class="cc-inline-actions"><a class="cc-sublink" href="#agentchat" data-panel-link="agentchat">Open agent chat</a><a class="cc-sublink" href="#q2chat" data-panel-link="q2chat">Talk to Q2</a><a class="cc-sublink" href="#watcher" data-panel-link="watcher">Watcher controls</a><a class="cc-sublink" href="#reach" data-panel-link="reach">002 daily intel</a><a class="cc-sublink" href="#growth" data-panel-link="growth">Growth agent</a><a class="cc-sublink" href="#ai" data-panel-link="ai">Q2 / Q3 insight</a></div>
+</div>
+
+<div class="command-panel" data-panel="s-approvals">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Approvals</div>
+    <h1 class="cc-title">Approval queue</h1>
+    <p class="cc-sub">Consequential operations wait here for the owner. Every action keeps its existing PIN gate — this screen does not add a bypass.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Pending payments</div><div class="cc-stat__value" id="cc-appr-orders">—</div><div class="cc-stat__hint">Marked paid only after you verify the transfer.</div></div>
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Open support replies</div><div class="cc-stat__value" id="cc-appr-support">—</div><div class="cc-stat__hint">Q2 drafts are private suggestions. Nothing is sent automatically.</div></div>
+  </div>
+  <div class="cc-card" style="margin-top:16px;">
+    <div class="cc-card__head"><div class="cc-card__title">Where to approve</div></div>
+    <div class="cc-sublinks"><a class="cc-sublink cc-sublink--accent" href="#orders" data-panel-link="orders">Payments — mark paid</a><a class="cc-sublink" href="#support" data-panel-link="support">Support — review replies</a><a class="cc-sublink" href="#users" data-panel-link="users">Users — credits &amp; bans</a></div>
+    <div class="cc-note">Owner-only actions: payments, credits, bans, customer messages, restarts, deploys, database changes and provider spending. Hunters may propose; they cannot execute.</div>
+  </div>
+</div>
+
+<div class="command-panel" data-panel="s-activity">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Activity &amp; Logs</div>
+    <h1 class="cc-title">History of actions</h1>
+    <p class="cc-sub">Admin actions from the audit log, newest first. Scans, clicks and agent events have their own views below.</p>
+  </div>
+  <div class="cc-card">
+    <div class="cc-card__head"><div class="cc-card__title">Audit log</div><span id="cc-audit-count" class="cc-pill cc-pill--muted">—</span></div>
+    <div class="cc-list" id="cc-audit-list"><div class="cc-empty">Loading…</div></div>
+    <div class="cc-note">Source: admin_get_audit_log_secure. Requires supabase/admin_audit_log.sql. No synthetic entries.</div>
+  </div>
+  <div class="cc-inline-actions"><a class="cc-sublink" href="#audit" data-panel-link="audit">Full audit log</a><a class="cc-sublink" href="#clicks" data-panel-link="clicks">Link clicks</a><a class="cc-sublink" href="#health" data-panel-link="health">Health checks</a></div>
+</div>
+
+<div class="command-panel" data-panel="s-users">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Users</div>
+    <h1 class="cc-title">Accounts &amp; usage</h1>
+    <p class="cc-sub">Counts come from the real stats endpoint. The full user table stays behind its existing admin gate.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Total users</div><div class="cc-stat__value" id="cc-users-total">—</div><div class="cc-stat__hint">Every signed-up account.</div></div>
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Paying users</div><div class="cc-stat__value" id="cc-users-paying">—</div><div class="cc-stat__hint">Accounts with at least one paid order.</div></div>
+  </div>
+  <div class="cc-card" style="margin-top:16px;">
+    <div class="cc-card__head"><div class="cc-card__title">Open a tool</div></div>
+    <div class="cc-sublinks"><a class="cc-sublink cc-sublink--accent" href="#users" data-panel-link="users">User list, credits, bans</a><a class="cc-sublink" href="#buyers" data-panel-link="buyers">Buyers</a><a class="cc-sublink" href="#broker" data-panel-link="broker">Broker accounts</a><a class="cc-sublink" href="#inbox" data-panel-link="inbox">Outreach inbox</a></div>
+    <div class="cc-note">Ban and credit changes require the owner PIN and are written to the audit log.</div>
+  </div>
+</div>
+
+<div class="command-panel" data-panel="s-payments">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Payments &amp; Credits</div>
+    <h1 class="cc-title">Verified money, pending claims</h1>
+    <p class="cc-sub">Pending orders are claims, not revenue. Only owner verification turns one into paid credits.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Pending orders</div><div class="cc-stat__value" id="cc-orders-pending">—</div><div class="cc-stat__hint">Awaiting verification in the Payments panel.</div></div>
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Paying buyers</div><div class="cc-stat__value" id="cc-buyers-count">—</div><div class="cc-stat__hint">Confirmed paid accounts.</div></div>
+  </div>
+  <div class="cc-grid cc-grid--2" style="margin-top:16px;">
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Plans</div></div><div class="cc-list"><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Taster — 10 scans</div><div class="cc-row__meta">Entry pack</div></div><div class="cc-row__side cc-mono">R99 / $4.99</div></div><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Starter — 20 scans</div><div class="cc-row__meta">Main pack</div></div><div class="cc-row__side cc-mono">R179 / $8.99</div></div></div></div>
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Payment channels</div></div><div class="cc-list" id="cc-pay-checks"><div class="cc-empty">Loading…</div></div></div>
+  </div>
+  <div class="cc-inline-actions"><a class="cc-sublink cc-sublink--accent" href="#orders" data-panel-link="orders">Pending orders</a><a class="cc-sublink" href="#buyers" data-panel-link="buyers">Buyers</a><a class="cc-sublink" href="#money" data-panel-link="money">Revenue detail</a></div>
+</div>
+
+<div class="command-panel" data-panel="s-intelligence">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Intelligence</div>
+    <h1 class="cc-title">Reports &amp; real usage</h1>
+    <p class="cc-sub">Scan volume comes from the money snapshot. Nothing is estimated or back-filled.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Scans, last 14 days</div><span class="cc-pill cc-pill--muted">real scan log</span></div><div class="cc-stat__value" id="cc-intel-scans14">—</div><div class="cc-bars" id="cc-intel-bars"><div class="cc-empty">Loading…</div></div></div>
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Top pairs</div></div><div class="cc-list" id="cc-intel-pairs"><div class="cc-empty">Loading…</div></div></div>
+  </div>
+  <div class="cc-inline-actions"><a class="cc-sublink cc-sublink--accent" href="#analytics" data-panel-link="analytics">Usage analytics</a><a class="cc-sublink" href="#stats" data-panel-link="stats">Stats detail</a><a class="cc-sublink" href="#planner" data-panel-link="planner">Content planner</a></div>
+</div>
+
+<div class="command-panel" data-panel="s-support">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Support</div>
+    <h1 class="cc-title">Issues &amp; status</h1>
+    <p class="cc-sub">Open customer messages only. Replies remain owner-approved; Q2 never sends on its own.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card cc-stat"><div class="cc-stat__label">Open support</div><div class="cc-stat__value" id="cc-support-open">—</div><div class="cc-stat__hint">Unresolved messages in the support inbox.</div></div>
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Rules</div></div><div class="cc-list"><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Q2 drafts only</div><div class="cc-row__meta">Auto-send is off by policy.</div></div><span class="cc-pill cc-pill--info">locked</span></div><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Owner approval</div><div class="cc-row__meta">Every customer reply is reviewed and sent by the owner.</div></div><span class="cc-pill cc-pill--ok">required</span></div></div></div>
+  </div>
+  <div class="cc-card" style="margin-top:16px;"><div class="cc-card__head"><div class="cc-card__title">Open messages</div></div><div class="cc-list" id="cc-support-list"><div class="cc-empty">Loading…</div></div></div>
+  <div class="cc-inline-actions"><a class="cc-sublink cc-sublink--accent" href="#support" data-panel-link="support">Support inbox</a><a class="cc-sublink" href="#feedback" data-panel-link="feedback">Feedback</a><a class="cc-sublink" href="#ai" data-panel-link="ai">Q2 / Q3 insight</a></div>
+</div>
+
+<div class="command-panel" data-panel="s-settings">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Settings &amp; Security</div>
+    <h1 class="cc-title">Owner controls</h1>
+    <p class="cc-sub">Read-only status from the real health and truth endpoints. Key values are never shown.</p>
+  </div>
+  <div class="cc-grid cc-grid--2">
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Health checks</div></div><div class="cc-list" id="cc-settings-health"><div class="cc-empty">Loading…</div></div></div>
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">AI providers</div></div><div class="cc-list" id="cc-settings-ai"><div class="cc-empty">Loading…</div></div></div>
+  </div>
+  <div class="cc-card" style="margin-top:16px;"><div class="cc-card__head"><div class="cc-card__title">Locked by policy</div></div><div class="cc-list"><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Q2 auto-send</div><div class="cc-row__meta">Drafts are private suggestions; owner review required.</div></div><span class="cc-pill cc-pill--info">off</span></div><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Q3 scan explainer</div><div class="cc-row__meta">Feature flag disabled until ownership, quota and rate limits are approved.</div></div><span class="cc-pill cc-pill--info">off</span></div><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Ops auto-restart</div><div class="cc-row__meta">Manual approval only; restart cap 2 per hour.</div></div><span class="cc-pill cc-pill--info">off</span></div></div></div>
+  <div class="cc-inline-actions"><a class="cc-sublink cc-sublink--accent" href="#health" data-panel-link="health">Health &amp; maintenance</a><a class="cc-sublink" href="#audit" data-panel-link="audit">Audit log</a></div>
 </div>
 
 <div class="command-panel" data-panel="q2chat">
@@ -1970,6 +2153,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
 <script src="/config.js"></script>
 <script src="/auth-client.js"></script>
+<script src="/admin-command.js" defer></script>
 <script>
   (function () {
     const rail = document.getElementById("command-rail");
@@ -1993,6 +2177,31 @@
 
   (function () {
     const links = document.querySelectorAll("a[data-panel-link]");
+    const SECTION_OF = {
+      overview: "overview",
+      money: "s-payments",
+      stats: "s-intelligence",
+      q2chat: "s-brain",
+      agentchat: "s-brain",
+      ops: "s-brain",
+      watcher: "s-hunters",
+      reach: "s-hunters",
+      growth: "s-hunters",
+      ai: "s-hunters",
+      health: "s-settings",
+      orders: "s-payments",
+      buyers: "s-payments",
+      analytics: "s-intelligence",
+      users: "s-users",
+      inbox: "s-users",
+      broker: "s-users",
+      clicks: "s-activity",
+      planner: "s-intelligence",
+      support: "s-support",
+      feedback: "s-support",
+      audit: "s-activity"
+    };
+
     const panels = document.querySelectorAll(".command-panel[data-panel]");
     function showPanel(name) {
       let matched = false;
@@ -2024,6 +2233,13 @@
           if (group) group.open = true;
         }
       });
+      const railLinks = [...links].filter((l) => l.closest("#command-rail"));
+      if (!railLinks.some((l) => l.classList.contains("is-active"))) {
+        const sec = SECTION_OF[name];
+        if (sec) {
+          railLinks.forEach((l) => l.classList.toggle("is-active", l.getAttribute("data-panel-link") === sec));
+        }
+      }
     }
     links.forEach((link) => {
       link.addEventListener("click", (e) => {
