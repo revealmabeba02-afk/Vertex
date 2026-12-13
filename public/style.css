@@ -1266,6 +1266,22 @@ body.scanning .scan-hud {
   border-radius: 0;
   border: 0;
 }
+body.scanning .state--loading {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  align-self: stretch;
+}
+/* The view transition leaves a transform on the section, which makes a
+   position:fixed child size itself to the section instead of the viewport.
+   Drop it during a scan so the HUD really is edge-to-edge. */
+body.scanning #view-scan {
+  animation: none !important;
+  transform: none !important;
+}
+body.scanning .mobile-topbar {
+  display: none !important;
+}
 
 /* ---- Scan HUD: the uploaded chart, blurred, behind a scanning readout ---- */
 .scan-hud {
