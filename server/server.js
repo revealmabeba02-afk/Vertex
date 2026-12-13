@@ -2271,7 +2271,9 @@ app.post("/api/admin/pair-check", async (req, res) => {
         ok: false,
         ms: Date.now() - started,
         status: fxRes.status,
-        error: data?.error || data?.message || "The analysis provider returned an error."
+        error: fxRes.status === 402
+          ? "Market data is temporarily unavailable (provider credits exhausted)."
+          : (data?.error || data?.message || "The analysis provider returned an error.")
       });
     }
 
@@ -2767,7 +2769,10 @@ async function recoverOrphanedScanCharges() {
       }).catch(() => {});
     }
   } catch (err) {
-    console.error("Orphaned scan charge recovery failed:", err.message);
+    if (!global.__orphanRecoveryWarned) {
+      global.__orphanRecoveryWarned = true;
+      console.warn("Orphaned scan charge recovery unavailable (missing DB function recover_orphaned_scan_charges). Run supabase/f19_billing_security.sql to enable it. Further failures suppressed.");
+    }
   }
 }
 
@@ -5899,6 +5904,8 @@ async function runAnalyze(req, res, symbol, timeframe) {
           ? "Vertex's analysis engine is temporarily unavailable. We've been notified — please try again shortly."
           : fxRes.status === 404
           ? `No price feed for "${symbol}". Try a major pair, metal or index (e.g. EURUSD, XAUUSD, US30, NAS100).`
+          : fxRes.status === 402
+          ? "Market data is temporarily unavailable. Please try again later, or upload a chart screenshot instead."
           : fxRes.status === 429
           ? "Rate limited by the analysis provider. Please try again shortly."
           : fxRes.status === 503
