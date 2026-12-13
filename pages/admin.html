@@ -1273,6 +1273,11 @@
     .q2-card__head .btn { width: 100%; white-space: normal; }
   }
 </style>
+<style>
+  /* Admin is a black console: pure black background, near-black panels. */
+  :root { --bg: #000000; --panel: #070707; --panel-alt: #0d0d0d; --accent: #4FE3A0; --action: #4FE3A0; --accent2: #4FE3A0; --border: #1A2620; --border-soft: #111A15; --text-dim: #9FB3A8; }
+  html, body, .command-shell, .command-main { background: #000000 !important; }
+</style>
 </head>
 <body>
 
@@ -1333,28 +1338,11 @@
   <a href="#support" data-panel-link="support" title="Support">Support</a>
 
   <details class="command-rail__group">
-    <summary>Agents</summary>
-    <a href="#agentchat" data-panel-link="agentchat" title="One chat, pick the agent">Chat · 001 + Q2</a>
-    <a href="/brain" title="All hunters, live">All hunters · live</a>
-    <a href="#ops" data-panel-link="ops" title="001 — the operator">001 · operator</a>
-    <a href="#reach" data-panel-link="reach" title="002 — daily intelligence">002 · daily intel</a>
-    <a href="#q2chat" data-panel-link="q2chat" title="Q2 — admin assistant">Q2 · assistant</a>
-    <a href="#ai" data-panel-link="ai" title="Q2 / Q3 insight">Q2 / Q3 insight</a>
-  </details>
-
-  <details class="command-rail__group">
     <summary>Extra</summary>
-    <a href="#growth" data-panel-link="growth" title="Growth agent">Growth</a>
-    <a href="#watcher" data-panel-link="watcher" title="Market watcher">Watcher</a>
     <a href="#health" data-panel-link="health" title="Health">Health</a>
-    <a href="#clicks" data-panel-link="clicks" title="Link clicks">Clicks</a>
-    <a href="#buyers" data-panel-link="buyers" title="Buyers">Buyers</a>
-    <a href="#stats" data-panel-link="stats" title="Stats">Stats</a>
     <a href="#analytics" data-panel-link="analytics" title="Usage analytics">Analytics</a>
     <a href="#feedback" data-panel-link="feedback" title="Feedback">Feedback</a>
-    <a href="#broker" data-panel-link="broker" title="Broker accounts">Broker accounts</a>
     <a href="#audit" data-panel-link="audit" title="Audit log">Audit log</a>
-    <a href="#planner" data-panel-link="planner" title="Content planner">Planner</a>
   </details>
 </nav>
 <main class="admin-wrap command-main">
@@ -1546,7 +1534,7 @@
     </div>
   </div>
 
-  <p class="admin-status" style="margin-top:16px;">Full detail: <a href="#stats" data-panel-link="stats" style="color:var(--accent);text-decoration:none;">Stats</a> · <a href="#buyers" data-panel-link="buyers" style="color:var(--accent);text-decoration:none;">Buyers</a> · <a href="#orders" data-panel-link="orders" style="color:var(--accent);text-decoration:none;">Orders</a> · <a href="#analytics" data-panel-link="analytics" style="color:var(--accent);text-decoration:none;">Analytics</a></p>
+  <p class="admin-status" style="margin-top:16px;">Full detail: <a href="#orders" data-panel-link="orders" style="color:var(--accent);text-decoration:none;">Orders</a> · <a href="#analytics" data-panel-link="analytics" style="color:var(--accent);text-decoration:none;">Analytics</a></p>
 </div>
 
 <div class="command-panel" data-panel="ai">
@@ -1643,7 +1631,7 @@
   </div>
 </div>
 
-<div class="command-panel" data-panel="ops">
+<div class="command-panel" data-panel="ops" hidden>
   <div class="q2-chat-card" id="sec-ops">
     <div class="ops-hero">
       <div class="ops-hero__id">
@@ -2057,7 +2045,7 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
-    const initial = (location.hash || "#ops").slice(1);
+    const initial = (location.hash || "#overview").slice(1);
     showPanel(initial);
   })();
 </script>
