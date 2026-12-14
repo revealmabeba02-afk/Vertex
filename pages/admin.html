@@ -1336,7 +1336,7 @@
   <a href="#s-hunters" data-panel-link="s-hunters" title="Hunters &amp; AIs">Hunters &amp; AIs</a>
   <a href="#s-approvals" data-panel-link="s-approvals" title="Approvals">Approvals</a>
   <a href="#s-activity" data-panel-link="s-activity" title="Activity &amp; Logs">Activity &amp; Logs</a>
-  <a href="#s-users" data-panel-link="s-users" title="Users">Users</a>
+  <a href="#users" data-panel-link="users" title="Users">Users</a>
   <a href="#s-payments" data-panel-link="s-payments" title="Payments &amp; Credits">Payments &amp; Credits</a>
   <a href="#s-intelligence" data-panel-link="s-intelligence" title="Intelligence">Intelligence</a>
   <a href="#s-support" data-panel-link="s-support" title="Support">Support</a>
@@ -1502,23 +1502,6 @@
     <div class="cc-note">Source: admin_get_audit_log_secure. Requires supabase/admin_audit_log.sql. No synthetic entries.</div>
   </div>
   <div class="cc-inline-actions"><a class="cc-sublink" href="#audit" data-panel-link="audit">Full audit log</a><a class="cc-sublink" href="#clicks" data-panel-link="clicks">Link clicks</a><a class="cc-sublink" href="#health" data-panel-link="health">Health checks</a></div>
-</div>
-
-<div class="command-panel" data-panel="s-users">
-  <div class="cc-page-head">
-    <div class="cc-eyebrow">Users</div>
-    <h1 class="cc-title">Accounts &amp; usage</h1>
-    <p class="cc-sub">Counts come from the real stats endpoint. The full user table stays behind its existing admin gate.</p>
-  </div>
-  <div class="cc-grid cc-grid--2">
-    <div class="cc-card cc-stat"><div class="cc-stat__label">Total users</div><div class="cc-stat__value" id="cc-users-total">—</div><div class="cc-stat__hint">Every signed-up account.</div></div>
-    <div class="cc-card cc-stat"><div class="cc-stat__label">Paying users</div><div class="cc-stat__value" id="cc-users-paying">—</div><div class="cc-stat__hint">Accounts with at least one paid order.</div></div>
-  </div>
-  <div class="cc-card" style="margin-top:16px;">
-    <div class="cc-card__head"><div class="cc-card__title">Open a tool</div></div>
-    <div class="cc-sublinks"><a class="cc-sublink cc-sublink--accent" href="#users" data-panel-link="users">User list, credits, bans</a><a class="cc-sublink" href="#buyers" data-panel-link="buyers">Buyers</a><a class="cc-sublink" href="#broker" data-panel-link="broker">Broker accounts</a><a class="cc-sublink" href="#inbox" data-panel-link="inbox">Outreach inbox</a></div>
-    <div class="cc-note">Ban and credit changes require the owner PIN and are written to the audit log.</div>
-  </div>
 </div>
 
 <div class="command-panel" data-panel="s-payments">
@@ -2009,7 +1992,15 @@
   <div class="users-card" id="sec-users">
     <div class="users-card__head" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
       Users
-      <a href="#inbox" data-panel-link="inbox" style="font-size:12.5px;color:var(--accent);text-decoration:none;">Outreach inbox →</a>
+      <span style="display:flex; gap:14px; flex-wrap:wrap;">
+        <a href="#inbox" data-panel-link="inbox" style="font-size:12.5px;color:var(--accent);text-decoration:none;">Outreach inbox →</a>
+        <a href="#buyers" data-panel-link="buyers" style="font-size:12.5px;color:var(--accent);text-decoration:none;">Buyers →</a>
+        <a href="#broker" data-panel-link="broker" style="font-size:12.5px;color:var(--accent);text-decoration:none;">Broker accounts →</a>
+      </span>
+    </div>
+    <div class="cc-grid cc-grid--2" style="margin-bottom:14px;">
+      <div class="cc-card cc-stat"><div class="cc-stat__label">Total users</div><div class="cc-stat__value" id="cc-users-total">—</div><div class="cc-stat__hint">Every signed-up account.</div></div>
+      <div class="cc-card cc-stat"><div class="cc-stat__label">Paying users</div><div class="cc-stat__value" id="cc-users-paying">—</div><div class="cc-stat__hint">Accounts with at least one paid order.</div></div>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
       <input type="text" id="users-filter" class="input" placeholder="Filter by name or email…" style="flex: 1 1 220px; margin-bottom: 0;">
@@ -2192,9 +2183,9 @@
       orders: "s-payments",
       buyers: "s-payments",
       analytics: "s-intelligence",
-      users: "s-users",
-      inbox: "s-users",
-      broker: "s-users",
+      users: "users",
+      inbox: "users",
+      broker: "users",
       clicks: "s-activity",
       planner: "s-intelligence",
       support: "s-support",
