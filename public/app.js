@@ -1352,7 +1352,7 @@
       const bias = a.market_bias || "Neutral / Ranging";
       const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
       const side = (firstEntry?.type || "").toLowerCase();
-      const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "NO TRADE";
+      const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "WAIT";
       const entryLine = firstEntry?.entry_zone || firstEntry?.entry || "—";
       const sl = a.stop_loss?.suggestion || "—";
       const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
@@ -1512,7 +1512,7 @@
       const structure = a.market_structure || {};
       const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
       const side = (firstEntry?.type || "").toLowerCase();
-      const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "NO TRADE";
+      const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "WAIT";
       const entryLine = firstEntry?.entry_zone || firstEntry?.entry || "—";
       const sl = a.stop_loss?.suggestion || "—";
       const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
@@ -1751,7 +1751,7 @@
         const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
         const side = (firstEntry?.type || "").toLowerCase();
         const isLong = side === "long";
-        const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "NO TRADE";
+        const signal = side === "long" ? "BUY" : side === "short" ? "SELL" : "WAIT";
         const bullColor = "#2BE0A6";
         const bearColor = "#FF5F7E";
         const signalColor = side === "long" ? bullColor : side === "short" ? bearColor : "#C0AB96";
@@ -3134,11 +3134,207 @@
 
   let lastResultForCopy = null;
 
+  function strategyCard(title, whatItLooksAt) {
+    const card = document.createElement("article");
+    card.className = "strategy-card";
+    const head = document.createElement("div");
+    head.className = "strategy-card__head";
+    const t = document.createElement("h3");
+    t.className = "strategy-card__title";
+    t.textContent = title;
+    head.appendChild(t);
+    card.appendChild(head);
+
+    const desc = document.createElement("p");
+    desc.className = "strategy-card__desc";
+    desc.textContent = whatItLooksAt;
+    card.appendChild(desc);
+    return card;
+  }
+
+  function strategyStatus(card, state, text) {
+    const badge = document.createElement("span");
+    badge.className = "strategy-card__badge strategy-card__badge--" + state;
+    badge.textContent = state === "ok" ? "Evidence" : "Insufficient";
+    card.querySelector(".strategy-card__head").appendChild(badge);
+    const body = document.createElement("div");
+    body.className = "strategy-card__body";
+    body.textContent = text;
+    card.appendChild(body);
+  }
+
+  function strategyList(card, items) {
+    const list = document.createElement("ul");
+    list.className = "strategy-card__list";
+    if (Array.isArray(items) && items.length) {
+      items.slice(0, 4).forEach((it) => {
+        const li = document.createElement("li");
+        li.textContent = it;
+        list.appendChild(li);
+      });
+    }
+    card.appendChild(list);
+  }
+
+  function strategyNote(card, label, text) {
+    if (!text) return;
+    const row = document.createElement("p");
+    row.className = "strategy-card__note";
+    const b = document.createElement("strong");
+    b.textContent = label + " ";
+    row.appendChild(b);
+    row.appendChild(document.createTextNode(text));
+    card.appendChild(row);
+  }
+
+  function renderStrategies(a) {
+    const grid = document.getElementById("res-strategies");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    const structure = a.market_structure || {};
+    const keyLevels = Array.isArray(structure.key_levels) ? structure.key_levels : [];
+    const concepts = a.concepts || {};
+    const breaks = Array.isArray(concepts.breaks) ? concepts.breaks : [];
+    const sweeps = Array.isArray(concepts.liquidity_sweeps) ? concepts.liquidity_sweeps : [];
+    const orderBlocks = Array.isArray(concepts.order_blocks) ? concepts.order_blocks : [];
+    const fvgs = Array.isArray(concepts.fvgs) ? concepts.fvgs : [];
+    const equalLevels = Array.isArray(concepts.equal_levels) ? concepts.equal_levels : [];
+    const topdown = Array.isArray(a.top_down) ? a.top_down : [];
+    const bias = a.market_bias || "";
+    const isDirectional = /bull|bear/i.test(bias);
+    const invalidation = a.invalidation || "";
+
+    // 1. Market structure
+    (function () {
+      const card = strategyCard("Market structure", "How the trend is shaping up on this timeframe.");
+      if (structure.trend) {
+        strategyStatus(card, "ok", structure.trend);
+        strategyNote(card, "Confirmation:", isDirectional ? `Bias agrees — ${bias}.` : "Bias is neutral — structure only.");
+      } else {
+        strategyStatus(card, "none", "Not enough data to describe market structure on this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 2. Trend-following
+    (function () {
+      const card = strategyCard("Trend-following", "Whether price is trending, and which way.");
+      if (isDirectional) {
+        strategyStatus(card, "ok", `Bias is ${bias}.`);
+        const aligned = topdown.filter((td) => td.bias && String(td.bias).toLowerCase() === String(bias).toLowerCase()).length;
+        if (topdown.length) strategyNote(card, "Higher timeframes:", `${aligned} of ${topdown.length} agree on bias.`);
+        if (invalidation) strategyNote(card, "Invalidation:", invalidation);
+      } else {
+        strategyStatus(card, "none", "No clear trend to follow on this timeframe (ranging).");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 3. Support & resistance
+    (function () {
+      const card = strategyCard("Support & resistance", "Key levels where price previously reacted.");
+      if (keyLevels.length) {
+        strategyStatus(card, "ok", `${keyLevels.length} level(s) found.`);
+        strategyList(card, keyLevels);
+        strategyNote(card, "Invalidation:", "A level is broken when price closes through it.");
+      } else {
+        strategyStatus(card, "none", "No key levels returned on this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 4. Breakout
+    (function () {
+      const card = strategyCard("Breakout", "Breaks of structure (BOS) in the direction of the trend.");
+      const bos = breaks.filter((b) => /BOS/i.test(b));
+      if (bos.length) {
+        strategyStatus(card, "ok", "Break of structure detected.");
+        strategyList(card, bos);
+      } else {
+        strategyStatus(card, "none", "No break of structure detected on this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 5. Pullback
+    (function () {
+      const card = strategyCard("Pullback", "Retraces against the trend before continuation.");
+      strategyStatus(card, "none", "Pullbacks are not separately modelled by this engine — it measures structure, breaks and levels.");
+      grid.appendChild(card);
+    })();
+
+    // 6. Reversal
+    (function () {
+      const card = strategyCard("Reversal", "Change of character (CHoCH) against the prevailing move.");
+      const choch = breaks.filter((b) => /CHoCH/i.test(b));
+      if (choch.length) {
+        strategyStatus(card, "ok", "Change of character detected.");
+        strategyList(card, choch);
+      } else {
+        strategyStatus(card, "none", "No reversal signal (CHoCH) detected on this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 7. Liquidity
+    (function () {
+      const card = strategyCard("Liquidity", "Sweeps of resting buy-side / sell-side liquidity.");
+      if (sweeps.length) {
+        strategyStatus(card, "ok", "Liquidity sweep(s) detected.");
+        strategyList(card, sweeps);
+      } else {
+        strategyStatus(card, "none", "No liquidity sweeps detected on this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 8. Supply & demand
+    (function () {
+      const card = strategyCard("Supply & demand", "Order blocks and fair value gaps.");
+      const zones = [].concat(orderBlocks, fvgs, equalLevels);
+      if (zones.length) {
+        strategyStatus(card, "ok", "Order block / FVG zone(s) found.");
+        strategyList(card, zones);
+      } else {
+        strategyStatus(card, "none", "No order blocks or fair value gaps returned on this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 9. Multi-timeframe confirmation
+    (function () {
+      const card = strategyCard("Multi-timeframe", "Whether higher timeframes agree with this read.");
+      if (topdown.length) {
+        const aligned = topdown.filter((td) => td.bias && String(td.bias).toLowerCase() === String(bias).toLowerCase()).length;
+        strategyStatus(card, "ok", `${aligned} of ${topdown.length} higher timeframe(s) agree.`);
+        strategyList(card, topdown.map((td) => `${td.timeframe || "—"}: ${td.bias || "—"}${td.zone ? " · " + td.zone : ""}`));
+      } else {
+        strategyStatus(card, "none", "No higher-timeframe data was returned for this scan.");
+      }
+      grid.appendChild(card);
+    })();
+
+    // 10. Bullish / bearish scenario
+    (function () {
+      const card = strategyCard("Bullish / bearish scenario", "The directional case, if one exists.");
+      if (isDirectional) {
+        strategyStatus(card, "ok", `${bias} scenario.`);
+        if (invalidation) strategyNote(card, "Invalidation:", invalidation);
+        strategyNote(card, "Risk:", "A scenario is a hypothesis, not a forecast. Manage risk on every trade.");
+      } else {
+        strategyStatus(card, "none", "No directional scenario — the read is neutral / ranging.");
+      }
+      grid.appendChild(card);
+    })();
+  }
+
   function renderResult(a, timeframe) {
     lastResultForCopy = { a, timeframe };
     syncWatchlistStar();
     renderChart(a);
     renderKeyline(a);
+    renderStrategies(a);
     document.getElementById("res-pair").textContent = a.pair_guess ? friendlySymbol(a.pair_guess) : "Symbol unclear";
     document.getElementById("res-tf").textContent = timeframe ? (TF_LABELS[timeframe] || timeframe) : "Timeframe not set";
 
@@ -3156,7 +3352,7 @@
       signalEl.textContent = side === "long" ? "Buy" : "Sell";
       signalEl.className = "signal-tag " + (side === "long" ? "signal-tag--buy" : "signal-tag--sell");
     } else {
-      signalEl.textContent = "No trade";
+      signalEl.textContent = "WAIT";
       signalEl.className = "signal-tag signal-tag--wait";
     }
     signalEl.hidden = false;
