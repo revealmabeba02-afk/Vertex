@@ -4261,22 +4261,23 @@ app.get("/api/admin/users", requireUser, async (req, res) => {
       };
     });
 
-    // How each user actually scans: pair scanner vs uploaded image. Soft-fails
-    // to null (not 0) when the counting function hasn't been installed yet, so
-    // the table can say "—" instead of claiming nobody has ever scanned.
-    // The scan-count helper is not represented in the repo. Do not call an
-    // unverified production function from this branch. The admin table shows
-    // "unknown" until a reviewed secure helper exists.
-    const scanCounts = null;
-    const scansByUser = new Map(
-      (Array.isArray(scanCounts) ? scanCounts : []).map((row) => [String(row.email || "").toLowerCase(), row])
+    // Per-user scan counts and live credit balance. Soft-fails to null
+    // (not 0) when admin_user_enrichment.sql hasn't been run yet, so the
+    // table can say "—" instead of claiming zero scans or zero credits.
+    const usage = await adminReadRpc("admin_user_usage_secure", {}, req).catch((err) => {
+      console.error("Admin user usage RPC failed:", err.message);
+      return [];
+    });
+    const usageByUser = new Map(
+      (Array.isArray(usage) ? usage : []).map((row) => [String(row.user_id), row])
     );
     users = users.map((u) => {
-      const s = scansByUser.get(String(u.email || "").toLowerCase());
+      const usg = usageByUser.get(String(u.id));
       return {
         ...u,
-        pair_scans: s ? Number(s.pair_scans) : null,
-        image_scans: s ? Number(s.image_scans) : null
+        pair_scans: usg ? Number(usg.pair_scans ?? 0) : null,
+        image_scans: usg ? Number(usg.image_scans ?? 0) : null,
+        balance: usg ? Number(usg.balance ?? 0) : null
       };
     });
 

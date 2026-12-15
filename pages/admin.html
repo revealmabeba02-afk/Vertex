@@ -2032,6 +2032,7 @@
             <th>Pair</th>
             <th>Image</th>
             <th>Paid</th>
+            <th>Credits</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -2277,6 +2278,13 @@
       }
     }
 
+    function maskEmail(email) {
+      const s = String(email || "");
+      const at = s.indexOf("@");
+      if (at < 1) return s || "—";
+      return s.slice(0, 1) + "•••" + s.slice(at);
+    }
+
     function renderUsersTable() {
       const users = window.__usersCache || [];
       const filterInput = document.getElementById("users-filter");
@@ -2328,13 +2336,14 @@
             : "—";
         tr.innerHTML = `
           <td class="users-table__name">${u.full_name ? escapeHtml(u.full_name) : "—"}</td>
-          <td>${escapeHtml(u.email || "—")}</td>
+          <td title="${escapeHtml(u.email || "")}">${escapeHtml(maskEmail(u.email))}</td>
           <td>${fmtDate(u.created_at)}</td>
           <td>${fmtDate(u.last_sign_in_at)}</td>
           <td class="users-table__paid">${u.pair_scans === null || u.pair_scans === undefined ? "—" : escapeHtml(String(u.pair_scans))}</td>
           <td class="users-table__paid">${u.image_scans === null || u.image_scans === undefined ? "—" : escapeHtml(String(u.image_scans))}</td>
           <td class="users-table__paid">${escapeHtml(paidLabel)}</td>
-          <td></td>
+          <td class="users-table__paid">${u.balance === null || u.balance === undefined ? "—" : escapeHtml(String(u.balance))}</td>
+          <td>${u.banned ? '<span class="cc-pill cc-pill--bad">Banned</span>' : '<span class="cc-pill cc-pill--ok">Active</span>'}</td>
         `;
         const statusCell = tr.lastElementChild;
         const banBtn = document.createElement("button");
