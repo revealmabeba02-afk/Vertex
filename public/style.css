@@ -4749,3 +4749,51 @@ html.lightbox-open body { overflow: hidden; }
 .strategy-card__note strong {
   color: var(--accent, #E8A24A);
 }
+
+/* Strategy breakdown is a compact disclosure: closed by default so the
+   result screen leads with the live chart and trade plan, one line to open. */
+details.strategy-breakdown > summary.strategy-breakdown__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+details.strategy-breakdown > summary.strategy-breakdown__summary::-webkit-details-marker {
+  display: none;
+}
+.strategy-breakdown__summary .result-section__title {
+  margin: 0;
+}
+.strategy-breakdown__hint {
+  font-size: 12px;
+  color: var(--text-dim, #b8a98f);
+  text-align: right;
+}
+.strategy-breakdown__hint::after {
+  content: " ▾";
+  color: var(--accent, #E8A24A);
+}
+details.strategy-breakdown[open] .strategy-breakdown__hint::after {
+  content: " ▴";
+}
+details.strategy-breakdown[open] .strategy-grid {
+  margin-top: 14px;
+}
+details.strategy-breakdown .strategy-card {
+  padding: 10px 12px;
+  gap: 6px;
+}
+details.strategy-breakdown .strategy-card__body {
+  font-size: 12.5px;
+}
+.chart-fallback {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--border, #2a2430);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text-dim, #b8a98f);
+}

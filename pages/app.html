@@ -435,6 +435,8 @@
         </div>
       </div>
 
+      <p class="chart-fallback" id="res-chart-fallback" hidden></p>
+
       <div id="res-chart-wrap" class="chart-wrap" hidden>
         <div class="chart-wrap__head">
           <span class="chart-wrap__title">Scanned candles — snapshot, not a live feed</span>
@@ -492,11 +494,13 @@
           <ul id="res-levels" class="level-list"></ul>
         </details>
 
-        <section class="result-section result-section--wide strategy-breakdown" id="res-strategies-wrap">
-          <h2 class="result-section__title">Strategy breakdown</h2>
-          <p class="result-section__body">How this read maps onto common approaches. Where the scan has no evidence, it says so instead of guessing.</p>
+        <details class="result-section result-section--wide strategy-breakdown" id="res-strategies-wrap">
+          <summary class="strategy-breakdown__summary">
+            <h2 class="result-section__title">Strategy breakdown</h2>
+            <span class="strategy-breakdown__hint" id="res-strategies-summary"></span>
+          </summary>
           <div id="res-strategies" class="strategy-grid"></div>
-        </section>
+        </details>
 
         <section class="result-section result-section--wide trade-plan">
           <div class="trade-plan__head">

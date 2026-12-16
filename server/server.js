@@ -5562,9 +5562,14 @@ async function attachLiveChartCandles(analysis, timeframe) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({ symbol, timeframe: tf, top_down: true }),
-      signal: AbortSignal.timeout(12000)
+      // Image jobs run async behind the 3-minute poll window, so the feed can
+      // take longer than a synchronous pair scan and still make it onto the result.
+      signal: AbortSignal.timeout(30000)
     });
-    if (!fxRes.ok) return;
+    if (!fxRes.ok) {
+      console.error(`Live chart for image scan skipped: feed HTTP ${fxRes.status} for ${symbol} ${tf}`);
+      return;
+    }
     const fxData = await fxRes.json().catch(() => null);
     if (!fxData) return;
     const candles = extractCandles(fxData);

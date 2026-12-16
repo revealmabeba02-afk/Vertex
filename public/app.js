@@ -3043,7 +3043,14 @@
 
   function renderChart(a, timeframe) {
     const wrap = document.getElementById("res-chart-wrap");
+    const fallbackEl = document.getElementById("res-chart-fallback");
     const candles = Array.isArray(a.candles) ? a.candles : [];
+
+    const setFallback = (msg) => {
+      if (!fallbackEl) return;
+      fallbackEl.textContent = msg || "";
+      fallbackEl.hidden = !msg;
+    };
 
     const titleEl = document.querySelector(".chart-wrap__title");
     if (titleEl) {
@@ -3054,6 +3061,11 @@
 
     if (!window.LightweightCharts || candles.length < 2) {
       wrap.hidden = true;
+      setFallback(
+        a.source === "image"
+          ? "Live chart unavailable for this scan — the price feed returned no candles for this pair."
+          : "Chart unavailable — this scan has no saved candles."
+      );
       return;
     }
 
@@ -3065,6 +3077,7 @@
     }
 
     wrap.hidden = false;
+    setFallback("");
     liveCandleSeries.setData(candles);
 
     // Clear old price lines by rebuilding the series rather than tracking
@@ -3225,11 +3238,7 @@
     t.textContent = title;
     head.appendChild(t);
     card.appendChild(head);
-
-    const desc = document.createElement("p");
-    desc.className = "strategy-card__desc";
-    desc.textContent = whatItLooksAt;
-    card.appendChild(desc);
+    if (whatItLooksAt) card.title = whatItLooksAt;
     return card;
   }
 
@@ -3293,7 +3302,7 @@
         strategyStatus(card, "ok", structure.trend);
         strategyNote(card, "Confirmation:", isDirectional ? `Bias agrees — ${bias}.` : "Bias is neutral — structure only.");
       } else {
-        strategyStatus(card, "none", "Not enough data to describe market structure on this scan.");
+        strategyStatus(card, "none", "No structure data.");
       }
       grid.appendChild(card);
     })();
@@ -3307,7 +3316,7 @@
         if (topdown.length) strategyNote(card, "Higher timeframes:", `${aligned} of ${topdown.length} agree on bias.`);
         if (invalidation) strategyNote(card, "Invalidation:", invalidation);
       } else {
-        strategyStatus(card, "none", "No clear trend to follow on this timeframe (ranging).");
+        strategyStatus(card, "none", "No clear trend (ranging).");
       }
       grid.appendChild(card);
     })();
@@ -3320,7 +3329,7 @@
         strategyList(card, keyLevels);
         strategyNote(card, "Invalidation:", "A level is broken when price closes through it.");
       } else {
-        strategyStatus(card, "none", "No key levels returned on this scan.");
+        strategyStatus(card, "none", "No key levels.");
       }
       grid.appendChild(card);
     })();
@@ -3333,7 +3342,7 @@
         strategyStatus(card, "ok", "Break of structure detected.");
         strategyList(card, bos);
       } else {
-        strategyStatus(card, "none", "No break of structure detected on this scan.");
+        strategyStatus(card, "none", "No break of structure.");
       }
       grid.appendChild(card);
     })();
@@ -3341,7 +3350,7 @@
     // 5. Pullback
     (function () {
       const card = strategyCard("Pullback", "Retraces against the trend before continuation.");
-      strategyStatus(card, "none", "Pullbacks are not separately modelled by this engine — it measures structure, breaks and levels.");
+      strategyStatus(card, "none", "Not modelled by this engine.");
       grid.appendChild(card);
     })();
 
@@ -3353,7 +3362,7 @@
         strategyStatus(card, "ok", "Change of character detected.");
         strategyList(card, choch);
       } else {
-        strategyStatus(card, "none", "No reversal signal (CHoCH) detected on this scan.");
+        strategyStatus(card, "none", "No reversal signal.");
       }
       grid.appendChild(card);
     })();
@@ -3365,7 +3374,7 @@
         strategyStatus(card, "ok", "Liquidity sweep(s) detected.");
         strategyList(card, sweeps);
       } else {
-        strategyStatus(card, "none", "No liquidity sweeps detected on this scan.");
+        strategyStatus(card, "none", "No liquidity sweeps.");
       }
       grid.appendChild(card);
     })();
@@ -3378,7 +3387,7 @@
         strategyStatus(card, "ok", "Order block / FVG zone(s) found.");
         strategyList(card, zones);
       } else {
-        strategyStatus(card, "none", "No order blocks or fair value gaps returned on this scan.");
+        strategyStatus(card, "none", "No order blocks or FVGs.");
       }
       grid.appendChild(card);
     })();
@@ -3391,7 +3400,7 @@
         strategyStatus(card, "ok", `${aligned} of ${topdown.length} higher timeframe(s) agree.`);
         strategyList(card, topdown.map((td) => `${td.timeframe || "—"}: ${td.bias || "—"}${td.zone ? " · " + td.zone : ""}`));
       } else {
-        strategyStatus(card, "none", "No higher-timeframe data was returned for this scan.");
+        strategyStatus(card, "none", "No higher-timeframe data.");
       }
       grid.appendChild(card);
     })();
@@ -3402,12 +3411,21 @@
       if (isDirectional) {
         strategyStatus(card, "ok", `${bias} scenario.`);
         if (invalidation) strategyNote(card, "Invalidation:", invalidation);
-        strategyNote(card, "Risk:", "A scenario is a hypothesis, not a forecast. Manage risk on every trade.");
+        strategyNote(card, "Risk:", "A scenario, not a forecast.");
       } else {
-        strategyStatus(card, "none", "No directional scenario — the read is neutral / ranging.");
+        strategyStatus(card, "none", "No directional scenario (neutral).");
       }
       grid.appendChild(card);
     })();
+
+    // Closed by default: the result leads with the live chart and plan; the
+    // breakdown is one compact line the trader can open if they want it.
+    const okCount = grid.querySelectorAll(".strategy-card__badge--ok").length;
+    const noneCount = grid.querySelectorAll(".strategy-card__badge--none").length;
+    const summaryEl = document.getElementById("res-strategies-summary");
+    if (summaryEl) summaryEl.textContent = `${okCount} evidence · ${noneCount} insufficient — tap to view`;
+    const wrapEl = document.getElementById("res-strategies-wrap");
+    if (wrapEl) wrapEl.open = false;
   }
 
   function renderResult(a, timeframe) {
