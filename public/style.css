@@ -4734,38 +4734,3 @@ html.lightbox-open body { overflow: hidden; }
 .strategy-card__note strong {
   color: var(--accent, #E8A24A);
 }
-
-/* --- Scan type toggle + symbol input (professional redesign) --- */
-.scan-mode-toggle {
-  display: inline-flex;
-  background: var(--panel, #15111c);
-  border: 1px solid var(--border, #2a2430);
-  border-radius: 8px;
-  padding: 3px;
-  gap: 3px;
-  margin: 2px 0 0;
-}
-.scan-mode {
-  border: 0;
-  background: transparent;
-  color: var(--text-dim, #b8a98f);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.scan-mode.is-active {
-  background: var(--accent, #E8A24A);
-  color: #171006;
-}
-.scan-panel__label {
-  display: block;
-  font-size: 12px;
-  color: var(--text-dim, #b8a98f);
-  margin: 0 0 6px;
-}
-.symbol-input {
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}

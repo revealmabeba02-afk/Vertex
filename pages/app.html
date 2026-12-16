@@ -192,11 +192,6 @@
     <h1 class="hero__title" id="scan-mode-title">Upload a chart. Get a plan.</h1>
     <p class="hero__lede" id="scan-mode-lede">Upload a chart, pick the timeframe, then scan.</p>
 
-    <div class="scan-mode-toggle" role="tablist" aria-label="Scan type">
-      <button type="button" class="scan-mode is-active" data-scan-mode="image" role="tab" aria-selected="true">Upload chart</button>
-      <button type="button" class="scan-mode" data-scan-mode="pair" role="tab" aria-selected="false">Pick a pair</button>
-    </div>
-
     <div class="session-clock" id="session-clock" aria-label="Market session status">
       <div class="session-clock__pill" data-session="sydney"><span class="session-clock__dot"></span><span class="session-clock__name">Sydney</span></div>
       <div class="session-clock__pill" data-session="tokyo"><span class="session-clock__dot"></span><span class="session-clock__name">Tokyo</span></div>
@@ -233,8 +228,7 @@
       </div>
 
       <div class="scan-panel" id="scan-pair-panel" hidden>
-        <label class="scan-panel__label" for="symbol-input">Pair / symbol</label>
-        <input type="text" id="symbol-input" class="input symbol-input" placeholder="EURUSD, XAUUSD, US30, NAS100…" value="" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <input type="hidden" id="symbol-input" value="XAUUSD" />
       </div>
 
       <fieldset class="tf">
