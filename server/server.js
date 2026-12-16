@@ -2147,7 +2147,7 @@ app.post("/api/watch/tick", requireUser, async (req, res) => {
 // --- FXSynapse response shaping ------------------------------------------
 // Moved to analysisMapper.js so the standalone auto-post job can reuse the
 // exact same mapping without pulling in the whole Express app.
-const { mapFxSynapseToAnalysis } = require("./analysisMapper");
+const { mapFxSynapseToAnalysis, extractCandles } = require("./analysisMapper");
 const { analyzeChartImage, prepareImage } = require("./imageAnalysis");
 const { annotateChartImage } = require("./imageAnnotate");
 
@@ -5502,6 +5502,41 @@ function imageJobPayload(job) {
   };
 }
 
+// Image scans read the uploaded screenshot with a vision model, which has no
+// price bars. Once the pair and timeframe are known, fetch the live feed for
+// that pair so the result can draw the same candlestick chart as a pair scan.
+// Soft-fails (no chart, screenshot result still shown) when the provider is
+// unavailable or out of credits.
+async function attachLiveChartCandles(analysis, timeframe) {
+  if (ISOLATED_TEST_MODE) return;
+  if (!FXSYNAPSE_API_KEY || FXSYNAPSE_API_KEY === "isolation-disabled") return;
+  const symbol = String(analysis?.pair_guess || "").trim().toUpperCase();
+  const tf = String(timeframe || "").trim().toUpperCase();
+  if (!symbol || !isValidTimeframe(tf)) return;
+  try {
+    const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ symbol, timeframe: tf, top_down: true }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!fxRes.ok) return;
+    const fxData = await fxRes.json().catch(() => null);
+    if (!fxData) return;
+    const candles = extractCandles(fxData);
+    if (Array.isArray(candles) && candles.length >= 2) {
+      analysis.candles = candles;
+      if (typeof fxData.digits === "number") analysis.digits = fxData.digits;
+      analysis.chart_source = "live";
+    }
+  } catch (err) {
+    console.error("Live chart for image scan skipped:", err.message);
+  }
+}
+
 async function runImageJob(job) {
   job.status = "running";
   job.updatedAt = Date.now();
@@ -5535,6 +5570,10 @@ async function runImageJob(job) {
       err.status = 422;
       throw err;
     }
+
+    // Attach live candlesticks for the detected pair/timeframe so the result
+    // shows a real candlestick chart, not just the uploaded screenshot.
+    await attachLiveChartCandles(analysis, job.timeframe);
 
     // Draw the detected concepts onto the trader's own screenshot. This is
     // best-effort: if the model didn't return concepts or the price scale, the

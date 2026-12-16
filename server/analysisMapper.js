@@ -339,4 +339,4 @@ function mapFxSynapseToAnalysis(fx) {
   };
 }
 
-module.exports = { mapFxSynapseToAnalysis };
+module.exports = { mapFxSynapseToAnalysis, extractCandles };

@@ -3021,9 +3021,25 @@
     });
   }
 
+  function priceNum(v) {
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+    if (typeof v === "string") {
+      const m = v.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+      return m ? Number(m[0]) : null;
+    }
+    return null;
+  }
+
   function renderChart(a) {
     const wrap = document.getElementById("res-chart-wrap");
     const candles = Array.isArray(a.candles) ? a.candles : [];
+
+    const titleEl = document.querySelector(".chart-wrap__title");
+    if (titleEl) {
+      titleEl.textContent = a.chart_source === "live"
+        ? "Live market candles — snapshot at scan time"
+        : "Scanned candles — snapshot, not a live feed";
+    }
 
     if (!window.LightweightCharts || candles.length < 2) {
       wrap.hidden = true;
@@ -3054,11 +3070,13 @@
     liveCandleSeries.setData(candles);
 
     const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
-    const firstTarget = Array.isArray(a.take_profit) ? a.take_profit[0] : null;
+    const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
 
-    priceLine(liveCandleSeries, firstEntry?.entry_raw, cssVar("--accent", "#E0618F"), "Entry");
-    priceLine(liveCandleSeries, a.stop_loss?.value_raw, cssVar("--bear", "#E25C63"), "Stop");
-    priceLine(liveCandleSeries, firstTarget?.target_raw, cssVar("--bull", "#3FBF8A"), "Target");
+    priceLine(liveCandleSeries, firstEntry?.entry_raw ?? priceNum(firstEntry?.entry_zone), cssVar("--accent", "#E0618F"), "Entry");
+    priceLine(liveCandleSeries, a.stop_loss?.value_raw ?? priceNum(a.stop_loss?.suggestion), cssVar("--bear", "#E25C63"), "Stop");
+    targets.slice(0, 3).forEach((t, i) => {
+      priceLine(liveCandleSeries, t?.target_raw ?? priceNum(t?.target), cssVar("--bull", "#3FBF8A"), "TP" + (i + 1));
+    });
 
     // Key level, swing low and swing high. The cover page shows these five
     // labels on its chart, so the real result has to show them too — otherwise
