@@ -135,6 +135,38 @@
   .users-table td.users-table__name { color: var(--text); font-weight: 600; }
   .users-table td.users-table__paid { color: var(--text-faint); }
   .users-table__email { color: var(--text-faint); font-size: 12.5px; }
+  .all-emails {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--panel) 55%, transparent);
+  }
+  .all-emails__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .all-emails__title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .all-emails__list {
+    margin: 0;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--text);
+  }
   .users-empty {
     padding: 28px 22px;
     text-align: center;
@@ -2021,6 +2053,13 @@
       <button type="button" id="users-export-btn" class="btn btn--ghost" style="flex: 0 0 auto;">Export CSV</button>
       <button type="button" id="users-test-btn" class="btn btn--ghost" style="flex: 0 0 auto;">Test API</button>
     </div>
+    <div class="all-emails" id="users-all-emails">
+      <div class="all-emails__head">
+        <span class="all-emails__title">All emails <span id="users-email-count"></span></span>
+        <button type="button" id="users-copy-emails" class="btn btn--ghost" style="padding: 4px 10px; font-size: 12px;">Copy all emails</button>
+      </div>
+      <pre class="all-emails__list" id="users-email-list">Loading…</pre>
+    </div>
     <div class="users-table-wrap">
       <table class="users-table" id="users-table" hidden>
         <thead>
@@ -2315,6 +2354,13 @@
       }
       window.__usersFilteredForExport = filtered;
 
+      // Every user's full email, listed at once above the table.
+      const emailListEl = document.getElementById("users-email-list");
+      const emailCountEl = document.getElementById("users-email-count");
+      const emails = filtered.map((u) => String(u.email || "").trim()).filter(Boolean);
+      if (emailListEl) emailListEl.textContent = emails.length ? emails.join("\n") : "No emails yet.";
+      if (emailCountEl) emailCountEl.textContent = emails.length ? "(" + emails.length + ")" : "";
+
       if (users.length === 0) {
         emptyEl.textContent = "No users yet.";
         emptyEl.hidden = false;
@@ -2438,6 +2484,23 @@
         } catch (err) {
           show("Request failed: " + (err && err.message ? err.message : String(err)));
         }
+      });
+    }
+
+    const usersCopyEmailsBtn = document.getElementById("users-copy-emails");
+    if (usersCopyEmailsBtn) {
+      usersCopyEmailsBtn.addEventListener("click", async () => {
+        const rows = window.__usersFilteredForExport || window.__usersCache || [];
+        const emails = rows.map((u) => String(u.email || "").trim()).filter(Boolean);
+        if (!emails.length) return;
+        const original = "Copy all emails";
+        try {
+          await navigator.clipboard.writeText(emails.join(", "));
+          usersCopyEmailsBtn.textContent = "Copied " + emails.length;
+        } catch {
+          usersCopyEmailsBtn.textContent = "Copy failed";
+        }
+        setTimeout(() => { usersCopyEmailsBtn.textContent = original; }, 1600);
       });
     }
 
