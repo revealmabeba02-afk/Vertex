@@ -2278,11 +2278,11 @@
       }
     }
 
-    function maskEmail(email) {
-      const s = String(email || "");
-      const at = s.indexOf("@");
-      if (at < 1) return s || "—";
-      return s.slice(0, 1) + "•••" + s.slice(at);
+    // Admin view shows the full address so the owner can match a user to a
+    // real account. This page is owner-only and the API already sends the
+    // complete email, so masking here only hid it from the person who needs it.
+    function displayEmail(email) {
+      return String(email || "").trim() || "—";
     }
 
     function renderUsersTable() {
@@ -2336,7 +2336,7 @@
             : "—";
         tr.innerHTML = `
           <td class="users-table__name">${u.full_name ? escapeHtml(u.full_name) : "—"}</td>
-          <td title="${escapeHtml(u.email || "")}">${escapeHtml(maskEmail(u.email))}</td>
+          <td>${escapeHtml(displayEmail(u.email))}</td>
           <td>${fmtDate(u.created_at)}</td>
           <td>${fmtDate(u.last_sign_in_at)}</td>
           <td class="users-table__paid">${u.pair_scans === null || u.pair_scans === undefined ? "—" : escapeHtml(String(u.pair_scans))}</td>

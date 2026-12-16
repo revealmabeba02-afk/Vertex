@@ -35,11 +35,9 @@
     } catch (e) { return "—"; }
   }
 
-  function maskEmail(email) {
-    var s = String(email || "");
-    var at = s.indexOf("@");
-    if (at < 1) return s || "—";
-    return s.charAt(0) + "•••" + s.slice(at);
+  // Owner-only view: show the full address so real accounts are recognisable.
+  function displayEmail(email) {
+    return String(email || "").trim() || "—";
   }
 
   function setText(id, text, cls) {
@@ -148,14 +146,14 @@
     pendingOrders.slice(0, 3).forEach(function (o) {
       needList.push(row(
         "Payment #" + esc(String(o.id).slice(0, 8)) + " — " + esc(o.bundle || "bundle"),
-        esc(maskEmail(o.email)) + " · $" + Number(o.amount_usd || 0).toFixed(2) + " · " + fmtTime(o.created_at),
+        esc(displayEmail(o.email)) + " · $" + Number(o.amount_usd || 0).toFixed(2) + " · " + fmtTime(o.created_at),
         pill("payment", "warn")
       ));
     });
     openSupport.slice(0, 3).forEach(function (m) {
       needList.push(row(
         "Support #" + esc(String(m.id).slice(0, 8)) + " — " + esc(String(m.message || "").slice(0, 60)),
-        esc(maskEmail(m.email)) + " · " + fmtTime(m.created_at),
+        esc(displayEmail(m.email)) + " · " + fmtTime(m.created_at),
         pill("support", "warn")
       ));
     });
@@ -269,7 +267,7 @@
       ? openSupport.slice(0, 4).map(function (m) {
           return row(
             esc(String(m.message || "").slice(0, 80)),
-            esc(maskEmail(m.email)) + " · " + fmtTime(m.created_at),
+            esc(displayEmail(m.email)) + " · " + fmtTime(m.created_at),
             pill("open", "warn")
           );
         }).join("")
