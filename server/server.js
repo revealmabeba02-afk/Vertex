@@ -6576,7 +6576,10 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
     const bridgeOnline = Boolean(OPENCODE_BRIDGE_SECRET) && (Date.now() - opencodeBridgeLastSeen < 25000);
     if (bridgeOnline) {
       const id = (typeof crypto.randomUUID === "function") ? crypto.randomUUID() : (Date.now() + "-" + Math.random().toString(36).slice(2));
-      opencodeRelay.push({ id, text: message, at: new Date().toISOString(), status: "pending" });
+      const prompt = priorTurns.length
+        ? "Conversation so far:\n" + priorTurns.map((h) => h.role + ": " + h.content).join("\n") + "\n\nNow answer this: " + message
+        : message;
+      opencodeRelay.push({ id, text: message, prompt, at: new Date().toISOString(), status: "pending" });
       if (opencodeRelay.length > 40) opencodeRelay.splice(0, opencodeRelay.length - 40);
       return res.json({ pending: true, id, agent, source: "bridge" });
     }
