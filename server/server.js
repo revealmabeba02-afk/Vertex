@@ -5507,10 +5507,51 @@ function imageJobPayload(job) {
 // that pair so the result can draw the same candlestick chart as a pair scan.
 // Soft-fails (no chart, screenshot result still shown) when the provider is
 // unavailable or out of credits.
+// The vision model writes a pair the way a trader would ("Gold", "EUR/USD",
+// "XAUUSD (Gold)"), but the feed wants a bare broker symbol (XAUUSD, EURUSD).
+// Normalise the common spellings so an image scan actually gets candles.
+const PAIR_ALIASES = {
+  GOLD: "XAUUSD",
+  XAU: "XAUUSD",
+  SILVER: "XAGUSD",
+  XAG: "XAGUSD",
+  NASDAQ: "NAS100",
+  NASDAQ100: "NAS100",
+  US30: "US30",
+  DOW: "US30",
+  DOWJONES: "US30",
+  SPX: "US500",
+  SP500: "US500",
+  SPX500: "US500",
+  GER40: "GER40",
+  DAX: "GER40",
+  UK100: "UK100",
+  FTSE: "UK100"
+};
+
+const CURRENCY_CODES = ["XAU", "XAG", "EUR", "USD", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "BTC", "ETH"];
+
+function brokerSymbolFromGuess(guess) {
+  const cleaned = String(guess || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!cleaned) return "";
+  // An explicit 6-letter pair anywhere in the text ("EUR/USD", "Gold (XAUUSD)").
+  for (let i = 0; i + 6 <= cleaned.length; i++) {
+    const a = cleaned.slice(i, i + 3);
+    const b = cleaned.slice(i + 3, i + 6);
+    if (CURRENCY_CODES.includes(a) && CURRENCY_CODES.includes(b)) return a + b;
+  }
+  if (PAIR_ALIASES[cleaned]) return PAIR_ALIASES[cleaned];
+  // "GOLDSPOT", "NASDAQ 100", "DAX 40" — a known alias at the start.
+  for (const [alias, symbol] of Object.entries(PAIR_ALIASES)) {
+    if (cleaned.startsWith(alias)) return symbol;
+  }
+  return cleaned;
+}
+
 async function attachLiveChartCandles(analysis, timeframe) {
   if (ISOLATED_TEST_MODE) return;
   if (!FXSYNAPSE_API_KEY || FXSYNAPSE_API_KEY === "isolation-disabled") return;
-  const symbol = String(analysis?.pair_guess || "").trim().toUpperCase();
+  const symbol = brokerSymbolFromGuess(analysis?.pair_guess);
   const tf = String(timeframe || "").trim().toUpperCase();
   if (!symbol || !isValidTimeframe(tf)) return;
   try {

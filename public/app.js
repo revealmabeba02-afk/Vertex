@@ -3008,6 +3008,17 @@
     });
   }
 
+  function priceRange(text) {
+    const nums = (String(text || "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/g) || [])
+      .map(Number)
+      .filter((n) => Number.isFinite(n) && n > 0);
+    if (!nums.length) return null;
+    if (nums.length === 1) return { low: nums[0], high: nums[0], mid: nums[0] };
+    const low = Math.min(nums[0], nums[1]);
+    const high = Math.max(nums[0], nums[1]);
+    return { low, high, mid: (low + high) / 2 };
+  }
+
   // Expand / collapse the live chart on a phone. The chart is created with
   // autoSize, so changing the container height is enough — it re-measures on
   // its own and the price lines stay where they were.
@@ -3030,7 +3041,7 @@
     return null;
   }
 
-  function renderChart(a) {
+  function renderChart(a, timeframe) {
     const wrap = document.getElementById("res-chart-wrap");
     const candles = Array.isArray(a.candles) ? a.candles : [];
 
@@ -3072,16 +3083,68 @@
     const firstEntry = Array.isArray(a.potential_entries) ? a.potential_entries[0] : null;
     const targets = Array.isArray(a.take_profit) ? a.take_profit : [];
 
-    priceLine(liveCandleSeries, firstEntry?.entry_raw ?? priceNum(firstEntry?.entry_zone), cssVar("--accent", "#E0618F"), "Entry");
-    priceLine(liveCandleSeries, a.stop_loss?.value_raw ?? priceNum(a.stop_loss?.suggestion), cssVar("--bear", "#E25C63"), "Stop");
+    // Levels come from the scan; the candles come from the feed. If a level
+    // sits far outside the visible bars (an old screenshot, another broker's
+    // pricing) drawing it would squash the whole chart into a sliver, so it is
+    // skipped here — the plan below the chart still prints every number.
+    let barLow = Infinity;
+    let barHigh = -Infinity;
+    for (const c of candles) {
+      if (typeof c.low === "number" && c.low < barLow) barLow = c.low;
+      if (typeof c.high === "number" && c.high > barHigh) barHigh = c.high;
+    }
+    const span = barHigh - barLow;
+    const inRange = (v) =>
+      typeof v === "number" &&
+      Number.isFinite(v) &&
+      (span <= 0 || (v >= barLow - span * 0.35 && v <= barHigh + span * 0.35));
+    const drawLevel = (v, color, title) => {
+      if (inRange(v)) priceLine(liveCandleSeries, v, color, title);
+    };
+
+    drawLevel(firstEntry?.entry_raw ?? priceNum(firstEntry?.entry_zone), cssVar("--accent", "#E0618F"), "Entry");
+    drawLevel(a.stop_loss?.value_raw ?? priceNum(a.stop_loss?.suggestion), cssVar("--bear", "#E25C63"), "Stop");
     targets.slice(0, 3).forEach((t, i) => {
-      priceLine(liveCandleSeries, t?.target_raw ?? priceNum(t?.target), cssVar("--bull", "#3FBF8A"), "TP" + (i + 1));
+      drawLevel(t?.target_raw ?? priceNum(t?.target), cssVar("--bull", "#3FBF8A"), "TP" + (i + 1));
     });
 
-    // Key level, swing low and swing high. The cover page shows these five
-    // labels on its chart, so the real result has to show them too — otherwise
-    // the marketing promises levels the product never draws.
-    priceLine(liveCandleSeries, firstNumericLevel(a.market_structure?.key_levels), cssVar("--accent-dim", "#A4652C"), "Key level");
+    const lastClose = candles.length ? candles[candles.length - 1].close : null;
+    const metaEl = document.getElementById("res-chart-meta");
+    if (metaEl) {
+      const lc = candles[candles.length - 1] || {};
+      const d = typeof a.digits === "number" ? a.digits : 2;
+      const f = (n) => (typeof n === "number" ? n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
+      metaEl.textContent = `${a.pair_guess || ""}${timeframe ? " · " + timeframe : ""} · ${a.chart_source === "live" ? "Our feed" : "Scanned"} — O ${f(lc.open)}  H ${f(lc.high)}  L ${f(lc.low)}  C ${f(lc.close)}`;
+    }
+
+    // Key levels: label by side of price (Resistance above, Support below).
+    const keyLevels = Array.isArray(a.market_structure?.key_levels) ? a.market_structure.key_levels : [];
+    keyLevels.slice(0, 2).forEach((txt) => {
+      const r = priceRange(txt);
+      if (!r) return;
+      const label = typeof lastClose === "number" ? (r.mid >= lastClose ? "Resistance" : "Support") : "Key level";
+      drawLevel(r.mid, cssVar("--accent-dim", "#A4652C"), label);
+    });
+
+    // Smart-money zones from the scan, drawn as labelled levels (OB / FVG / liquidity).
+    const concepts = a.concepts || {};
+    (Array.isArray(concepts.order_blocks) ? concepts.order_blocks : []).slice(0, 2).forEach((txt) => {
+      const r = priceRange(txt);
+      if (!r) return;
+      const bull = /bull/i.test(txt);
+      drawLevel(r.mid, bull ? cssVar("--bull", "#3FBF8A") : cssVar("--bear", "#E25C63"), bull ? "Bullish OB" : "Bearish OB");
+    });
+    (Array.isArray(concepts.fvgs) ? concepts.fvgs : []).slice(0, 2).forEach((txt) => {
+      const r = priceRange(txt);
+      if (!r) return;
+      const bull = /bull/i.test(txt);
+      drawLevel(r.mid, cssVar("--bull", "#3FBF8A"), bull ? "Bullish FVG" : "Bearish FVG");
+    });
+    (Array.isArray(concepts.liquidity_sweeps) ? concepts.liquidity_sweeps : []).slice(0, 2).forEach((txt) => {
+      const r = priceRange(txt);
+      if (!r) return;
+      drawLevel(r.mid, cssVar("--accent", "#E8A24A"), "Liquidity");
+    });
 
     let swingLow = null;
     let swingHigh = null;
@@ -3089,8 +3152,8 @@
       if (typeof c.low === "number" && (swingLow === null || c.low < swingLow)) swingLow = c.low;
       if (typeof c.high === "number" && (swingHigh === null || c.high > swingHigh)) swingHigh = c.high;
     }
-    priceLine(liveCandleSeries, swingLow, cssVar("--bear", "#E25C63"), "Low");
-    priceLine(liveCandleSeries, swingHigh, cssVar("--bull", "#3FBF8A"), "High");
+    drawLevel(swingLow, cssVar("--bear", "#E25C63"), "Low");
+    drawLevel(swingHigh, cssVar("--bull", "#3FBF8A"), "High");
 
     liveChart.timeScale().fitContent();
   }
@@ -3350,7 +3413,7 @@
   function renderResult(a, timeframe) {
     lastResultForCopy = { a, timeframe };
     syncWatchlistStar();
-    renderChart(a);
+    renderChart(a, timeframe);
     renderKeyline(a);
     renderStrategies(a);
     document.getElementById("res-pair").textContent = a.pair_guess ? friendlySymbol(a.pair_guess) : "Symbol unclear";

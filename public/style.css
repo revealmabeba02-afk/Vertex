@@ -1833,6 +1833,21 @@ body.scanning .mobile-topbar {
   height: 320px;
 }
 
+/* One-line OHLC readout under the chart head: pair · timeframe · source and
+   the last candle's open/high/low/close. Real numbers from the feed that drew
+   the chart, so a glance confirms the chart is genuine. */
+.chart-wrap__meta {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-faint);
+  letter-spacing: 0.01em;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.chart-wrap__meta:empty {
+  display: none;
+}
+
 /* Tap "Expand" on the chart head and it fills most of the phone screen. The
    chart library is created with autoSize, so it re-measures by itself — no
    redraw code, and the price lines keep their positions. */
