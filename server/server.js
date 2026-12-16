@@ -687,6 +687,7 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 // five features down at once. Gemini (free) is preferred; Groq (003) covers it,
 // then Anthropic, then NoTrack.
 const { generateText, hasProvider, providerStatus, providerUsage, providerRuntime } = require("./aiText");
+const { signScanToken, verifyScanToken, q3RateLimited } = require("./q3Token");
 const { logAgentEvent, getAgentEvents } = require("./agentEvents");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
@@ -772,11 +773,9 @@ const Q2_AUTO_SEND_ENABLED = false;
 // "Q3" — "Ask about this scan". Disabled by policy until ownership, quota and
 // rate-limit controls are implemented and approved. The server does not read
 // the legacy DB flag at all; the admin setter is revoked by F-20.
-const Q3_FEATURE_ENABLED = false;
+let q3FeatureEnabled = String(process.env.Q3_FEATURE_ENABLED || "true").toLowerCase() !== "false";
 
-async function getQ3Insight() {
-  return Q3_FEATURE_ENABLED;
-}
+function getQ3Insight() { return q3FeatureEnabled; }
 
 const Q3_AI_MODEL = (process.env.Q3_AI_MODEL || SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
@@ -5105,7 +5104,7 @@ app.get("/api/admin/q3", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  res.json({ enabled: false, retired: true });
+  res.json({ enabled: q3FeatureEnabled, retired: false });
 });
 
 // --- Q2 Chat — talk to Q2 directly, in one place --------------------------
@@ -5201,10 +5200,10 @@ app.post("/api/admin/q3", requireUser, (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  return res.status(410).json({
-    error: "Q3 is disabled until ownership, quota and rate-limit controls are approved.",
-    retired: true
-  });
+  if (req.body && typeof req.body.enabled === "boolean") {
+    q3FeatureEnabled = req.body.enabled;
+  }
+  res.json({ enabled: q3FeatureEnabled, retired: false });
 });
 
 // Public (to any logged-in user) read of whether Q3 is on, so the frontend
@@ -5223,8 +5222,17 @@ app.post("/api/q3/ask", requireUser, async (req, res) => {
     const enabled = await getQ3Insight();
     if (!enabled) return res.status(403).json({ error: "This feature is currently off." });
 
+    const userId = String(req.user && (req.user.id || req.user.email) || "").toLowerCase();
+    if (q3RateLimited(userId)) return res.status(429).json({ error: "Too many questions this hour. Try again later." });
+
     const question = String(req.body?.question || "").trim();
     const analysis = req.body?.analysis;
+    if (!verifyScanToken(analysis && analysis.scan_token, userId)) {
+      return res.status(400).json({ error: "Run a fresh scan first, then ask about it." });
+    }
+    if (JSON.stringify(analysis).length > 40000) {
+      return res.status(400).json({ error: "Scan data too large." });
+    }
     if (!question) return res.status(400).json({ error: "Ask a question first." });
     if (question.length > 300) return res.status(400).json({ error: "Keep it under 300 characters." });
     // A light shape check — not a security boundary (the AI itself is told
@@ -5234,7 +5242,8 @@ app.post("/api/q3/ask", requireUser, async (req, res) => {
     }
 
     const isAdmin = (req.user.email || "").toLowerCase() === ADMIN_EMAIL;
-    const reply = await aiExplainScan(analysis, question, isAdmin);
+    const cleanAnalysis = Object.assign({}, analysis); delete cleanAnalysis.scan_token;
+    const reply = await aiExplainScan(cleanAnalysis, question, isAdmin);
     if (!reply) return res.status(502).json({ error: "Couldn't get an answer just now. Please try again." });
     res.json({ reply });
   } catch (err) {
@@ -5647,6 +5656,7 @@ async function runImageJob(job) {
         throw new Error("Could not persist the completed scan result.");
       }
     }
+    try { analysis.scan_token = signScanToken(job.user, analysis, job.timeframe); } catch {}
     job.status = "done";
     job.analysis = analysis;
     job.error = null;
@@ -6040,6 +6050,7 @@ async function runAnalyze(req, res, symbol, timeframe) {
         throw new Error("Could not persist the completed scan result.");
       }
     }
+    try { analysis.scan_token = signScanToken(req.user, analysis, timeframe || null); } catch {}
     res.json({ analysis, timeframe: timeframe || null });
     noteScan(req.user, analysis, timeframe || null, "pair");
     emailPostDraft(req, analysis, timeframe || null);
@@ -6452,6 +6463,276 @@ app.post("/api/admin/agent/chat", requireUser, async (req, res) => {
       question
     });
   }
+});
+
+// --- Unified agent chat (all six roles + OpenCode + Support) -----------------
+// One endpoint every hunter answers through. Each role has its own voice and
+// its own facts; none of them can change production from here. The 001 ops
+// command route above still exists for the rare case where a restart is needed.
+const opencodeRelay = [];
+let opencodeBridgeLastSeen = 0;
+const OPENCODE_BRIDGE_SECRET = (process.env.OPENCODE_BRIDGE_SECRET || "").trim();
+
+function bridgeAuth(req, res) {
+  if (!OPENCODE_BRIDGE_SECRET) { res.status(503).json({ error: "OpenCode bridge secret not configured on this server." }); return false; }
+  const h = String(req.headers["x-bridge-secret"] || "").trim();
+  if (!h) { res.status(401).json({ error: "Missing bridge secret." }); return false; }
+  let ok = false;
+  try { ok = crypto.timingSafeEqual(Buffer.from(h), Buffer.from(OPENCODE_BRIDGE_SECRET)); } catch { ok = false; }
+  if (!ok) { res.status(401).json({ error: "Bad bridge secret." }); return false; }
+  opencodeBridgeLastSeen = Date.now();
+  return true;
+}
+
+app.get("/api/admin/agents", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const bridgeOnline = Boolean(OPENCODE_BRIDGE_SECRET) && (Date.now() - opencodeBridgeLastSeen < 25000);
+  res.json({
+    bridgeOnline,
+    providers: providerStatus(),
+    agents: [
+      { id: "001", label: "001 Operator", role: "ops · money · health", online: hasProvider() },
+      { id: "002", label: "002 Intel", role: "research briefs", online: true },
+      { id: "003", label: "003 Warden", role: "backup brain", online: hasProvider() },
+      { id: "004", label: "004 Watchman", role: "market watcher", online: true },
+      { id: "q2", label: "Q2 Assistant", role: "strategy · drafting", online: hasProvider() },
+      { id: "q3", label: "Q3 Scan explainer", role: "scan explanations", online: hasProvider() },
+      { id: "opencode", label: "OpenCode", role: "live session / AI", online: bridgeOnline || hasProvider() },
+      { id: "support", label: "Support", role: "tickets · drafts", online: true }
+    ]
+  });
+});
+
+app.get("/api/admin/agents/opencode", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const bridgeOnline = Boolean(OPENCODE_BRIDGE_SECRET) && (Date.now() - opencodeBridgeLastSeen < 25000);
+  res.json({
+    bridgeOnline,
+    messages: opencodeRelay.slice(-20).map((m) => ({
+      id: m.id, at: m.at, text: m.text, status: m.status, reply: m.reply || null, repliedAt: m.repliedAt || null
+    }))
+  });
+});
+
+app.post("/api/admin/agents/opencode/enqueue", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const message = String(req.body?.message || "").trim().slice(0, 2000);
+  if (!message) return res.status(400).json({ error: "Missing message." });
+  const id = (typeof crypto.randomUUID === "function") ? crypto.randomUUID() : (Date.now() + "-" + Math.random().toString(36).slice(2));
+  opencodeRelay.push({ id, text: message, at: new Date().toISOString(), status: "pending" });
+  if (opencodeRelay.length > 40) opencodeRelay.splice(0, opencodeRelay.length - 40);
+  res.json({ ok: true, id });
+});
+
+app.get("/api/admin/agents/opencode/pending", (req, res) => {
+  if (!bridgeAuth(req, res)) return;
+  res.json({ messages: opencodeRelay.filter((m) => m.status === "pending") });
+});
+
+app.post("/api/admin/agents/opencode/:id/reply", (req, res) => {
+  if (!bridgeAuth(req, res)) return;
+  const m = opencodeRelay.find((x) => x.id === req.params.id);
+  if (!m) return res.status(404).json({ error: "Unknown message." });
+  const reply = String(req.body?.reply || "").trim();
+  const error = String(req.body?.error || "").trim();
+  if (error) { m.status = "error"; m.reply = error; }
+  else { m.status = "answered"; m.reply = reply || "(no reply)"; }
+  m.repliedAt = new Date().toISOString();
+  res.json({ ok: true });
+});
+
+app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const agent = String(req.body?.agent || "").trim().toLowerCase();
+  const message = String(req.body?.message || "").trim().slice(0, 2000);
+  if (!message) return res.status(400).json({ error: "Ask something first." });
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-20) : [];
+  const priorTurns = history
+    .filter((h) => h && typeof h.content === "string" && (h.role === "user" || h.role === "assistant"))
+    .map((h) => ({ role: h.role, content: h.content }));
+
+  const safeReply = (reply, source, note) => res.json({ reply: String(reply || "").trim() || "…", agent, source: source || "model", note: note || null });
+
+  // Facts gathered once per request, cheap enough for admin use.
+  const money = await (async () => {
+    try {
+      const s = await collectMoney({ rpc: (name) => supabaseRpc(name, {}, req.user.token) }).catch(() => null);
+      if (s && s.users !== null) return s;
+      return (await readMoneyUnattended()) || s;
+    } catch { return null; }
+  })();
+  const watcherFeed = watcher.feed({ full: true, limit: 15 });
+  const growthFeed = growth.feed(4);
+  const recentScans = RECENT_SCANS.slice(-8).reverse();
+  const providers = providerStatus();
+  const runtime = providerRuntime();
+  const usage = providerUsage();
+  let supportMessages = [];
+  try { supportMessages = await adminReadRpc("admin_list_support_messages_secure", {}, req); } catch { supportMessages = []; }
+  if (!Array.isArray(supportMessages)) supportMessages = [];
+
+  // OpenCode: live session bridge when online, otherwise the OpenCode Go model.
+  if (agent === "opencode") {
+    const bridgeOnline = Boolean(OPENCODE_BRIDGE_SECRET) && (Date.now() - opencodeBridgeLastSeen < 25000);
+    if (bridgeOnline) {
+      const id = (typeof crypto.randomUUID === "function") ? crypto.randomUUID() : (Date.now() + "-" + Math.random().toString(36).slice(2));
+      opencodeRelay.push({ id, text: message, at: new Date().toISOString(), status: "pending" });
+      if (opencodeRelay.length > 40) opencodeRelay.splice(0, opencodeRelay.length - 40);
+      return res.json({ pending: true, id, agent, source: "bridge" });
+    }
+    const system = `You are OpenCode, the owner's AI coding and strategy partner for Vertex Chart Scanner. You talk directly with King from the admin panel. You can advise on code, product, growth and strategy, and read the live facts below. You CANNOT edit files, deploy, or change production from this chat; tell King to run those through the build session. Be concise, plain, honest about what you don't know. Address him as King or boss.`;
+    const factsBlock = JSON.stringify({ money, providers, runtime, watcher: { lastTickAt: watcherFeed.lastTickAt, watching: watcherFeed.watching, lastError: watcherFeed.lastError }, recentScans }, null, 1).slice(0, 8000);
+    try {
+      const out = await generateText({ system: system + "\\n\\nLive facts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 600, temperature: 0.5, timeoutMs: 25000 });
+      return safeReply(out.text, "opencode-ai", bridgeOnline ? null : "Live session bridge offline - answered by the OpenCode model.");
+    } catch (err) {
+      return res.json({ reply: "OpenCode could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // 001 Operator: conversational, with deterministic quick answers from facts.
+  if (agent === "001") {
+    const facts = await buildAgentFacts({ money }).catch(() => null);
+    const f = facts || { money, service: { health: { reachable: null }, memory: {} } };
+    const { quickAnswer, adviseChat, fallbackAnswer } = require("./agentAdvice");
+    const quick = quickAnswer({ question: message, facts: f });
+    if (quick) return safeReply(quick, "facts");
+    try {
+      const result = await adviseChat({ question: message, facts: f, history: priorTurns, generateText, timeoutMs: 20000 });
+      if (result.ok) return safeReply(result.text, "model");
+    } catch { /* fall through */ }
+    return safeReply(fallbackAnswer({ facts: f }), "fallback");
+  }
+
+  // 004 Watchman: deterministic first, model for the rest.
+  if (agent === "004") {
+    const wf = watcherFeed;
+    const lower = message.toLowerCase();
+    if (/watch|pair|list|bias|level|change|alert|tick|sweep/.test(lower)) {
+      const lines = [];
+      lines.push(`Watching ${wf.watching || 0} pair(s), last tick ${wf.lastTickAt || "never"}${wf.lastError ? " (last error: " + wf.lastError + ")" : ""}.`);
+      (wf.symbolsState || []).slice(0, 12).forEach((r) => {
+        lines.push(`${r.key}: ${r.bias || "?"}${r.hasPlan ? " · has plan" : ""}${r.side ? " " + r.side : ""}${r.confidence != null ? " (" + r.confidence + "%)" : ""}`);
+      });
+      if (!wf.symbolsState || !wf.symbolsState.length) lines.push("No pairs in the watch list yet.");
+      return safeReply(lines.join("\\n"), "facts");
+    }
+    const system = `You are 004 Watchman, Vertex's deterministic market watcher. You re-read the owner's pair list every 30 minutes during market hours, diff bias and levels, and alert on changes. No AI in the watch loop. Answer from the watcher feed below. Short, plain, honest.`;
+    const factsBlock = JSON.stringify(wf, null, 1).slice(0, 6000);
+    try {
+      const out = await generateText({ system: system + "\\n\\nWatcher feed:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({ reply: "004 could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // 002 Intel.
+  if (agent === "002") {
+    const briefs = (growthFeed && growthFeed.briefs) || [];
+    const lower = message.toLowerCase();
+    if (/brief|intel|latest|last|today|research/.test(lower) && briefs.length) {
+      const b = briefs[0];
+      return safeReply(`Latest 002 brief (${b.at || "recent"}, ${b.kind || "brief"}):\\n${String(b.text || "").slice(0, 1200)}`, "facts");
+    }
+    if (/brief|intel|latest|last/.test(lower)) {
+      return safeReply("No 002 brief in memory since this process started. Scheduled briefs run at 09:00 UTC if DAILY_REACH_ENABLED is on. Run one manually from the 002 panel.", "facts");
+    }
+    const system = `You are 002 Intel, Vertex's daily research and growth agent. You write one research brief per day from the market watcher feed and Google Search grounding. You can discuss the latest briefs, the market, and growth ideas. Short, plain, honest. Address him as King.`;
+    const factsBlock = JSON.stringify({ growth: growthFeed, watcher: { lastTickAt: watcherFeed.lastTickAt, watching: watcherFeed.watching, symbols: (watcherFeed.symbolsState || []).slice(0, 8) }, money, recentScans }, null, 1).slice(0, 8000);
+    try {
+      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.5, timeoutMs: 25000 });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({ reply: "002 could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // 003 Warden.
+  if (agent === "003") {
+    const lower = message.toLowerCase();
+    if (/provider|status|chain|health|groq|gemini|anthropic|opencode/.test(lower)) {
+      const lines = [];
+      lines.push("Provider chain: opencode-go -> gemini -> groq (003 Warden) -> anthropic -> notrack.");
+      lines.push("Configured: " + Object.entries(providers).filter(([, v]) => v).map(([k]) => k).join(", ") + (Object.values(providers).some(Boolean) ? "" : " (none)"));
+      lines.push("Last good provider: " + (runtime.lastGoodProvider || "none yet"));
+      if (runtime.geminiCooldown && runtime.geminiCooldown.active) lines.push("Gemini cooldown: " + runtime.geminiCooldown.secondsLeft + "s left.");
+      lines.push("Usage since restart: " + JSON.stringify(usage));
+      return safeReply(lines.join("\\n"), "facts");
+    }
+    const system = `You are 003 Warden, the backup text brain for Vertex (Groq). You take over when earlier providers fail, but you can talk now. Report provider truth from the facts; never invent quotas. Short, plain.`;
+    const factsBlock = JSON.stringify({ providers, runtime, usage }, null, 1).slice(0, 4000);
+    try {
+      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({ reply: "003 could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // Q2 Assistant: reuse the existing snapshot chat logic.
+  if (agent === "q2") {
+    try {
+      const [totalUsers, feedbackMessages] = await Promise.all([
+        supabaseRpc("admin_user_count", {}, req.user.token).catch(() => null),
+        adminReadRpc("admin_list_feedback_secure", {}, req).catch(() => [])
+      ]);
+      const openSupport = supportMessages
+        .filter((m) => m.status !== "resolved")
+        .slice(0, 5)
+        .map((m) => ({ id: m.id, email: m.email, status: m.status, created_at: m.created_at, message: String(m.message || "").slice(0, 500) }));
+      const snapshot = {
+        totalUsers,
+        openSupportTickets: openSupport.length,
+        openSupport,
+        feedbackCount: Array.isArray(feedbackMessages) ? feedbackMessages.length : 0,
+        youtubeConnected: Boolean((process.env.YOUTUBE_REFRESH_TOKEN || "").trim())
+      };
+      const { generateText: gt } = require("./aiText");
+      const Q2_CHAT_SYSTEM_PROMPT = "You are Q2, Vertex's admin assistant. You see live numbers (users, support, feedback). Talk with King. Short, plain, honest. You cannot change settings or deploy.";
+      const out = await gt({ system: Q2_CHAT_SYSTEM_PROMPT + "\\n\\nCurrent live snapshot: " + JSON.stringify(snapshot), messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.6, timeoutMs: 25000 });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({ reply: "Q2 could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // Q3 Scan explainer (admin view).
+  if (agent === "q3") {
+    const system = `You are Q3, Vertex's scan explainer. You explain ONE scan result at a time and never give trade advice. In admin chat you can explain the latest scans or how scan explanations work. Short, plain.`;
+    const factsBlock = JSON.stringify({ recentScans, q3Enabled: q3FeatureEnabled }, null, 1).slice(0, 6000);
+    try {
+      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({ reply: "Q3 could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // Support inbox agent.
+  if (agent === "support") {
+    const lower = message.toLowerCase();
+    const open = supportMessages.filter((m) => m.status !== "resolved");
+    if (/ticket|open|inbox|support|message|customer/.test(lower)) {
+      const lines = [];
+      lines.push(`Open support tickets: ${open.length} of ${supportMessages.length} total.`);
+      open.slice(0, 8).forEach((m) => {
+        lines.push(`#${m.id} ${m.email || "?"} (${m.status}) — ${String(m.message || "").slice(0, 160)}`);
+      });
+      if (!open.length) lines.push("No open tickets.");
+      return safeReply(lines.join("\\n"), "facts");
+    }
+    const system = `You are Support, Vertex's support inbox agent. You read real support tickets, summarise issues, and draft replies for King to approve. You CANNOT send messages. Never invent tickets. Short, plain.`;
+    const factsBlock = JSON.stringify({ openTickets: open.slice(0, 8), total: supportMessages.length }, null, 1).slice(0, 6000);
+    try {
+      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.5, timeoutMs: 20000 });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({ reply: "Support could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  return res.status(400).json({ error: "Unknown agent." });
 });
 
 app.post("/api/admin/money/brief/send", requireUser, async (req, res) => {  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {

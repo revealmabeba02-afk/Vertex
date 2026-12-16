@@ -509,8 +509,7 @@
       <span class="hud__id" id="hud-id">—</span>
       <span class="hud__name" id="hud-name">Select a hunter</span>
       <span class="hud__status idle" id="hud-status"></span>
-      <button class="hud__talk" id="talk-001" type="button">Talk 001</button>
-      <button class="hud__talk" id="talk-q2" type="button">Talk Q2</button>
+    <button class="hud__talk" id="talk-001" type="button">Talk</button>
     </div>
     <div class="hud__health" id="hud-health">Health — · no runs since restart</div>
     <div class="hud__last empty" id="hud-last">No signal selected.</div>
@@ -569,10 +568,18 @@
         <h3 id="chat-title">001 · Operator</h3>
         <span id="chat-sub">Reads the live server. Can act — may restart the service.</span>
       </div>
-      <div class="chat__switch">
-        <button type="button" data-agent="001" class="on">001</button>
-        <button type="button" data-agent="q2">Q2</button>
-      </div>
+<div class="chat__switch" style="flex-wrap:wrap;gap:6px;">
+  <select id="brain-agent-select" class="input" style="margin:0;flex:0 1 200px;">
+    <option value="001">001 - operator</option>
+    <option value="002">002 - intel</option>
+    <option value="003">003 - warden</option>
+    <option value="004">004 - watchman</option>
+    <option value="q2">Q2 - assistant</option>
+    <option value="q3">Q3 - scan explainer</option>
+    <option value="opencode">OpenCode</option>
+    <option value="support">Support</option>
+  </select>
+</div>
       <button class="chat__close" id="chat-close" type="button" aria-label="Close">×</button>
     </div>
     <div class="chat__log" id="chat-log">
@@ -757,7 +764,7 @@
   document.querySelectorAll(".node").forEach((n) => {
     n.addEventListener("click", () => select(n.dataset.agent));
     n.addEventListener("dblclick", () => {
-      if (n.dataset.agent === "001" || n.dataset.agent === "q2") openChat(n.dataset.agent);
+      if (true) openChat(n.dataset.agent);
     });
     n.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.dataset.agent); }
@@ -1140,8 +1147,13 @@
   const chatLog = $("chat-log");
   const chatInput = $("chat-input");
   const chatSend = $("chat-send");
-  let chatAgent = "001";
-  const histories = { "001": [], q2: [] };
+
+  const brainAgentSelect = document.getElementById("brain-agent-select");
+  let chatAgent = (brainAgentSelect && brainAgentSelect.value) || "001";
+  const AGENT_LABEL = { "001":"001 · operator","002":"002 · intel","003":"003 · warden","004":"004 · watchman","q2":"Q2 · assistant","q3":"Q3 · scan explainer","opencode":"OpenCode","support":"Support" };
+  const histories = {};
+  Object.keys(AGENT_LABEL).forEach((k) => { histories[k] = []; });
+  if (brainAgentSelect) brainAgentSelect.addEventListener("change", () => { chatAgent = brainAgentSelect.value; openChat(chatAgent); });
 
   function chatMessage(who, text, kind) {
     const m = el("div", "msg msg--" + kind);
@@ -1153,74 +1165,59 @@
   }
 
   function openChat(agent) {
-    chatAgent = agent === "q2" ? "q2" : "001";
+    chatAgent = agent || (brainAgentSelect && brainAgentSelect.value) || "001";
+    if (brainAgentSelect) brainAgentSelect.value = chatAgent;
     chat.hidden = false;
-    set("chat-title", chatAgent === "001" ? "001 · Operator" : "Q2 · Assistant");
-    set("chat-intro-who", chatAgent === "001" ? "001 · operator" : "Q2 · assistant");
-    set(
-      "chat-sub",
-      chatAgent === "001"
-        ? "Reads the live server. Can act — may restart the service."
-        : "Reads the business snapshot. Strategy and wording, no actions."
-    );
-    chatInput.placeholder = chatAgent === "001" ? "Ask 001…" : "Ask Q2…";
-    document.querySelectorAll(".chat__switch button").forEach((b) => {
-      b.classList.toggle("on", b.dataset.agent === chatAgent);
-    });
+    const label = AGENT_LABEL[chatAgent] || chatAgent;
+    set("chat-title", label);
+    set("chat-intro-who", label);
+    set("chat-sub", "Reads live facts. Cannot change production.");
+    chatInput.placeholder = "Ask " + chatAgent + "…";
     chatInput.focus();
   }
-  function closeChat() { chat.hidden = true; }
 
   async function sendChat(raw) {
     const message = String(raw || "").trim();
     if (!message) return;
+    const label = AGENT_LABEL[chatAgent] || chatAgent;
     chatMessage("you", message, "user");
     chatInput.value = "";
     chatSend.disabled = true;
-    const thinking = chatMessage(chatAgent === "001" ? "001 · operator" : "Q2 · assistant", "thinking…", "agent");
+    const thinking = chatMessage(label, "thinking…", "agent");
     try {
       if (!window.Auth || !window.Auth.ready) throw new Error("Sign-in is not available on this page.");
       const session = await window.Auth.getSession();
-      if (!session || !session.access_token) {
-        throw new Error("No admin session on this browser. Open /admin, sign in, then reload this page.");
-      }
+      if (!session || !session.access_token) throw new Error("No admin session on this browser.");
       const headers = { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" };
-
-      if (chatAgent === "001") {
-        const r = await fetch("/api/admin/ops/command", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ command: message, history: histories["001"] }),
-          signal: AbortSignal.timeout(60000)
-        });
-        const d = await r.json().catch(() => null);
-        if (!r.ok) throw new Error((d && d.error) || "001 could not answer (HTTP " + r.status + ").");
-        const dec = (d && d.decision) || {};
-        const bits = [dec.verdict, dec.assessment, dec.fix ? "Fix: " + dec.fix : ""].filter(Boolean);
-        if (d.acted) {
-          bits.push("Action: " + (d.acted.ok ? "done" : "refused — " + (d.acted.reason || d.acted.error || "unknown")));
-        } else if (dec.action && dec.action !== "none") {
-          bits.push("Action: " + dec.action + " (not executed)");
+      const r = await fetch("/api/admin/agents/chat", {
+        method: "POST", headers,
+        body: JSON.stringify({ agent: chatAgent, message, history: histories[chatAgent] || [] }),
+        signal: AbortSignal.timeout(60000)
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || (label + " could not answer (HTTP " + r.status + ")."));
+      thinking.remove();
+      if (d && d.pending && d.id) {
+        let reply = "Still waiting on the live OpenCode session.";
+        const deadline = Date.now() + 90000;
+        while (Date.now() < deadline) {
+          const pr = await fetch("/api/admin/agents/opencode", { headers, signal: AbortSignal.timeout(15000) });
+          const pd = await pr.json().catch(() => null);
+          const m = (pd && pd.messages || []).find((x) => x.id === d.id);
+          if (m && (m.status === "answered" || m.status === "error")) {
+            reply = m.status === "error" ? ("Bridge error: " + (m.reply || "unknown")) : (m.reply || "…");
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
         }
-        const reply = bits.join("\n") || "No verdict returned.";
-        histories["001"].push({ role: "user", content: message }, { role: "assistant", content: reply });
-        if (histories["001"].length > 20) histories["001"].splice(0, histories["001"].length - 20);
-        thinking.remove();
-        chatMessage("001 · operator", reply, "agent");
+        chatMessage(label, reply, "agent");
+        histories[chatAgent].push({ role: "user", content: message }, { role: "assistant", content: reply });
       } else {
-        const r = await fetch("/api/admin/q2/chat", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ message, history: histories.q2 }),
-          signal: AbortSignal.timeout(60000)
-        });
-        const d = await r.json().catch(() => null);
-        if (!r.ok) throw new Error((d && d.error) || "Q2 could not answer (HTTP " + r.status + ").");
         const reply = (d && d.reply) || "…";
-        histories.q2.push({ role: "user", content: message }, { role: "assistant", content: reply });
-        thinking.remove();
-        chatMessage("Q2 · assistant", reply, "agent");
+        chatMessage(label, reply, "agent");
+        histories[chatAgent].push({ role: "user", content: message }, { role: "assistant", content: reply });
       }
+      if (histories[chatAgent].length > 40) histories[chatAgent].splice(0, histories[chatAgent].length - 40);
     } catch (err) {
       thinking.remove();
       chatMessage("error", err.message, "error");
@@ -1230,8 +1227,8 @@
     }
   }
 
+
   $("talk-001").addEventListener("click", () => openChat("001"));
-  $("talk-q2").addEventListener("click", () => openChat("q2"));
   $("chat-close").addEventListener("click", closeChat);
   chat.addEventListener("click", (e) => { if (e.target.dataset.chatClose) closeChat(); });
   document.querySelectorAll(".chat__switch button").forEach((b) => {

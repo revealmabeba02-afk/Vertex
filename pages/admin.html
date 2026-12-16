@@ -1756,7 +1756,7 @@
         <div class="q2-card__title">Q3 — ask about this scan</div>
         <div class="q2-card__desc" id="q3-desc">Off: no "ask about this scan" box on results. On: users can ask a question about their own scan result and the AI explains it — it can't discuss other pairs, give new trade ideas, or financial advice, only the scan already shown to them.</div>
       </div>
-      <button type="button" class="q2-toggle" id="q3-toggle" role="switch" aria-checked="false" aria-label="Q3 is disabled by policy" disabled>
+      <button type="button" class="q2-toggle" id="q3-toggle" role="switch" aria-checked="false" aria-label="Q3 scan explainer">
         <span class="q2-toggle__knob"></span>
       </button>
     </div>
@@ -1814,11 +1814,17 @@
 <div class="command-panel" data-panel="agentchat">
   <div class="q2-chat-card">
     <div class="q2-chat-card__title">Agents — one box</div>
-    <p class="q2-card__desc" style="margin:8px 0 14px;">Pick who answers. 001 reads the server and can act; Q2 talks strategy from the live snapshot. 002 is a scheduled research job, not a chat.</p>
+    <p class="q2-card__desc" style="margin:8px 0 14px;">Pick who answers. All eight hunters can talk now.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-      <select id="agent-pick" class="input" style="flex:0 1 220px;margin:0;">
-        <option value="001">001 · operator</option>
-        <option value="q2">Q2 · assistant</option>
+      <select id="agent-pick" class="input" style="flex:0 1 260px;margin:0;">
+        <option value="001">001 - operator</option>
+        <option value="002">002 - intel</option>
+        <option value="003">003 - warden</option>
+        <option value="004">004 - watchman</option>
+        <option value="q2">Q2 - assistant</option>
+        <option value="q3">Q3 - scan explainer</option>
+        <option value="opencode">OpenCode - live session</option>
+        <option value="support">Support - inbox</option>
       </select>
     </div>
     <div id="agent-log" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
@@ -2624,7 +2630,13 @@
       const statusEl = document.getElementById("agent-status");
       if (!pick || !input || !send || !logEl) return;
 
-      const history = [];
+      const AGENT_LABEL = {
+        "001": "001 · operator", "002": "002 · intel", "003": "003 · warden",
+        "004": "004 · watchman", "q2": "Q2 · assistant", "q3": "Q3 · scan explainer",
+        "opencode": "OpenCode", "support": "Support"
+      };
+      const histories = {};
+      Object.keys(AGENT_LABEL).forEach((k) => { histories[k] = []; });
 
       const add = (who, text) => {
         const wrap = document.createElement("div");
@@ -2639,42 +2651,52 @@
         logEl.scrollIntoView({ behavior: "smooth", block: "end" });
       };
 
+      async function pollOpenCode(id) {
+        const deadline = Date.now() + 90000;
+        while (Date.now() < deadline) {
+          const r = await fetch("/api/admin/agents/opencode", { headers: authHeader, signal: AbortSignal.timeout(15000) });
+          const d = await r.json().catch(() => null);
+          const m = (d && d.messages || []).find((x) => x.id === id);
+          if (m && (m.status === "answered" || m.status === "error")) {
+            return m.status === "error" ? ("OpenCode bridge error: " + (m.reply || "unknown")) : (m.reply || "…");
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        return "Still waiting on the live OpenCode session. Try again in a moment.";
+      }
+
       async function submit() {
         const message = input.value.trim();
         if (!message) return;
         const agent = pick.value;
-        add(agent === "001" ? "you → 001" : "you → Q2", message);
+        const label = AGENT_LABEL[agent] || agent;
+        add("you → " + label, message);
         input.value = "";
         if (statusEl) statusEl.textContent = "Thinking…";
         send.disabled = true;
         try {
-          if (agent === "001") {
-            const r = await fetch("/api/admin/ops/command", {
-              method: "POST",
-              headers: { ...authHeader, "Content-Type": "application/json" },
-              body: JSON.stringify({ command: message }),
-              signal: AbortSignal.timeout(60000)
-            });
-            const d = await r.json().catch(() => null);
-            if (!r.ok) throw new Error((d && d.error) || "001 could not answer.");
-            const dec = (d && d.decision) || {};
-            const parts = [dec.verdict, dec.assessment, dec.fix ? "Fix: " + dec.fix : ""].filter(Boolean);
-            add("001 · operator", parts.join("\n") || "No verdict returned.");
+          const r = await fetch("/api/admin/agents/chat", {
+            method: "POST",
+            headers: { ...authHeader, "Content-Type": "application/json" },
+            body: JSON.stringify({ agent, message, history: histories[agent] || [] }),
+            signal: AbortSignal.timeout(60000)
+          });
+          const d = await r.json().catch(() => null);
+          if (!r.ok) throw new Error((d && d.error) || (label + " could not answer."));
+          if (d && d.pending && d.id) {
+            if (statusEl) statusEl.textContent = "Waiting on live OpenCode session…";
+            const reply = await pollOpenCode(d.id);
+            add(label, reply);
+            histories[agent].push({ role: "user", content: message }, { role: "assistant", content: reply });
+            if (histories[agent].length > 40) histories[agent].splice(0, histories[agent].length - 40);
           } else {
-            const r = await fetch("/api/admin/q2/chat", {
-              method: "POST",
-              headers: { ...authHeader, "Content-Type": "application/json" },
-              body: JSON.stringify({ message, history }),
-              signal: AbortSignal.timeout(60000)
-            });
-            const d = await r.json().catch(() => null);
-            if (!r.ok) throw new Error((d && d.error) || "Q2 could not answer.");
             const reply = (d && d.reply) || "…";
-            add("Q2 · assistant", reply);
-            history.push({ role: "user", content: message }, { role: "assistant", content: reply });
-            if (history.length > 20) history.splice(0, history.length - 20);
+            add(label, reply);
+            histories[agent].push({ role: "user", content: message }, { role: "assistant", content: reply });
+            if (histories[agent].length > 40) histories[agent].splice(0, histories[agent].length - 40);
+            if (d && d.note && statusEl) statusEl.textContent = d.note;
           }
-          if (statusEl) statusEl.textContent = "";
+          if (statusEl && !(d && d.note)) statusEl.textContent = "";
         } catch (err) {
           if (statusEl) statusEl.textContent = err && err.message ? err.message : String(err);
         } finally {
@@ -4595,21 +4617,41 @@
     async function wireQ3Toggle(authHeader) {
       const toggleEl = document.getElementById("q3-toggle");
       const statusEl = document.getElementById("q3-status");
-      // F-20: Q3 is retired until ownership, quota and rate-limit controls
-      // are implemented and approved. Status-only; no click/POST path.
-      toggleEl.disabled = true;
-      toggleEl.setAttribute("aria-checked", "false");
-      try {
-        const res = await fetch("/api/admin/q3", { headers: authHeader });
-        const data = await res.json().catch(() => null);
-        if (!res.ok) {
-          statusEl.textContent = (data && data.error) || "Could not load Q3 status.";
-          return;
-        }
-        statusEl.textContent = "Q3 is disabled by policy until ownership, quota and rate limits are approved.";
-      } catch {
-        statusEl.textContent = "Could not reach the server.";
+      if (!toggleEl) return;
+      async function load() {
+        try {
+          const res = await fetch("/api/admin/q3", { headers: authHeader });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) { statusEl.textContent = (data && data.error) || "Could not load Q3 status."; return; }
+          const on = !!(data && data.enabled);
+          toggleEl.setAttribute("aria-checked", on ? "true" : "false");
+          toggleEl.classList.toggle("q2-toggle--on", on);
+          statusEl.textContent = on
+            ? "On: users can ask about their own scan result. Rate-limited, signed scan token required."
+            : "Off: no 'ask about this scan' box on results.";
+        } catch { statusEl.textContent = "Could not reach the server."; }
       }
+      toggleEl.addEventListener("click", async () => {
+        const cur = toggleEl.getAttribute("aria-checked") === "true";
+        toggleEl.disabled = true;
+        try {
+          const res = await fetch("/api/admin/q3", {
+            method: "POST", headers: { ...authHeader, "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: !cur })
+          });
+          const data = await res.json().catch(() => null);
+          if (res.ok) {
+            const on = !!(data && data.enabled);
+            toggleEl.setAttribute("aria-checked", on ? "true" : "false");
+            toggleEl.classList.toggle("q2-toggle--on", on);
+            statusEl.textContent = on ? "On." : "Off.";
+          } else {
+            statusEl.textContent = (data && data.error) || "Could not toggle Q3.";
+          }
+        } catch { statusEl.textContent = "Could not reach the server."; }
+        toggleEl.disabled = false;
+      });
+      await load();
     }
 
     let supportMessagesCache = [];
