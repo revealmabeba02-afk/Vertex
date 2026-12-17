@@ -6972,7 +6972,9 @@ if (SELF_PING_ENABLED) {
 // One unattended run a day: pull the latest Watcher read, draft the posts, and
 // send them to the owner. The Watcher keeps the market side current; the
 // growth agent turns that into copy. No button needed.
-const DAILY_AGENT_ENABLED = (process.env.DAILY_AGENT_ENABLED || "true") !== "false";
+// Owner asked for the daily posts email to stop (2026-12-17) — off by default
+// now. Set DAILY_AGENT_ENABLED=true on Render to bring it back.
+const DAILY_AGENT_ENABLED = (process.env.DAILY_AGENT_ENABLED || "false") !== "false";
 const DAILY_AGENT_HOUR_UTC = Math.min(23, Math.max(0, Number(process.env.DAILY_AGENT_HOUR_UTC) || 6));
 let dailyAgentDay = "";
 let dailyAgentRunning = false;
