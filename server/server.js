@@ -1064,11 +1064,19 @@ app.use((req, res, next) => {
 });
 
 // The PIN and hidden-entry gates apply to every admin API route, including
-// reads and routes that do their own admin-email check. Unlock/enter and the
-// external YouTube OAuth callback are the only exceptions.
+// reads and routes that do their own admin-email check. Unlock/enter, the
+// external YouTube OAuth callback, and the OpenCode bridge are the only
+// exceptions: the bridge runs headless on the owner's PC with no cookie jar,
+// so it authenticates with the shared x-bridge-secret instead (bridgeAuth).
 app.use("/api/admin", (req, res, next) => {
   const p = req.path;
-  if (p === "/unlock" || p === "/enter" || p === "/youtube/callback") {
+  if (
+    p === "/unlock" ||
+    p === "/enter" ||
+    p === "/youtube/callback" ||
+    p === "/agents/opencode/pending" ||
+    /^\/agents\/opencode\/[^/]+\/reply$/.test(p)
+  ) {
     return next();
   }
   return requireAdminPin(req, res, next);
