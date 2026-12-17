@@ -1823,6 +1823,7 @@
         <option value="004">004 - watchman</option>
         <option value="q2">Q2 - assistant</option>
         <option value="q3">Q3 - scan explainer</option>
+        <option value="q4">Q4 - free AI swarm</option>
         <option value="opencode">OpenCode - live session</option>
         <option value="support">Support - inbox</option>
       </select>
@@ -1833,6 +1834,16 @@
       <button type="button" id="agent-send" class="scan-btn" style="padding:12px 20px;">Send</button>
     </div>
     <p id="agent-status" class="admin-status" style="margin-top:10px;"></p>
+  </div>
+
+  <div class="q2-chat-card" id="sec-q4" style="margin-top:14px;">
+    <div class="q2-chat-card__title">Q4 — free AI swarm</div>
+    <p class="q2-card__desc" style="margin:8px 0 12px;">Fifteen free AI providers under one agent. When Gemini or Claude is dry, Q4 answers with the next free one. Gold dot = key set.</p>
+    <div id="q4-list" class="users-empty" style="padding:0;">Checking…</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      <button type="button" class="btn btn--ghost" id="q4-test">Test all configured</button>
+    </div>
+    <p id="q4-status" class="admin-status" style="margin-top:8px;"></p>
   </div>
 </div>
 
@@ -2631,7 +2642,7 @@
       const AGENT_LABEL = {
         "001": "001 · operator", "002": "002 · intel", "003": "003 · warden",
         "004": "004 · watchman", "q2": "Q2 · assistant", "q3": "Q3 · scan explainer",
-        "opencode": "OpenCode", "support": "Support"
+        "q4": "Q4 · free AI swarm", "opencode": "OpenCode", "support": "Support"
       };
       const histories = {};
       Object.keys(AGENT_LABEL).forEach((k) => { histories[k] = []; });
@@ -2843,6 +2854,89 @@
       handle.addEventListener("pointercancel", end);
     })();
 
+    // Q4 - the free-AI swarm card. Lists all fifteen free providers, which
+    // env var names are set (names only, never a key), last test result, and
+    // a live "Test all" button that pings every configured provider.
+    function wireQ4(authHeader) {
+      const list = document.getElementById("q4-list");
+      const testBtn = document.getElementById("q4-test");
+      const statusEl = document.getElementById("q4-status");
+      if (!list) return;
+
+      const render = (data) => {
+        const providers = (data && data.providers) || [];
+        list.innerHTML = "";
+        providers.forEach((p) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:12.5px;";
+
+          const left = document.createElement("div");
+          left.style.cssText = "display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:wrap;";
+
+          const dot = document.createElement("span");
+          dot.style.cssText = "width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:" + (p.ready ? "#d4af37" : "#555");
+          dot.title = p.ready ? "key set" : "key missing";
+          left.appendChild(dot);
+
+          const name = document.createElement("strong");
+          name.textContent = p.name;
+          left.appendChild(name);
+
+          const env = document.createElement("code");
+          env.textContent = p.env + (p.accountEnv ? " + " + p.accountEnv : "");
+          env.style.cssText = "color:var(--text-faint);font-size:11px;";
+          left.appendChild(env);
+
+          const right = document.createElement("div");
+          right.style.cssText = "display:flex;gap:8px;align-items:center;flex:0 0 auto;font-size:11.5px;";
+
+          if (p.last) {
+            const last = document.createElement("span");
+            last.textContent = p.last.ok ? (p.last.ms + "ms") : "failed";
+            last.style.color = p.last.ok ? "#3ecf8e" : "#e06c6c";
+            last.title = p.last.error || "";
+            right.appendChild(last);
+          }
+          if (!p.ready && p.docs) {
+            const a = document.createElement("a");
+            a.href = p.docs;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = "get free key →";
+            right.appendChild(a);
+          }
+
+          row.appendChild(left);
+          row.appendChild(right);
+          list.appendChild(row);
+        });
+        if (data && typeof data.ready === "number") {
+          if (statusEl) statusEl.textContent = data.ready + " of " + (data.total || providers.length) + " free keys set. Q4 only answers when the main chain is dry.";
+        }
+      };
+
+      fetch("/api/admin/q4", { headers: authHeader, cache: "no-store" })
+        .then((r) => r.json())
+        .then(render)
+        .catch(() => { if (statusEl) statusEl.textContent = "Could not load Q4 status."; });
+
+      if (testBtn) {
+        testBtn.addEventListener("click", () => {
+          testBtn.disabled = true;
+          if (statusEl) statusEl.textContent = "Testing every configured provider…";
+          fetch("/api/admin/q4/test", { method: "POST", headers: authHeader, cache: "no-store" })
+            .then((r) => r.json())
+            .then((data) => {
+              render(data);
+              const ok = ((data && data.providers) || []).filter((p) => p.last && p.last.ok).length;
+              if (statusEl) statusEl.textContent = ok + " provider(s) answered the test.";
+            })
+            .catch(() => { if (statusEl) statusEl.textContent = "Test failed — try again."; })
+            .finally(() => { testBtn.disabled = false; });
+        });
+      }
+    }
+
     // Every loader runs behind safeCall. Before this, one throw — or one element
     // that no longer exists — stopped the rest of the boot sequence, so panels
     // after it sat on "Loading…" forever. That was one bug wearing nine masks.
@@ -2858,6 +2952,7 @@
 
     safeCall("briefing", () => loadBriefing(authHeader));
     safeCall("agent chat", () => wireAgentChat(authHeader));
+    safeCall("q4 swarm", () => wireQ4(authHeader));
     safeCall("health", () => loadHealth(authHeader));
     safeCall("maintenance", () => wireMaintenanceToggle(authHeader));
     safeCall("support", () => loadSupport(authHeader));

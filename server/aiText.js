@@ -35,6 +35,12 @@ const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
 const GROQ_MODEL = (process.env.GROQ_MODEL || "openai/gpt-oss-120b").trim();
 const GROQ_BASE = (process.env.GROQ_BASE_URL || "https://api.groq.com/openai/v1").trim();
 
+// Q4 - the free-AI swarm. Fifteen free-tier providers behind one interface.
+// It sits after every main-chain provider: when Gemini, Groq, Claude and
+// NoTrack are all dry, Q4 walks the swarm and takes the first free model
+// that answers. Pure insurance; costs nothing when the main chain works.
+const q4 = require("./q4");
+
 // A healthy Gemini answers in 1-3s. A struggling one hangs until the timeout,
 // and with six candidate models that used to mean a minute of silence before
 // the next provider was even tried. Cap the whole Gemini attempt: three models,
@@ -211,7 +217,7 @@ async function callGroq({ system, messages, maxTokens, temperature, timeoutMs })
 }
 
 function hasProvider() {
-  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || GROQ_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY);
+  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || GROQ_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY || q4.readyCount());
 }
 
 // Booleans only — never the key. Used by /brain and /api/admin/truth so the
@@ -515,6 +521,26 @@ async function generateText(opts = {}) {
       attempts.push("notrack: " + err.message);
     }
   }
+  // Q4 - the free-AI swarm - catches everything the main chain could not.
+  // The main chain's providers are skipped here: they just failed, and
+  // re-asking them would only add twenty seconds before the same answer.
+  try {
+    const out = await q4.ask({
+      system: settings.system,
+      messages: settings.messages,
+      maxTokens: settings.maxTokens,
+      temperature: settings.temperature,
+      timeoutMs: 18000,
+      skip: ["gemini", "groq", "anthropic", "notrack", "opencode-go"]
+    });
+    trackProvider("q4", true);
+    lastGoodProvider = "q4-" + out.provider;
+    return { text: out.text, provider: "q4-" + out.provider };
+  } catch (err) {
+    trackProvider("q4", false, err);
+    attempts.push("q4: " + err.message);
+  }
+
   throw new Error(
     attempts.length
       ? "No AI provider answered (" + attempts.join(" | ") + ")"

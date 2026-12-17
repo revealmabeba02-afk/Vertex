@@ -25,6 +25,7 @@ const {
   buildCompactSystemPrompt,
   buildCompactUserPrompt
 } = require("./analysisPrompt");
+const q4 = require("./q4");
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
 const OPENCODE_GO_VISION_MODEL = (process.env.OPENCODE_GO_VISION_MODEL || "gemini-4-argon").trim();
 const OPENCODE_GO_SUBQ_MODEL = (process.env.OPENCODE_GO_SUBQ_MODEL || "subq-savant-1.4-free").trim();
@@ -877,7 +878,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
   const goKey = String(OPENCODE_GO_API_KEY || "").trim();
   const groqKey = String(GROQ_API_KEY || "").trim();
 
-  if (!goKey && !googleKey && !anthropicKey && !groqKey) {
+  if (!goKey && !googleKey && !anthropicKey && !groqKey && !q4.readyCount()) {
     const err = new Error("Image analysis is not configured on this server.");
     err.status = 503;
     throw err;
@@ -956,23 +957,54 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
     );
   }
 
-  if (!attempts.length) {
+  // Q4 - the free-AI swarm - catches a dead race (Claude out of credit,
+  // Gemini 503, every main provider dry) and also serves alone when only
+  // Q4 keys are configured. Same compact JSON prompt, same parsing.
+  const runQ4Vision = () =>
+    q4.askVision({
+      buffer: shrunk.buffer,
+      mimeType: shrunk.mimeType,
+      system: buildCompactSystemPrompt(),
+      userText: buildCompactUserPrompt(promptTimeframe(timeframe), newsContext),
+      skip: ["gemini", "groq"],
+      timeoutMs: 22000,
+      maxProviders: 4
+    });
+
+  if (!attempts.length && !q4.readyCount()) {
     const err = new Error("Image analysis is not configured on this server.");
     err.status = 503;
     throw err;
   }
 
   let text = null;
-  try {
-    const winner = await Promise.any(attempts);
-    text = winner.value;
-    console.log(`Image analysis answered by ${winner.provider}`);
-  } catch (err) {
-    const errors = err && err.errors ? err.errors : [err];
-    const specific = errors.find((e) => e && e.message && !/took too long/i.test(e.message));
-    const first = specific || errors.find((e) => e && e.message) || new Error("No vision provider answered.");
-    console.error("All vision providers failed:", errors.map((e) => e && e.message).filter(Boolean).join(" | "));
-    throw first;
+  if (attempts.length) {
+    try {
+      const winner = await Promise.any(attempts);
+      text = winner.value;
+      console.log(`Image analysis answered by ${winner.provider}`);
+    } catch (err) {
+      const errors = err && err.errors ? err.errors : [err];
+      const specific = errors.find((e) => e && e.message && !/took too long/i.test(e.message));
+      const first = specific || errors.find((e) => e && e.message) || new Error("No vision provider answered.");
+      console.error("All vision providers failed:", errors.map((e) => e && e.message).filter(Boolean).join(" | "));
+      try {
+        text = await runQ4Vision();
+        console.log("Image analysis answered by Q4 free swarm");
+      } catch (q4err) {
+        console.error("Q4 vision failed:", q4err.message);
+        throw first;
+      }
+    }
+  } else {
+    try {
+      text = await runQ4Vision();
+      console.log("Image analysis answered by Q4 free swarm");
+    } catch (q4err) {
+      const err = new Error(q4err.message);
+      err.status = 503;
+      throw err;
+    }
   }
 
   let payload;

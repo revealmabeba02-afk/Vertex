@@ -689,6 +689,7 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 const { generateText, hasProvider, providerStatus, providerUsage, providerRuntime } = require("./aiText");
 const { signScanToken, verifyScanToken, q3RateLimited } = require("./q3Token");
 const { logAgentEvent, getAgentEvents } = require("./agentEvents");
+const q4 = require("./q4");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
 // Optional: free-tier Google Gemini key for reading chart screenshots. When it
@@ -5144,6 +5145,25 @@ app.post("/api/admin/q3", requireUser, (req, res) => {
   res.json({ enabled: q3FeatureEnabled, retired: false });
 });
 
+// Q4 - the free-AI swarm. Read-only status for the admin card: provider
+// names, env var names, ready booleans and last probe. Never the keys.
+app.get("/api/admin/q4", requireUser, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ providers: q4.status(), ready: q4.readyCount(), total: q4.PROVIDERS.length });
+});
+
+// Probe every configured Q4 provider with a one-word prompt, in parallel.
+// Non-financial admin action, so the normal entry + PIN gate is enough.
+app.post("/api/admin/q4/test", requireUser, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const providers = await q4.testAll();
+    res.json({ providers, ready: q4.readyCount(), total: q4.PROVIDERS.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Q4 test failed." });
+  }
+});
+
 // Public (to any logged-in user) read of whether Q3 is on, so the frontend
 // knows whether to show the "Ask about this scan" box at all.
 app.get("/api/q3/status", requireUser, async (req, res) => {
@@ -6476,6 +6496,28 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "Q3 could not answer: " + (err.message || "unknown"), agent, source: "error" });
+    }
+  }
+
+  // Q4 - the free-AI swarm (admin chat). Walks the free providers directly,
+  // so it keeps answering when Gemini, Claude or the whole main chain is dry.
+  if (agent === "q4") {
+    const system = "You are Q4, Vertex's free-AI swarm. You are the backup that saves the day when other models are down. Short, plain, honest words. No trade advice, no invented numbers.";
+    try {
+      const out = await q4.ask({
+        system,
+        messages: [...priorTurns, { role: "user", content: message }],
+        maxTokens: 400,
+        temperature: 0.5,
+        timeoutMs: 20000
+      });
+      return safeReply(out.text, "model");
+    } catch (err) {
+      return res.json({
+        reply: "Q4 has no free key answering yet (" + (err.message || "unknown") + "). Grab a free key from the Q4 panel in this page - each row links to the sign-up.",
+        agent,
+        source: "error"
+      });
     }
   }
 
