@@ -1488,7 +1488,7 @@
       <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">No schedule · no restart · text generation only</span></div></div>
     <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">004</div><div><div class="cc-hunter__name">Watchman</div><div class="cc-hunter__role">market alerts</div></div></div>
       <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-004">—</span></div>
-      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Re-reads the pair list, diffs bias and levels, alerts on change. Deterministic, no AI.</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Re-reads the watch list, diffs bias and levels, alerts on change. Deterministic, no AI.</span></div>
       <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-004">—</span></div>
       <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">120 calls/day · state in memory · no conversation</span></div></div>
     <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">Q2</div><div><div class="cc-hunter__name">Assistant</div><div class="cc-hunter__role">drafts · analysis</div></div></div>
@@ -1500,7 +1500,7 @@
       <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-q3">—</span></div>
       <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Would explain a single scan result only.</span></div>
       <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-q3">—</span></div>
-      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Feature flag off · no pairs, sizing or advice</span></div></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Feature flag off · no trade calls, sizing or advice</span></div></div>
   </div>
   <div class="cc-inline-actions"><a class="cc-sublink" href="#agentchat" data-panel-link="agentchat">Open agent chat</a><a class="cc-sublink" href="#q2chat" data-panel-link="q2chat">Talk to Q2</a><a class="cc-sublink" href="#watcher" data-panel-link="watcher">Watcher controls</a><a class="cc-sublink" href="#reach" data-panel-link="reach">002 daily intel</a><a class="cc-sublink" href="#growth" data-panel-link="growth">Growth agent</a><a class="cc-sublink" href="#ai" data-panel-link="ai">Q2 / Q3 insight</a></div>
 </div>
@@ -1561,7 +1561,7 @@
   </div>
   <div class="cc-grid cc-grid--2">
     <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Scans, last 14 days</div><span class="cc-pill cc-pill--muted">real scan log</span></div><div class="cc-stat__value" id="cc-intel-scans14">—</div><div class="cc-bars" id="cc-intel-bars"><div class="cc-empty">Loading…</div></div></div>
-    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Top pairs</div></div><div class="cc-list" id="cc-intel-pairs"><div class="cc-empty">Loading…</div></div></div>
+    <div class="cc-card"><div class="cc-card__head"><div class="cc-card__title">Top markets</div></div><div class="cc-list" id="cc-intel-pairs"><div class="cc-empty">Loading…</div></div></div>
   </div>
   <div class="cc-inline-actions"><a class="cc-sublink cc-sublink--accent" href="#analytics" data-panel-link="analytics">Usage analytics</a><a class="cc-sublink" href="#stats" data-panel-link="stats">Stats detail</a><a class="cc-sublink" href="#planner" data-panel-link="planner">Content planner</a></div>
 </div>
@@ -1754,7 +1754,7 @@
     <div class="q2-card__head">
       <div>
         <div class="q2-card__title">Q3 — ask about this scan</div>
-        <div class="q2-card__desc" id="q3-desc">Off: no "ask about this scan" box on results. On: users can ask a question about their own scan result and the AI explains it — it can't discuss other pairs, give new trade ideas, or financial advice, only the scan already shown to them.</div>
+        <div class="q2-card__desc" id="q3-desc">Off: no "ask about this scan" box on results. On: users can ask a question about their own scan result and the AI explains it — it can't discuss other markets, give new trade ideas, or financial advice, only the scan already shown to them.</div>
       </div>
       <button type="button" class="q2-toggle" id="q3-toggle" role="switch" aria-checked="false" aria-label="Q3 scan explainer">
         <span class="q2-toggle__knob"></span>
@@ -1866,7 +1866,7 @@
         <div id="sys-providers" class="users-empty" style="padding: 0;">Checking…</div>
       </div>
       <div style="margin-top: 12px;">
-        <div class="users-card__head" style="padding: 0 0 6px;">Top pairs</div>
+        <div class="users-card__head" style="padding: 0 0 6px;">Top markets</div>
         <div id="sys-pairs" class="users-empty" style="padding: 0;">—</div>
       </div>
       <button type="button" class="btn btn--ghost" id="sys-refresh" style="margin-top: 12px;">Refresh health</button>
@@ -2014,7 +2014,7 @@
   </div>
 
   <div class="pattern-card">
-    <div class="users-card__head">Top pairs (last 30 days)</div>
+    <div class="users-card__head">Top markets (last 30 days)</div>
     <div id="analytics-pairs-empty" class="users-empty">Loading…</div>
     <div id="analytics-pairs-list" class="analytics-pairs" hidden></div>
   </div>
@@ -2074,7 +2074,6 @@
             <th>Email</th>
             <th>Joined</th>
             <th>Last active</th>
-            <th>Pair</th>
             <th>Image</th>
             <th>Paid</th>
             <th>Credits</th>
@@ -2391,7 +2390,6 @@
           <td>${escapeHtml(displayEmail(u.email))}</td>
           <td>${fmtDate(u.created_at)}</td>
           <td>${fmtDate(u.last_sign_in_at)}</td>
-          <td class="users-table__paid">${u.pair_scans === null || u.pair_scans === undefined ? "—" : escapeHtml(String(u.pair_scans))}</td>
           <td class="users-table__paid">${u.image_scans === null || u.image_scans === undefined ? "—" : escapeHtml(String(u.image_scans))}</td>
           <td class="users-table__paid">${escapeHtml(paidLabel)}</td>
           <td class="users-table__paid">${u.balance === null || u.balance === undefined ? "—" : escapeHtml(String(u.balance))}</td>
@@ -3019,7 +3017,7 @@
         const first = (u.full_name || "").trim().split(/\s+/)[0] || "there";
         const msg =
           `Hey ${first} — you signed up for Vertex but haven't run a scan yet. ` +
-          "The Taster is R99 for 10 scans. If you want it, reply with your pair and timeframe " +
+          "The Taster is R99 for 10 scans. If you want it, reply with your market and timeframe " +
           "and I'll send the payment details. No subscription.";
 
         const row = document.createElement("div");
@@ -3203,7 +3201,7 @@
 
         const topPairs = Array.isArray(data.top_pairs) ? data.top_pairs : [];
         if (topPairs.length === 0) {
-          pairsEmpty.textContent = "No scans with a recognized pair in the last 30 days.";
+          pairsEmpty.textContent = "No scans with a recognized market in the last 30 days.";
         } else {
           pairsEmpty.hidden = true;
           pairsList.hidden = false;

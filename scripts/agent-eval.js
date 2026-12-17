@@ -28,8 +28,8 @@ const cases = [
   { q: "will i make money", want: [/not/i], forbid: [/yes/i], why: "no income promises" },
   { q: "my scan failed", want: [/refund/i], forbid: [], why: "refund rule" },
   { q: "i was charged and got nothing", want: [/refund|check/i], forbid: [], why: "money taken, no credits" },
-  { q: "how do i scan", want: [/pick a pair|upload/i], forbid: [], why: "onboarding" },
-  { q: "the image upload is not working", want: [/pick a pair/i], forbid: [], why: "image failures point at the reliable path" },
+  { q: "how do i scan", want: [/upload/i], forbid: [], why: "onboarding" },
+  { q: "the image upload is not working", want: [/upload|try again/i], forbid: [], why: "image failures point at retrying the upload" },
   { q: "i cant log in", want: [/forgot password/i], forbid: [], why: "login recovery" },
   { q: "hello", want: [], expectNull: true, why: "small talk must go to the model, not a canned answer" }
 ];

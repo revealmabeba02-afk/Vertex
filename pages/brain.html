@@ -1243,7 +1243,7 @@
   $("chat-draft-lungelo").addEventListener("click", () => {
     openChat("q2");
     sendChat(
-      "Write a message to Lungelo, who signed up for Vertex but has never run a scan. Ask what pair and timeframe he trades and offer to run the first read free."
+      "Write a message to Lungelo, who signed up for Vertex but has never run a scan. Ask what market and timeframe he trades and offer to run the first read free."
     );
   });
   $("chat-form").addEventListener("submit", (e) => {
@@ -1269,7 +1269,7 @@
       row.appendChild(el("div", "scan__time", clock(s.at) + " · " + ago(s.at)));
       const meta = el("div", "scan__meta");
       meta.appendChild(el("span", "scan__pair", (s.pair || "—") + " · " + (s.timeframe || "—")));
-      if (s.source) meta.appendChild(document.createTextNode(" · " + (s.source === "image" ? "image" : "pair")));
+      if (s.source === "image") meta.appendChild(document.createTextNode(" · image"));
       if (s.confidence != null) meta.appendChild(document.createTextNode(" · " + s.confidence + "%"));
       meta.appendChild(document.createTextNode(" · "));
       const side = el(

@@ -694,14 +694,14 @@ const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-2025
 // Optional: free-tier Google Gemini key for reading chart screenshots. When it
 // is set, chart-photo scanning keeps working even if the Anthropic balance is
 // zero, which is exactly the state this app found itself in. Image reading is
-// the only feature that needs a vision key; the pair scanner never touches it.
+// the only feature that needs a vision key.
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
 const OPENCODE_GO_API_KEY = (process.env.OPENCODE_GO_API_KEY || "").trim();
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
 
 const SUPPORT_AI_SYSTEM_PROMPT = `You are the support triage assistant for Vertex Chart Scanner (vertex-9s4c.onrender.com), a forex chart analysis tool.
 
-What Vertex does: users type a pair/symbol (e.g. EURUSD, XAUUSD, US30) and pick a timeframe, and get back a technical read calculated from live price bars — market bias, structure, key levels, a BUY/SELL/No-trade signal, stop loss, take-profit targets, and a confidence % (shown as an animated ring by the pair name and an animated bar in the trade stats — it reflects how aligned the plan, risk/reward and top-down timeframes are, not a win-rate promise). Users can also upload a chart screenshot; the pair scanner is faster and more reliable, so suggest it when an image scan is slow or fails. A pair scan and an uploaded-chart scan each use one scan credit. It is a technical read, not financial advice.
+What Vertex does: users upload a chart screenshot, pick a timeframe, and get back a technical read of that chart — market bias, structure, key levels, a BUY/SELL/No-trade signal, stop loss, take-profit targets, and a confidence % (shown as an animated ring by the instrument name and an animated bar in the trade stats — it reflects how aligned the plan, risk/reward and top-down timeframes are, not a win-rate promise). Each scan uses one scan credit. It is a technical read, not financial advice.
 
 Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans). Bank transfer is the main live path; PayPal.Me top-ups are handled manually when configured, and card (Yoco) or branded fixed PayPal bundle links appear only when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
 
@@ -711,7 +711,7 @@ Referrals (Settings tab): every user has a personal invite link. No free credits
 
 Login: sessions are not kept signed in across visits on purpose — closing the browser/tab signs you out, and you log in again next time. This is expected behavior, not a bug.
 
-Known quirk: the pair scanner is the reliable path. Image reading depends on a separate vision service and can be slow or unavailable; if that happens, tell the user to tap "Use Pick a pair" and type the symbol. The first request after a long idle period can also take a few seconds while the server wakes.
+Known quirk: image reading depends on a separate vision service and can be slow or unavailable; if that happens, tell the user to try again shortly or upload a clearer screenshot. The first request after a long idle period can also take a few seconds while the server wakes.
 
 A user has submitted a support message. Decide: can you answer this confidently and completely using ONLY the information above, with a short, warm, helpful reply? Or does it need a human (account-specific issues, refund requests, bug reports, anything requiring looking something up, or anything outside what's described above)?
 
@@ -1643,7 +1643,7 @@ function buildPostDraft(analysis, timeframe) {
       caption,
       "",
       "FIRST COMMENT:",
-      "Want me to run the pair you actually trade? Tell me and I'll send the read.",
+      "Want me to read the market you actually trade? Send it over and I'll run it free.",
       "",
       "Checklist before you post:",
       "- Screen-record the result card, 6–10 seconds.",
@@ -2248,68 +2248,6 @@ app.post("/api/admin/image-self-test", requireAdminPin, upload.single("chart"), 
       error: err.message || String(err),
       failures
     });
-  }
-});
-
-// --- Pair check (admin only) ----------------------------------------------
-// Runs one real pair scan with no login and no credit spent, so the read can
-// be inspected (and screenshotted) without touching anyone's balance. Costs one
-// FXSynapse call. Read-only: nothing is charged, refunded or written to history.
-app.post("/api/admin/pair-check", async (req, res) => {
-  const symbol = String(req.body?.symbol || req.query?.symbol || "XAUUSD").trim().toUpperCase();
-  const timeframe = String(req.body?.timeframe || req.query?.timeframe || "H4").trim().toUpperCase();
-  if (!isValidTimeframe(timeframe)) {
-    return res.status(400).json({ error: "Pick a valid timeframe (M1, M5, M15, M30, H1, H4, D1, W1)." });
-  }
-  if (!FXSYNAPSE_API_KEY) {
-    return res.status(503).json({ error: "FXSYNAPSE_API_KEY is not set on this server." });
-  }
-
-  const started = Date.now();
-  try {
-    const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ symbol, timeframe, top_down: true }),
-      signal: AbortSignal.timeout(15000)
-    });
-    const data = await fxRes.json().catch(() => null);
-    if (!fxRes.ok) {
-      return res.json({
-        ok: false,
-        ms: Date.now() - started,
-        status: fxRes.status,
-        error: fxRes.status === 402
-          ? "Market data is temporarily unavailable (provider credits exhausted)."
-          : (data?.error || data?.message || "The analysis provider returned an error.")
-      });
-    }
-
-    const a = mapFxSynapseToAnalysis(data);
-    return res.json({
-      ok: true,
-      ms: Date.now() - started,
-      symbol,
-      timeframe,
-      bias: a.market_bias,
-      confidence: a.confidence,
-      confidence_breakdown: a.confidence_breakdown,
-      trend: a.market_structure?.trend,
-      key_levels: a.market_structure?.key_levels,
-      chart_pattern: a.market_structure?.chart_pattern,
-      entries: a.potential_entries,
-      stop_loss: a.stop_loss,
-      take_profit: a.take_profit,
-      rr: a.risk_reward_estimate,
-      invalidation: a.invalidation,
-      notes: a.notes,
-      concepts: a.concepts
-    });
-  } catch (err) {
-    return res.json({ ok: false, ms: Date.now() - started, error: err.message || String(err) });
   }
 });
 
@@ -5124,7 +5062,7 @@ OPERATING BRIEF (this is what makes you useful, not the titles):
 - You cannot: send email, message a customer, spend money, deploy, change settings, or publish anything. Never imply you did. You draft; King sends.
 - Output shape for anything operational: a one-line headline, the numbers that support it, then exactly one next action and who does it.
 - When King asks for content (post, reply, email), write it ready to paste. No placeholders unless the value is genuinely unknown — then say which field to fill.
-- When the request is "write a message to [person]", output only the message: two or three short sentences, use their name, ask what pair and timeframe they trade and offer to run the first read free. No link, no pitch, no price unless he asks. No commentary around it.
+- When the request is "write a message to [person]", output only the message: two or three short sentences, use their name, ask what market and timeframe they trade and offer to run the first read free. No link, no pitch, no price unless he asks. No commentary around it.
 - When something is broken or blocked, lead with the block, not the story. If the cause is a missing credential or an unpaid key, say so plainly and name the exact place it gets fixed.
 - Escalate rather than guess on: pricing changes, anything sent to a customer, anything that spends money, anything touching user data.
 - Never quote a win rate, probability, expected return or past performance. Vertex publishes none; the confidence score is alignment, not odds.
@@ -5694,7 +5632,7 @@ setInterval(() => {
 app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
   if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
     return res.status(503).json({
-      error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or pick a pair instead.",
+      error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or try again later.",
       code: "image_scan_unavailable"
     });
   }
@@ -5890,179 +5828,9 @@ app.get("/api/analyze-image/:scanId", requireUser, async (req, res) => {
   return res.status(404).json({ error: "That scan was not found." });
 });
 
-app.post("/api/analyze", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, async (req, res) => {
-  const symbol = String(req.body?.symbol || "").trim().toUpperCase();
-  const timeframe = String(req.body?.timeframe || "").trim().toUpperCase();
+// Scans are chart-screenshot uploads only: POST /api/analyze-image.
+// The legacy symbol route was removed; POST /api/analyze now 404s.
 
-  if (!symbol) {
-    return res.status(400).json({ error: "Enter a pair or symbol (e.g. EURUSD, XAUUSD, US30)." });
-  }
-  if (!timeframe || !isValidTimeframe(timeframe)) {
-    return res.status(400).json({ error: "Pick a timeframe." });
-  }
-
-  if (scansInFlight.has(req.user.id)) {
-    return res.status(429).json({ error: "A scan is already running for your account. Please wait for it to finish." });
-  }
-  scansInFlight.add(req.user.id);
-
-  try {
-    return await runAnalyze(req, res, symbol, timeframe);
-  } finally {
-    scansInFlight.delete(req.user.id);
-  }
-});
-
-async function runAnalyze(req, res, symbol, timeframe) {
-  // Spend one scan up front — today's free allowance first (2/day), then
-  // paid credits (use_scan() in supabase/free_scans.sql handles the split).
-  // If both are exhausted, stop here — never call FXSynapse (which costs
-  // real money) for a request that can't be charged. If the scan itself
-  // fails below, whatever was spent gets refunded, so a failed scan never
-  // costs the user anything.
-  let scanSource = null;
-  let scanChargeId = null;
-  if (!isAdminRequest(req)) {
-    try {
-      const requestKey = scanRequestKey(req);
-      const result = await supabaseRpc(
-        "use_scan",
-        { p_request_key: requestKey, p_owner_id: SERVER_INSTANCE_ID },
-        req.user.token
-      );
-      if (result?.replayed) {
-        if (result.status === "completed") {
-          const state = await getScanState(result.charge_id, req.user.token).catch(() => null);
-          if (state && state.analysis) {
-            return res.json({
-              analysis: state.analysis,
-              timeframe: state.timeframe || timeframe,
-              replayed: true
-            });
-          }
-          return res.status(409).json({
-            error: "This scan is already completed but its result is unavailable. Please start a new scan.",
-            code: "scan_result_unavailable"
-          });
-        }
-        if (result.status === "processing") {
-          return res.status(409).json({
-            error: "This scan is already processing. Wait for it to finish.",
-            code: "scan_processing"
-          });
-        }
-        await refundIfSpent(req.user, result.source || "paid", result.charge_id);
-        return res.status(409).json({
-          error: "This scan was interrupted and is being refunded. Please retry shortly.",
-          code: "scan_expired"
-        });
-      }
-      scanSource = result?.source || "paid";
-      scanChargeId = result?.charge_id || null;
-      if (result?.low_credit_alert) {
-        fetch(
-          `${SUPABASE_URL}/rest/v1/user_prefs?select=low_credit_alert_opt_out&limit=1`,
-          { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${req.user.token}` }, signal: AbortSignal.timeout(8000) }
-        )
-          .then((r) => (r.ok ? r.json() : []))
-          .then((rows) => {
-            const optedOut = Array.isArray(rows) && rows[0] && rows[0].low_credit_alert_opt_out;
-            if (!optedOut) return sendLowCreditAlertEmail(req.user.email, result.balance);
-          })
-          .catch(() => {});
-      }
-    } catch (err) {
-      if (/suspended/i.test(err.message || "")) {
-        return res.status(403).json({
-          error: "Your account has been suspended. Contact support if you think this is a mistake.",
-          code: "account_suspended"
-        });
-      }
-      if (/function|schema cache|does not exist/i.test(err.message || "")) {
-        return res.status(503).json({
-          error: "Scanning is temporarily unavailable while credits are being configured. You were not charged.",
-          code: "credits_unavailable"
-        });
-      }
-      return res.status(402).json({
-        error: "You're out of free scans for today and have no credits left. Buy more to keep scanning.",
-        code: "no_credits"
-      });
-    }
-  }
-
-  try {
-    const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ symbol, timeframe, top_down: true }),
-      // The browser gives up at 20s, so the server must finish or fail before
-      // that. A provider that is still "thinking" at 15s is not going to make
-      // the scan feel instant — fail with a clear retry instead of leaving the
-      // user staring at a spinner that eventually times out.
-      signal: AbortSignal.timeout(15000)
-    });
-
-    const rawBody = await fxRes.text();
-    let fxData;
-    try {
-      fxData = JSON.parse(rawBody);
-    } catch {
-      console.error("FXSynapse returned non-JSON response:", rawBody.slice(0, 500));
-      await refundIfSpent(req.user, scanSource, scanChargeId);
-      saveScanFailure(req.user, symbol, timeframe, "Unreadable response from FXSynapse");
-      return res.status(502).json({ error: "The analysis provider sent back something unreadable. Please try again." });
-    }
-
-    if (!fxRes.ok) {
-      console.error("FXSynapse error:", fxRes.status, fxData);
-      // Reply with our own HTTP status here, never the provider's. In
-      // particular, never send back a bare 401: the browser treats a 401
-      // from this endpoint as "your login session was rejected" and signs
-      // you out (see the 401 handling in app.js). A bad or expired
-      // FXSYNAPSE_API_KEY, no active API plan, or an unlisted pair is a
-      // server-side/provider problem, not a user auth problem, and must not
-      // log the user out.
-      const message =
-        fxRes.status === 401 || fxRes.status === 403
-          ? "Vertex's analysis engine is temporarily unavailable. We've been notified — please try again shortly."
-          : fxRes.status === 404
-          ? `No price feed for "${symbol}". Try a major pair, metal or index (e.g. EURUSD, XAUUSD, US30, NAS100).`
-          : fxRes.status === 402
-          ? "Market data is temporarily unavailable. Please try again later, or upload a chart screenshot instead."
-          : fxRes.status === 429
-          ? "Rate limited by the analysis provider. Please try again shortly."
-          : fxRes.status === 503
-          ? "Prices are temporarily unavailable from the analysis provider. Please try again shortly."
-          : fxData?.error || fxData?.message || "Something went wrong while analyzing that chart.";
-      await refundIfSpent(req.user, scanSource, scanChargeId);
-      saveScanFailure(req.user, symbol, timeframe, `FXSynapse ${fxRes.status}: ${message}`);
-      return res.status(502).json({ error: message });
-    }
-
-    const analysis = mapFxSynapseToAnalysis(fxData);
-    if (scanChargeId) {
-      const saved = await saveScanResult(scanChargeId, analysis, timeframe);
-      if (!saved || (saved.saved === false && saved.reason !== "already_completed")) {
-        throw new Error("Could not persist the completed scan result.");
-      }
-    }
-    try { analysis.scan_token = signScanToken(req.user, analysis, timeframe || null); } catch {}
-    res.json({ analysis, timeframe: timeframe || null });
-    noteScan(req.user, analysis, timeframe || null, "pair");
-    emailPostDraft(req, analysis, timeframe || null);
-    saveHistoryRow(req.user, analysis, timeframe || null, "pair"); // fire-and-forget, never blocks the response
-    autoPostScanVideo(req.user, analysis); // fire-and-forget, King's own scans only
-  } catch (err) {
-    console.error("Analysis error:", err);
-    await refundIfSpent(req.user, scanSource, scanChargeId);
-    saveScanFailure(req.user, symbol, timeframe, err.message || "Unknown server error");
-    res.status(502).json({ error: "Something went wrong while analyzing that chart. Please try again." });
-  }
-}
 
 // Shared by both auto-post paths below: builds the video for a given
 // analysis and uploads it to YouTube, if the analysis actually has a trade
@@ -6257,10 +6025,9 @@ async function buildAgentFacts({ money }) {
       usage: providerUsage(),
       runtime: providerRuntime(),
       truth:
-        "Pair scans do not use AI; they calculate from live price bars. A text-provider quota error never stops pair scans or signals. Image reading uses Gemini vision and falls back to Pick a pair."
+        "Scans read the uploaded screenshot with AI vision. A text-provider quota error never stops the market watcher or the live price feed."
     },
     scanner: {
-      pair: "works without AI, from price bars",
       image: providerStatus().gemini || providerStatus().anthropic ? "AI vision available" : "no vision key"
     },
     market: {

@@ -35,11 +35,11 @@ function deterministicSupportReply(message) {
         "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20. Credits are added to your account after payment. Bank transfer and PayPal.Me are available; card and branded fixed PayPal bundle links appear only when configured, and every payment is credited by hand, usually the same day."
     };
   }
-  if (has("how do i scan", "how to scan", "how does it work", "upload", "pick a pair", "timeframe")) {
+  if (has("how do i scan", "how to scan", "how does it work", "upload", "chart", "timeframe")) {
     return {
       confidence: "high",
       reply:
-        "Open Scanner, upload a chart screenshot or switch to “Pick a pair”, choose the timeframe, then tap Scan. Pair and upload each use one scan. Vertex returns the bias, entry, stop, target and what would invalidate the idea."
+        "Open Scanner, upload a chart screenshot, choose the timeframe, then tap Scan. Each scan uses one credit. Vertex returns the bias, entry, stop, target and what would invalidate the idea."
     };
   }
   if (has("failed", "refund", "charged", "money back", "didn't work", "did not work")) {
@@ -60,7 +60,7 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "If an image scan fails, tap “Use Pick a pair instead” and type the symbol — it gives the same read and is faster. Image scans can take longer when the vision service is busy."
+        "If an image scan fails, try again shortly or upload a clearer screenshot — image scans take longer when the vision service is busy."
     };
   }
   // The trust question, answered the same way every time — and without the

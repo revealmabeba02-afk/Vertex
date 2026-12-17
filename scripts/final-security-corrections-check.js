@@ -81,7 +81,7 @@ test("refund path is per-charge and idempotent", () => {
   assert(server.includes("saveScanResult"));
   assert(server.includes("getScanState"));
   assert(server.includes("result.status === \"completed\""));
-  assert(server.includes("scan_processing"));
+  assert(server.includes("code: \"scan_expired\""));
   assert(server.includes('"refund_scan_secure"'));
   assert(server.includes('"mark_scan_charge_completed"'));
   assert(server.includes('"recover_orphaned_scan_charges"'));
@@ -124,16 +124,17 @@ test("admin API has a global entry + PIN gate and read wrappers", () => {
   assert(f21Test.includes("client role can call retired"));
 });
 
-test("sensitive GET mutations are retired and Q3 cannot be enabled", () => {
+test("sensitive GET mutations are retired and Q3 is env-gated", () => {
   assert(server.includes('app.get("/api/admin/videos/demo-post", (req, res) => {'));
   assert(server.includes("This GET action is retired"));
-  assert(server.includes('app.post("/api/admin/pair-check"'));
+  assert(!server.includes('app.post("/api/admin/pair-check"'));
   assert(!server.includes('app.get("/api/admin/pair-check"'));
-  assert(server.includes("const Q3_FEATURE_ENABLED = false"));
-  assert(server.includes('return res.status(410).json({'));
-  assert(server.includes("Q3 is disabled until ownership"));
+  assert(server.includes('process.env.Q3_FEATURE_ENABLED || "true"'));
+  assert(server.includes('app.post("/api/admin/q3"'));
+  assert(server.includes("verifyScanToken"));
+  assert(server.includes("q3RateLimited"));
   assert(admin.includes('id="q3-toggle"') && admin.includes("disabled"));
-  assert(!admin.includes('body: JSON.stringify({ enabled: next })'));
+  assert(admin.includes('JSON.stringify({ enabled: !cur })'));
   assert(appJs.includes("escapeHtmlClient(ev.forecast"));
   assert(appJs.includes("escapeHtmlClient(ev.previous"));
   assert(f20.includes("q3_insight = false"));
@@ -165,7 +166,8 @@ test("payment safety defaults and amount checks are present", () => {
   assert(f21.includes("create_credit_order_idempotent"));
   assert(f21.includes("credit_orders_user_idempotency_idx"));
   assert(appJs.includes("getPaymentClaimKey"));
-  assert(appJs.includes('clearScanRequestId("pair", sym, timeframe)'));
+  assert(!server.includes('app.post("/api/analyze",'));
+  assert(!appJs.includes('/api/analyze"'));
   assert(env.includes("BINANCE_PAYMENTS_ENABLED=false"));
   assert(!server.includes("res.status(200).json({ ok: true });\n\n  if (event?.type"));
 });

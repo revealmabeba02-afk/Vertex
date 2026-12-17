@@ -11,7 +11,7 @@
 // uploads never stop working just because a card ran dry. FXSynapse (the pair
 // scanner) only reads symbols from live bars, so image reading is the one
 // feature that needs a vision model; when neither key is present the route
-// answers 503 before spending anything, and the pair scanner is unaffected.
+// answers 503 before spending anything, before any credit is touched.
 
 const sharp = require("sharp");
 
@@ -425,16 +425,16 @@ function visionError(provider, status, data) {
 
   let text;
   if (status === 401 || status === 403) {
-    text = `${providerName} is not authorized right now. Use the pair scanner, or contact support.`;
+    text = `${providerName} is not authorized right now. Try again shortly, or contact support.`;
   } else if (status === 429 || isQuota) {
     // Quota is checked before credit on purpose: Google's free-tier 429 says
     // "check your plan and billing details", which used to be read as "out of
     // credit" and shown to users who simply hit the daily free cap.
     text = provider === "gemini"
-      ? "The free image reader has hit its limit for now. Use the pair scanner, or try again later."
+      ? "The free image reader has hit its limit for now. Try again later."
       : `${providerName} is rate limited. Please try again shortly.`;
   } else if (status === 402 || isCredit) {
-    text = `${providerName} is out of credit. Use the pair scanner for now, or add credit to the image provider.`;
+    text = `${providerName} is out of credit. Try again later, or add credit to the image provider.`;
   } else {
     text = message || `${providerName} could not analyze that chart.`;
   }
@@ -979,7 +979,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
   try {
     payload = parseJsonObject(text);
   } catch (err) {
-    const e = new Error("The image reader couldn't read that screenshot. Use Pick a pair for an instant read, or try a clearer screenshot.");
+    const e = new Error("The image reader couldn't read that screenshot. Try a clearer screenshot.");
     e.status = 502;
     throw e;
   }

@@ -45,20 +45,20 @@
       sessionStorage.setItem(PAYMENT_CLAIM_KEY, JSON.stringify(map));
     } catch { /* ignore */ }
   }
-  function clearScanRequestId(kind, symbol, timeframe, imageFile) {
+  function clearScanRequestId(timeframe, imageFile) {
     const key = imageFile
       ? `image:${timeframe}:${imageFile.name || ""}:${imageFile.size || 0}:${imageFile.lastModified || 0}`
-      : `pair:${symbol}:${timeframe}`;
+      : `other:${timeframe}`;
     try {
       const map = JSON.parse(sessionStorage.getItem(SCAN_REQUEST_KEY) || "{}");
       delete map[key];
       sessionStorage.setItem(SCAN_REQUEST_KEY, JSON.stringify(map));
     } catch { /* ignore */ }
   }
-  function getScanRequestId(kind, symbol, timeframe, imageFile) {
+  function getScanRequestId(timeframe, imageFile) {
     const key = imageFile
       ? `image:${timeframe}:${imageFile.name || ""}:${imageFile.size || 0}:${imageFile.lastModified || 0}`
-      : `pair:${symbol}:${timeframe}`;
+      : `other:${timeframe}`;
     const ttl = 20 * 60 * 1000;
     const now = Date.now();
     try {
@@ -89,15 +89,14 @@
 
   // --------------------------------------------------------------
   // First-time onboarding tour: a short spotlight sequence shown once per
-  // device, pointing out the symbol field, timeframe, scan button and the
+  // device, pointing out the upload box, timeframe, scan button and the
   // sidebar. Shown only once ever (localStorage flag) and only after the
   // page's own auth check has revealed it, so it never flashes over the
   // "checking session" state.
   // --------------------------------------------------------------
   const ONBOARD_KEY = "vertex_onboarded";
   const ONBOARD_STEPS = [
-    { selector: "#symbol-input", title: "Pick a pair", body: "Type any pair or symbol — EURUSD, XAUUSD, US30, NAS100 — whatever you trade." },
-    { selector: ".scanform", title: "Choose your timeframe", body: "Set the timeframe, then hit scan. Upload a chart screenshot or pick a pair." },
+    { selector: ".scanform", title: "Choose your timeframe", body: "Set the timeframe, then hit scan. Upload a chart screenshot first." },
     { selector: "#scan-btn", title: "Get your plan", body: "In seconds you'll get bias, structure, entries, stop loss and take profit — a real trade plan, not just a signal." },
     { selector: ".sidebar, .mobile-topbar", title: "Everything else lives here", body: "History, Credits, Settings and Help are all in the menu. Your free scans reset every day." }
   ];
@@ -349,7 +348,6 @@
   }
 
   const form = document.getElementById("scan-form");
-  const symbolInput = document.getElementById("symbol-input");
   const timeframeSelect = document.getElementById("timeframe-select");
   const scanBtn = document.getElementById("scan-btn");
   const formError = document.getElementById("form-error");
@@ -357,8 +355,6 @@
 
   // Scan mode + chart upload (declared here so the submit handler and
   // updateScanBtnState below can see them).
-  const scanModeBtns = Array.from(document.querySelectorAll(".scan-mode"));
-  const scanPairPanel = document.getElementById("scan-pair-panel");
   const scanImagePanel = document.getElementById("scan-image-panel");
   const scanFallbackNote = document.getElementById("scan-fallback-note");
   const chartInput = document.getElementById("chart-file");
@@ -370,7 +366,6 @@
   const imageModeNote = document.getElementById("image-mode-note");
 
   const imageScanEnabled = !!(window.APP_CONFIG && window.APP_CONFIG.imageScan);
-  let scanMode = "image";
   let chartFile = null;
   let chartPreviewUrl = null;
 
@@ -452,7 +447,7 @@
   // very first applyView() at page load. With these declared later, that call
   // throws "Cannot access 'watchPoll' before initialization" and the whole
   // script dies on load — which silently killed every listener below it,
-  // including the Upload chart and Pick a pair tabs and the Scan button.
+  // including the upload box and the Scan button.
   let watchPoll = null;
   let watchBusy = false;
 
@@ -706,59 +701,24 @@
   checkServerReady();
 
   // --------------------------------------------------------------
-  // Symbol input + timeframe chips together decide whether the scan button
-  // is enabled — both are required by FXSynapse's API.
+  // The upload box and the timeframe chips together decide whether the
+  // scan button is enabled — both are required for a chart read.
   // --------------------------------------------------------------
   function updateScanBtnState() {
     if (!serverReady) {
       scanBtn.disabled = true;
       return;
     }
-    if (scanMode === "image") {
-      scanBtn.disabled = !(chartFile && timeframeSelect.value);
-      return;
-    }
-    scanBtn.disabled = !(symbolInput.value.trim() && timeframeSelect.value);
-  }
-
-  symbolInput.addEventListener("input", () => {
-    clearFormError();
-    updateScanBtnState();
-    syncQuickpickActive();
-  });
-
-  // Quick-pick pills just fill the symbol field — same field, same scan
-  // button, nothing special happens server-side.
-  const quickpickEl = document.getElementById("quickpick-pairs");
-  function syncQuickpickActive() {
-    if (!quickpickEl) return;
-    const current = symbolInput.value.trim().toUpperCase();
-    quickpickEl.querySelectorAll(".quickpick__pill").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.symbol === current);
-    });
-  }
-  if (quickpickEl) {
-    quickpickEl.addEventListener("click", (e) => {
-      const btn = e.target.closest(".quickpick__pill");
-      if (!btn) return;
-      symbolInput.value = btn.dataset.symbol;
-      clearFormError();
-      updateScanBtnState();
-      syncQuickpickActive();
-      symbolInput.focus();
-    });
+    scanBtn.disabled = !(chartFile && timeframeSelect.value);
   }
 
   function clearForm() {
-    symbolInput.value = "";
     clearTimeframe();
     updateScanBtnState();
   }
 
   // --------------------------------------------------------------
-  // Scan mode: upload a chart screenshot, or name a pair. The timeframe
-  // stays shared because both paths need one. Pair is the default; upload
-  // is one tap away. The hero copy follows the selected tab.
+  // Hero copy for the one scan mode there is: upload a chart screenshot.
   // --------------------------------------------------------------
   function swapModeCopy(el, text) {
     if (!el || el.textContent === text) return;
@@ -768,32 +728,19 @@
     el.classList.add("mode-swap");
   }
 
-  function setScanMode(mode) {
-    scanMode = mode === "pair" ? "pair" : "image";
-    scanModeBtns.forEach((btn) => {
-      const on = btn.dataset.scanMode === scanMode;
-      btn.classList.toggle("is-active", on);
-      btn.setAttribute("aria-selected", on ? "true" : "false");
-    });
-    if (scanPairPanel) scanPairPanel.hidden = scanMode !== "pair";
-    if (scanImagePanel) scanImagePanel.hidden = scanMode !== "image";
+  function setScanMode() {
+    if (scanImagePanel) scanImagePanel.hidden = false;
     if (scanFallbackNote) scanFallbackNote.hidden = true;
 
     const modeTitle = document.getElementById("scan-mode-title");
     const modeLede = document.getElementById("scan-mode-lede");
     const modeEyebrow = document.getElementById("scan-mode-eyebrow");
-    if (scanMode === "image") {
-      swapModeCopy(modeEyebrow, "Chart photo read");
-      swapModeCopy(modeTitle, "Upload a chart. Get a plan.");
-      swapModeCopy(modeLede, "Upload a chart, pick the timeframe, then scan.");
-    } else {
-      swapModeCopy(modeEyebrow, "Live market read");
-      swapModeCopy(modeTitle, "Scan a pair. Get a plan.");
-      swapModeCopy(modeLede, "Pick a pair and timeframe, then scan. Upload is optional.");
-    }
+    swapModeCopy(modeEyebrow, "Chart photo read");
+    swapModeCopy(modeTitle, "Upload a chart. Get a plan.");
+    swapModeCopy(modeLede, "Upload a chart, pick the timeframe, then scan.");
 
     if (imageModeNote) {
-      if (scanMode === "image" && !imageScanEnabled) {
+      if (!imageScanEnabled) {
         imageModeNote.textContent = "Chart-photo reading isn't switched on for this server yet. Add a vision key on the server to enable it.";
         imageModeNote.hidden = false;
       } else {
@@ -804,10 +751,6 @@
     clearFormError();
     updateScanBtnState();
   }
-
-  scanModeBtns.forEach((btn) => {
-    btn.addEventListener("click", () => setScanMode(btn.dataset.scanMode));
-  });
 
   function setChartFile(file) {
     if (!file) {
@@ -874,14 +817,12 @@
     });
   }
 
-  setScanMode("image");
-  window.addEventListener("pageshow", () => setScanMode("image"));
+  setScanMode();
+  window.addEventListener("pageshow", () => setScanMode());
 
-  // ---- Watchlist: a quick-glance strip of saved pairs, stored per-browser
+  // ---- Watchlist: a quick-glance strip of saved reads, stored per-browser
   // in localStorage (no backend table needed for a convenience list like
-  // this). The star on a scan result adds/removes that pair; tapping a
-  // watchlist tile drops it straight into the symbol field, same as a
-  // quick-pick pill.
+  // this). The star on a scan result adds/removes that read.
   const WATCHLIST_KEY = "vertex_watchlist_v1";
 
   function loadWatchlist() {
@@ -952,19 +893,8 @@
       remove.addEventListener("click", (e) => {
         e.stopPropagation();
         toggleWatchlist(sym);
-        if (symbolInput.value.trim().toUpperCase() === sym) syncWatchlistStar();
       });
       tile.appendChild(remove);
-
-      tile.addEventListener("click", () => {
-        symbolInput.value = sym;
-        clearFormError();
-        updateScanBtnState();
-        syncQuickpickActive();
-        syncWatchlistStar();
-        symbolInput.focus();
-        symbolInput.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
 
       watchlistTilesEl.appendChild(tile);
     });
@@ -1065,162 +995,6 @@
     });
   })();
 
-  // Deliberately not a new backend — it calls the same /api/analyze the Scan
-  // button calls, so credits, refunds, rate limits and history behave exactly
-  // as they do for a single scan. Capped at five, and it stops the moment the
-  // account runs out of scans, so nobody burns a balance by accident.
-  const watchlistScanAllBtn = document.getElementById("watchlist-scan-all");
-  const watchlistResultsEl = document.getElementById("watchlist-results");
-  const WATCHLIST_SCAN_MAX = 5;
-  let watchlistScanning = false;
-
-  function watchlistRow(sym) {
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = "watchlist-row";
-    row.dataset.state = "pending";
-    row.dataset.symbol = sym;
-
-    const left = document.createElement("span");
-    left.className = "watchlist-row__sym";
-    left.textContent = sym;
-    row.appendChild(left);
-
-    const right = document.createElement("span");
-    right.className = "watchlist-row__meta";
-    right.textContent = "queued";
-    row.appendChild(right);
-    return row;
-  }
-
-  function setRowState(row, state, text) {
-    row.dataset.state = state;
-    const meta = row.querySelector(".watchlist-row__meta");
-    if (meta) meta.textContent = text;
-  }
-
-  async function scanWatchlist() {
-    if (watchlistScanning) return;
-    const all = loadWatchlist();
-    const list = all.slice(0, WATCHLIST_SCAN_MAX);
-    if (!list.length) return;
-
-    const countText = list.length === 1 ? "1 pair" : `${list.length} pairs`;
-    if (
-      list.length > 1 &&
-      !window.confirm(
-        `Scan ${countText}? That uses one scan per pair (your free scans or credits), and it stops if you run out.`
-      )
-    ) {
-      return;
-    }
-
-    watchlistScanning = true;
-    watchlistScanAllBtn.disabled = true;
-    watchlistResultsEl.hidden = false;
-    watchlistResultsEl.innerHTML = "";
-    if (all.length > WATCHLIST_SCAN_MAX) {
-      const hint = document.createElement("p");
-      hint.className = "watchlist-row__hint";
-      hint.textContent = `First ${WATCHLIST_SCAN_MAX} of ${all.length} pairs.`;
-      watchlistResultsEl.appendChild(hint);
-    }
-
-    const rows = new Map();
-    list.forEach((sym) => {
-      const row = watchlistRow(sym);
-      watchlistResultsEl.appendChild(row);
-      rows.set(sym, row);
-    });
-
-    const timeframe = timeframeSelect.value;
-    const session = await Auth.getSession();
-    const headers = { "Content-Type": "application/json" };
-    if (session) headers.Authorization = `Bearer ${session.access_token}`;
-
-    let outcomes = 0;
-    try {
-      for (let i = 0; i < list.length; i += 1) {
-        const sym = list[i];
-        const row = rows.get(sym);
-        setRowState(row, "pending", `${i + 1} of ${list.length}…`);
-
-        let data = null;
-        try {
-          const res = await fetch("/api/analyze", {
-            method: "POST",
-            headers,
-            body: JSON.stringify({ symbol: sym, timeframe, requestId: getScanRequestId("pair", sym, timeframe) })
-          });
-          if (res.status === 401) {
-            await Auth.clearSession();
-            location.replace("/login?next=/app");
-            return;
-          }
-          data = await res.json().catch(() => null);
-          if (!res.ok) {
-            const code = data?.code || null;
-            if (code === "no_credits") {
-              setRowState(row, "failed", "no scans left");
-              break;
-            }
-            throw new Error(data?.error || `Scan failed (${res.status})`);
-          }
-        } catch (err) {
-          setRowState(row, "failed", "failed");
-          continue;
-        }
-
-        const analysis = data.analysis || {};
-        clearScanRequestId("pair", sym, timeframe);
-        const bias = analysis.market_bias || "—";
-        const conf = Number.isFinite(Number(analysis.confidence)) ? `${Math.round(Number(analysis.confidence))}%` : "";
-
-        row.dataset.state = "done";
-        const meta = row.querySelector(".watchlist-row__meta");
-        if (meta) {
-          meta.innerHTML = "";
-          const biasEl = document.createElement("span");
-          biasEl.className = "watchlist-row__bias";
-          biasEl.dataset.bias = bias;
-          biasEl.textContent = bias;
-          meta.appendChild(biasEl);
-          const confEl = document.createElement("span");
-          confEl.textContent = conf;
-          meta.appendChild(confEl);
-          const arrow = document.createElement("span");
-          arrow.textContent = "›";
-          meta.appendChild(arrow);
-        }
-
-        row.addEventListener("click", () => {
-          symbolInput.value = sym;
-          syncQuickpickActive();
-          syncWatchlistStar();
-          renderResult(analysis, data.timeframe || timeframe);
-          showState("result");
-          const card = document.getElementById("result-card") || stateResult;
-          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
-        outcomes += 1;
-      }
-    } finally {
-      if (outcomes === 0 && watchlistResultsEl.childElementCount === list.length) {
-        const hint = document.createElement("p");
-        hint.className = "watchlist-row__hint";
-        hint.textContent = "No scans completed. The pair scanner may be busy, or you may be out of scans.";
-        watchlistResultsEl.appendChild(hint);
-      }
-      watchlistScanning = false;
-      watchlistScanAllBtn.disabled = false;
-      if (typeof window.__vertexRefreshCredits === "function") window.__vertexRefreshCredits();
-    }
-  }
-
-  if (watchlistScanAllBtn) {
-    watchlistScanAllBtn.addEventListener("click", scanWatchlist);
-  }
-
   function showFormError(msg) {
     formError.textContent = msg;
     formError.hidden = false;
@@ -1247,22 +1021,8 @@
       return;
     }
 
-    if (scanMode === "image") {
-      if (!chartFile) {
-        showFormError("Choose a chart screenshot first.");
-        return;
-      }
-      if (!timeframeSelect.value) {
-        showFormError("Pick a timeframe.");
-        return;
-      }
-      await runScan("", timeframeSelect.value, chartFile);
-      return;
-    }
-
-    const symbol = symbolInput.value.trim().toUpperCase();
-    if (!symbol) {
-      showFormError("Enter a pair or symbol first.");
+    if (!chartFile) {
+      showFormError("Choose a chart screenshot first.");
       return;
     }
     if (!timeframeSelect.value) {
@@ -1270,25 +1030,13 @@
       return;
     }
 
-    if (isLikelyDuplicateScan(symbol, timeframeSelect.value)) {
-      const proceed = window.confirm(
-        `You scanned ${symbol} on this timeframe less than 2 minutes ago. The chart probably hasn't changed much — scan again anyway and use another credit?`
-      );
-      if (!proceed) return;
-    }
-
-    await runScan(symbol, timeframeSelect.value);
+    await runScan(timeframeSelect.value, chartFile);
   });
 
   retryBtn.addEventListener("click", () => {
     if (scanInFlight) return;
-    if (scanMode === "image" && chartFile && timeframeSelect.value) {
-      runScan("", timeframeSelect.value, chartFile);
-      return;
-    }
-    const symbol = symbolInput.value.trim().toUpperCase();
-    if (symbol && timeframeSelect.value) {
-      runScan(symbol, timeframeSelect.value);
+    if (chartFile && timeframeSelect.value) {
+      runScan(timeframeSelect.value, chartFile);
     } else {
       showState("empty");
     }
@@ -1311,7 +1059,7 @@
     if (scanView) scanView.classList.remove("view-scan--result");
     if (scanFallbackNote) scanFallbackNote.hidden = true;
     setChartFile(null);
-    setScanMode("image");
+    setScanMode();
     clearForm();
     clearFormError();
     showState("empty");
@@ -1326,16 +1074,9 @@
   if (rescanSameBtn) {
     rescanSameBtn.addEventListener("click", () => {
       if (scanInFlight) return;
-      if (scanMode === "image" && chartFile && timeframeSelect.value) {
-        runScan("", timeframeSelect.value, chartFile);
-        return;
+      if (chartFile && timeframeSelect.value) {
+        runScan(timeframeSelect.value, chartFile);
       }
-      try {
-        const raw = localStorage.getItem(LAST_SCAN_KEY);
-        if (!raw) return;
-        const { symbol, timeframe } = JSON.parse(raw);
-        if (symbol && timeframe) runScan(symbol, timeframe);
-      } catch {}
     });
   }
 
@@ -2032,83 +1773,23 @@
   // The image path is a background job now. The first request only wakes the
   // server, prepares the image and returns a job id; the AI runs after.
   // Render's free instance can take ~50s to wake, so allow 90s for the start
-  // and 180s for the poll. Pair scans stay fast.
-  const PAIR_SCAN_TIMEOUT_MS = 60000;
+  // and 180s for the poll.
   const IMAGE_SCAN_START_TIMEOUT_MS = 90000;
   const IMAGE_SCAN_POLL_DEADLINE_MS = 180000;
 
-  const LAST_SCAN_KEY = "vertex_last_scan";
-  function saveLastScan(symbol, timeframe) {
-    try { localStorage.setItem(LAST_SCAN_KEY, JSON.stringify({ symbol, timeframe, at: Date.now() })); } catch {}
-  }
-  // Same symbol+timeframe scanned in the last 2 minutes almost certainly
-  // means the chart hasn't moved enough to be worth a second credit — warn
-  // once rather than silently letting it through (the user can still say yes).
-  const DUPLICATE_SCAN_WINDOW_MS = 2 * 60 * 1000;
-  function isLikelyDuplicateScan(symbol, timeframe) {
-    try {
-      const raw = localStorage.getItem(LAST_SCAN_KEY);
-      if (!raw) return false;
-      const last = JSON.parse(raw);
-      if (!last.at || last.symbol !== symbol || last.timeframe !== timeframe) return false;
-      return Date.now() - last.at < DUPLICATE_SCAN_WINDOW_MS;
-    } catch {
-      return false;
-    }
-  }
-  function restoreLastScan() {
-    try {
-      const raw = localStorage.getItem(LAST_SCAN_KEY);
-      if (!raw) return;
-      const { symbol, timeframe } = JSON.parse(raw);
-      if (symbol) {
-        symbolInput.value = symbol;
-        syncQuickpickActive();
-      }
-      if (timeframe) {
-        const radio = document.querySelector(`input[name="tf"][value="${timeframe}"]`);
-        if (radio) {
-          radio.checked = true;
-          timeframeSelect.value = timeframe;
-        } else {
-          // The simplified picker may not show this old timeframe. Fall back
-          // to H4 instead of leaving the scan button disabled with no choice.
-          const h4 = document.querySelector('input[name="tf"][value="H4"]');
-          if (h4) {
-            h4.checked = true;
-            timeframeSelect.value = "H4";
-          }
-        }
-      }
-      updateScanBtnState();
-    } catch {}
-  }
-  restoreLastScan();
-
-  // First run: nobody should land on an empty box and have to decide what to
-  // type. Prefill the read that looks best on a phone (Gold, 4H) and say so.
-  // It disappears the moment they scan once, because restoreLastScan() then
-  // fills their own last pair instead.
+  // First run: default the timeframe to 4H so the scan button is live the
+  // moment a screenshot is chosen.
   (function firstRunNudge() {
-    let hasLast = false;
-    try { hasLast = Boolean(localStorage.getItem("vertex_last_scan")); } catch {}
-    if (hasLast) return;
-    if (!symbolInput.value.trim()) symbolInput.value = "XAUUSD";
     const h4 = document.querySelector('input[name="tf"][value="H4"]');
     if (h4 && !document.querySelector('input[name="tf"]:checked')) {
       h4.checked = true;
       if (timeframeSelect) timeframeSelect.value = "H4";
     }
-    syncQuickpickActive();
     updateScanBtnState();
   })();
 
-  async function runScan(symbol, timeframe, imageFile = null) {
-    const requestId = imageFile
-      ? getScanRequestId("image", null, timeframe, imageFile)
-      : getScanRequestId("pair", symbol, timeframe);
-    if (!imageFile) saveLastScan(symbol, timeframe);
-    if (!imageFile && scanView) scanView.classList.remove("view-scan--result");
+  async function runScan(timeframe, imageFile) {
+    const requestId = getScanRequestId(timeframe, imageFile);
     scanInFlight = true;
     if (imageFallbackBtn) imageFallbackBtn.hidden = true;
     if (scanFallbackNote) scanFallbackNote.hidden = true;
@@ -2164,8 +1845,7 @@
     }
 
     const controller = new AbortController();
-    const scanTimeoutMs = imageFile ? IMAGE_SCAN_START_TIMEOUT_MS : PAIR_SCAN_TIMEOUT_MS;
-    const timeoutId = setTimeout(() => controller.abort(), scanTimeoutMs);
+    const timeoutId = setTimeout(() => controller.abort(), IMAGE_SCAN_START_TIMEOUT_MS);
 
     try {
       // Ask for the session at scan time rather than caching it: supabase-js
@@ -2174,27 +1854,16 @@
       const headers = {};
       if (session) headers.Authorization = `Bearer ${session.access_token}`;
 
-      let res;
-      if (imageFile) {
-        const body = new FormData();
-        body.append("chart", imageFile);
-        body.append("timeframe", timeframe);
-        body.append("requestId", requestId);
-        res = await fetch("/api/analyze-image", {
-          method: "POST",
-          headers,
-          body,
-          signal: controller.signal
-        });
-      } else {
-        headers["Content-Type"] = "application/json";
-        res = await fetch("/api/analyze", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ symbol, timeframe, requestId }),
-          signal: controller.signal
-        });
-      }
+      const body = new FormData();
+      body.append("chart", imageFile);
+      body.append("timeframe", timeframe);
+      body.append("requestId", requestId);
+      const res = await fetch("/api/analyze-image", {
+        method: "POST",
+        headers,
+        body,
+        signal: controller.signal
+      });
 
       if (res.status === 401) {
         // The server did not accept the token. Drop it here too, otherwise the
@@ -2235,11 +1904,8 @@
       if (imageFallbackBtn) imageFallbackBtn.hidden = true;
       historyLoaded = false; // the server just saved this scan; refetch next time History is opened
       renderResult(data.analysis, data.timeframe);
-      clearScanRequestId(imageFile ? "image" : "pair", symbol, timeframe, imageFile);
-      if (scanView) {
-        if (imageFile) scanView.classList.add("view-scan--result");
-        else scanView.classList.remove("view-scan--result");
-      }
+      clearScanRequestId(timeframe, imageFile);
+      if (scanView) scanView.classList.add("view-scan--result");
       showState("result");
       if (typeof window.__vertexRefreshCredits === "function") window.__vertexRefreshCredits();
     } catch (err) {
@@ -2248,8 +1914,8 @@
       if (bundleSuggestionEl) bundleSuggestionEl.hidden = true;
 
       // Image reading is the fragile path. Keep the uploaded screenshot so the
-      // trader can retry the exact same chart, or choose the pair scanner
-      // explicitly. The failed scan was refunded server-side.
+      // trader can retry the exact same chart. The failed scan was refunded
+      // server-side.
       if (imageFile && err.code !== "no_credits" && err.code !== "account_suspended") {
         if (scanView) scanView.classList.remove("view-scan--result");
         clearFormError();
@@ -2257,8 +1923,8 @@
           ? "The server took too long to start the scan."
           : String(err.message || "").replace(/\s+/g, " ").trim().slice(0, 140);
         errorText.textContent = reason
-          ? `The image reader failed: ${reason}. Your image is still here — try again, or use Pick a pair instead.`
-          : "The image reader failed. Your image is still here — try again, or use Pick a pair instead.";
+          ? `The image reader failed: ${reason}. Your image is still here — try again shortly.`
+          : "The image reader failed. Your image is still here — try again shortly.";
         if (imageFallbackBtn) imageFallbackBtn.hidden = false;
         showState("error");
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2267,7 +1933,7 @@
 
       if (err.name === "AbortError") {
         errorText.textContent = imageFile
-          ? "The image scan took too long. Use Pick a pair for an instant read, or try again."
+          ? "The image scan took too long. Please try again — you were not charged twice."
           : "The scan took too long. Please try again — you were not charged twice.";
       } else if (err.code === "no_credits") {
         errorText.innerHTML = "";
@@ -3063,7 +2729,7 @@
       wrap.hidden = true;
       setFallback(
         a.source === "image"
-          ? "Live chart unavailable for this scan — the price feed returned no candles for this pair."
+          ? "Live chart unavailable for this scan — the price feed returned no candles for this market."
           : "Chart unavailable — this scan has no saved candles."
       );
       return;
@@ -4292,28 +3958,6 @@
           togglePinnedPair(item.pair);
         });
         main.appendChild(pinBtn);
-
-        const rescanBtn = document.createElement("button");
-        rescanBtn.type = "button";
-        rescanBtn.className = "history-pin-btn";
-        rescanBtn.setAttribute("aria-label", "Scan " + item.pair + " again");
-        rescanBtn.textContent = "↻";
-        rescanBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          symbolInput.value = item.pair;
-          syncQuickpickActive();
-          if (item.timeframe) {
-            const radio = document.querySelector(`input[name="tf"][value="${item.timeframe}"]`);
-            if (radio) {
-              radio.checked = true;
-              timeframeSelect.value = item.timeframe;
-            }
-          }
-          updateScanBtnState();
-          location.hash = "";
-          setTimeout(() => symbolInput.focus(), 150);
-        });
-        main.appendChild(rescanBtn);
       }
 
       if (item.id) {

@@ -266,7 +266,7 @@ What you know about this system:
 - The Node process has a 384 MB heap limit. "JavaScript heap out of memory" means the process died and Render restarted it; the site is down for about 12 seconds each time.
 - Text provider chain: Gemini → Groq (003 Warden) → Anthropic → NoTrack. The fallback is already implemented and has carried live traffic.
 - A Gemini 429 means its free quota is exhausted, not that the product is down. While any later provider answers, users are still served. Never call a 429 alone "degraded", and never suggest adding a fallback — it exists.
-- Image scans use Gemini vision. When its quota is out, the app tells the user and switches to Pick a pair, so nobody hits a dead end.
+- Image scans use Gemini vision. When its quota is out, the app tells the user and retries, so nobody hits a dead end.
 - Live facts include provider attempts, successes and 429s since restart, the last provider that answered, whether Gemini is in cooldown, the deployed commit, uptime and notification channels.
 - A deploy to main goes live in about two minutes and restarts the process. A restart aligned with a deploy is normal, not a crash.
 - Restarts are cheap but not free: each one drops in-flight scans. Never restart a healthy service.

@@ -397,7 +397,7 @@ function providerRuntime() {
       : { active: false },
     chain: ["gemini", "groq (003 Warden)", "anthropic", "notrack"],
     note:
-      "A Gemini 429 is expected on the free tier. It is not an outage while a later provider answers; image scans fall back to the pair scanner."
+      "A Gemini 429 is expected on the free tier. It is not an outage while a later provider answers."
   };
 }
 

@@ -178,7 +178,7 @@
     var watcherRows = [];
     if (watcher) {
       watcherRows.push(row("Market", watcher.marketOpen ? "Open" : "Closed", pill(watcher.marketOpen ? "open" : "closed", watcher.marketOpen ? "ok" : "muted")));
-      watcherRows.push(row("Watching", Array.isArray(watcher.watching) && watcher.watching.length ? watcher.watching.join(", ") : "No pairs configured", pill(String(watcher.watching ? watcher.watching.length : 0) + " pairs", "muted")));
+      watcherRows.push(row("Watching", Array.isArray(watcher.watching) && watcher.watching.length ? watcher.watching.join(", ") : "No markets configured", pill(String(watcher.watching ? watcher.watching.length : 0) + " markets", "muted")));
       watcherRows.push(row("Last tick", fmtTime(watcher.lastTickAt), pill("H1 · " + (watcher.intervalMinutes || 30) + "m", "muted")));
       watcherRows.push(row("Calls today", String(watcher.callsToday || 0) + " / " + String(watcher.maxCallsPerDay || 0), ""));
       if (watcher.lastError) watcherRows.push(row("Last error", esc(watcher.lastError), pill("error", "bad")));
@@ -257,9 +257,9 @@
     var topPairs = brain && brain.money && Array.isArray(brain.money.topPairs) ? brain.money.topPairs : [];
     el("cc-intel-pairs").innerHTML = topPairs.length
       ? topPairs.slice(0, 4).map(function (p) {
-          return row(esc(p.symbol || p.pair || "pair"), "", '<span class="cc-mono">' + esc(String(p.scans || 0)) + "</span>");
+          return row(esc(p.symbol || p.pair || "market"), "", '<span class="cc-mono">' + esc(String(p.scans || 0)) + "</span>");
         }).join("")
-      : empty("Top pairs not available from the money snapshot.");
+      : empty("Top markets not available from the money snapshot.");
 
     /* ---------------- Support ---------------- */
     setText("cc-support-open", String(openSupport.length), "cc-stat__value" + (openSupport.length ? " is-warn" : ""));

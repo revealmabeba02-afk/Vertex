@@ -55,9 +55,9 @@ const BRIEF_LIMIT = 40;
 // and not a generic marketing lecture.
 const COMPANY_CONTEXT = `
 Company: Vertex Chart Scanner (vertex-9s4c.onrender.com).
-What it does: scans a forex pair/metal/index and returns bias, market structure, key levels,
-entries, stop, targets and invalidation in seconds. Users can also upload a chart screenshot
-and get the same read. Free tier: 2 scans/day; paid credit packs, no subscription.
+What it does: you upload a chart screenshot and get bias, market structure, key levels,
+entries, stop, targets and invalidation in seconds. Free tier: 2 scans/day; paid credit
+packs, no subscription.
 Owner runs everything alone, markets through short-form video.
 Handles: TikTok @vertex378, Instagram @verte.x6.
 Audience: beginner-to-intermediate forex traders who want fast, clear reads without paying
