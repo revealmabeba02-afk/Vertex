@@ -2875,7 +2875,7 @@
 
           const dot = document.createElement("span");
           dot.style.cssText = "width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:" + (p.ready ? "#d4af37" : "#555");
-          dot.title = p.ready ? "key set" : "key missing";
+          dot.title = p.keyless ? "always on — no key needed" : p.ready ? "key set" : "key missing";
           left.appendChild(dot);
 
           const name = document.createElement("strong");
@@ -2883,7 +2883,7 @@
           left.appendChild(name);
 
           const env = document.createElement("code");
-          env.textContent = p.env + (p.accountEnv ? " + " + p.accountEnv : "");
+          env.textContent = p.keyless ? "no key needed" : p.env + (p.accountEnv ? " + " + p.accountEnv : "");
           env.style.cssText = "color:var(--text-faint);font-size:11px;";
           left.appendChild(env);
 

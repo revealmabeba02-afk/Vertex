@@ -16,9 +16,27 @@ const PROVIDERS = [
     name: "Google Gemini",
     env: "GEMINI_API_KEY",
     url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    model: "gemini-3.6-flash",
-    visionModel: "gemini-3.6-flash",
+    // The lite model has its own free-tier quota bucket: on a quota day the
+    // flagships (3.6/3.8/3.5) are all 429 while flash-lite still answers.
+    model: "gemini-flash-lite-latest",
+    visionModel: "gemini-flash-lite-latest",
     docs: "https://aistudio.google.com/apikey",
+    core: true
+  },
+  {
+    // Keyless and always ready: Pollinations' Classic API answers anonymous
+    // callers (1 reply / 45s per network) with no signup and no env var.
+    // Text only (their free tier has vision: false) — this is the provider
+    // that keeps chat alive when every key is dry, out of credit or over
+    // quota. Tries the OpenAI-compatible POST first, falls back to the plain
+    // GET endpoint when their model alias is unhealthy.
+    id: "pollinations",
+    name: "Pollinations (no key needed)",
+    env: null,
+    keyless: true,
+    url: "https://text.pollinations.ai/openai",
+    model: "openai-fast",
+    docs: "https://text.pollinations.ai",
     core: true
   },
   {
@@ -147,6 +165,7 @@ const PROVIDERS = [
 const lastProbe = Object.create(null);
 
 function keyOf(p) {
+  if (p.keyless) return "keyless"; // no secret exists for this provider
   const key = String(process.env[p.env] || "").trim();
   if (!key) return "";
   if (p.accountEnv && !String(process.env[p.accountEnv] || "").trim()) return "";
@@ -167,6 +186,7 @@ function status() {
     id: p.id,
     name: p.name,
     env: p.env,
+    keyless: Boolean(p.keyless),
     accountEnv: p.accountEnv || null,
     model: p.model,
     vision: Boolean(p.visionModel),
@@ -191,6 +211,66 @@ function extractContent(data) {
     return content.map((part) => (typeof part === "string" ? part : (part && part.text) || "")).join("");
   }
   return "";
+}
+
+// Pollinations Classic: keyless, one free reply every 45 seconds per network.
+// POST first (keeps the system prompt and multi-turn intact), plain GET as
+// fallback. Their single free model routes through one upstream alias that
+// has been intermittently broken (400 "invalid model or alias") — when their
+// side is healthy both doors answer, when it is not the caller moves on to
+// the next provider. The GET prompt must fit in a URL, so a long conversation
+// is trimmed head+tail; the question sits at the end, so the tail survives.
+async function pollinationsChat({ chatMessages, maxTokens, temperature, timeoutMs, note }) {
+  try {
+    const res = await fetch("https://text.pollinations.ai/openai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "VertexChartScanner/1.0" },
+      body: JSON.stringify({
+        model: "openai-fast",
+        messages: chatMessages,
+        max_tokens: maxTokens,
+        temperature
+      }),
+      signal: AbortSignal.timeout(Math.min(timeoutMs, 15000))
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => null);
+      const text = extractContent(data);
+      if (text.trim()) {
+        note(true);
+        return text;
+      }
+    }
+  } catch (err) {
+    // fall through to the GET door
+  }
+
+  const full = chatMessages
+    .map((m) => (m.role === "assistant" ? "Assistant: " : m.role === "system" ? "System: " : "") + m.content)
+    .join("\n\n");
+  const prompt = full.length > 3000 ? full.slice(0, 1500) + "\n...\n" + full.slice(-1400) : full;
+  let res;
+  try {
+    res = await fetch("https://text.pollinations.ai/" + encodeURIComponent(prompt), {
+      headers: { "User-Agent": "VertexChartScanner/1.0" },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  } catch (err) {
+    const msg = err && err.name === "TimeoutError" ? "timed out" : (err && err.message) || "unreachable";
+    note(false, msg);
+    throw new Error("pollinations: " + msg);
+  }
+  const text = await res.text().catch(() => "");
+  if (!res.ok) {
+    note(false, "HTTP " + res.status);
+    throw new Error("pollinations HTTP " + res.status + " " + String(text).slice(0, 120));
+  }
+  if (!String(text).trim()) {
+    note(false, "empty reply");
+    throw new Error("pollinations returned an empty reply");
+  }
+  note(true);
+  return String(text);
 }
 
 // One provider, one shot. Records the probe result for the admin card.
@@ -224,10 +304,12 @@ async function chatOnce(p, { system, messages, maxTokens = 400, temperature = 0.
   });
 
   const headers = {
-    Authorization: "Bearer " + key,
     "Content-Type": "application/json",
     "User-Agent": "VertexChartScanner/1.0"
   };
+  // Keyless providers get no Authorization header at all — a fabricated
+  // "Bearer keyless" would just be rejected by some endpoints.
+  if (!p.keyless) headers.Authorization = "Bearer " + key;
   if (p.id === "openrouter") {
     headers["HTTP-Referer"] = "https://vertex-9s4c.onrender.com";
     headers["X-Title"] = "Vertex Chart Scanner";
@@ -239,6 +321,13 @@ async function chatOnce(p, { system, messages, maxTokens = 400, temperature = 0.
       ? { ok: true, ms: Date.now() - started, at: Date.now() }
       : { ok: false, error: String(error || "").slice(0, 160), at: Date.now() };
   };
+
+  // Pollinations has no key and two doors: the OpenAI-compatible POST (when
+  // their Classic model alias is healthy) and a plain GET that always answers
+  // anonymous callers. Try POST first, fall back to GET on any failure.
+  if (p.keyless && p.id === "pollinations") {
+    return pollinationsChat({ chatMessages, maxTokens, temperature, timeoutMs, note });
+  }
 
   let response;
   try {

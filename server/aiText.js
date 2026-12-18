@@ -257,6 +257,10 @@ async function callGemini({ system, messages, maxTokens, temperature, timeoutMs 
   const deadline = Date.now() + Math.min(timeoutMs || GEMINI_BUDGET_MS, GEMINI_BUDGET_MS);
   let tried = 0;
   for (const model of GEMINI_MODELS) {
+    // A 429 means THIS model's bucket is empty for the day, not the whole
+    // provider: flash-lite has its own quota and keeps answering after the
+    // flagships are exhausted. Skip known-dead models without a request.
+    if ((geminiModelQuotaUntil[model] || 0) > Date.now()) continue;
     if (tried >= 3) break;
     if (Date.now() >= deadline) {
       lastError = new Error("Gemini ran out of time before a model answered.");
@@ -288,7 +292,19 @@ async function callGemini({ system, messages, maxTokens, temperature, timeoutMs 
       continue;
     }
     console.error("AI text error (gemini/" + model + "):", res.status, data?.error?.message || data);
-    if (res.status === 404 || res.status === 429 || res.status === 503) {
+    if (res.status === 429) {
+      // Fast rejection (about a second) — remember the model for the cooldown
+      // window and DON'T count it against the 3-attempt cap. The cap exists to
+      // stop slow hangs from eating the 14s budget; counting quota misses is
+      // what used to stop the walk before the lite models were ever reached.
+      geminiModelQuotaUntil[model] = Date.now() + GEMINI_QUOTA_COOLDOWN_MS;
+      tried -= 1;
+      const e = new Error("Gemini 429");
+      e.status = 429;
+      lastError = e;
+      continue;
+    }
+    if (res.status === 404 || res.status === 503) {
       const e = new Error("Gemini " + res.status);
       e.status = res.status;
       lastError = e;
@@ -415,6 +431,10 @@ function providerRuntime() {
 const GEMINI_QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
 const GEMINI_ERROR_COOLDOWN_MS = 2 * 60 * 1000;
 let geminiBlockedUntil = 0;
+// Per-MODEL quota memory (model -> epoch ms): the flagships and the lite
+// models have separate free-tier buckets, so a 429 on one must not mark the
+// whole provider dead while another model still answers.
+const geminiModelQuotaUntil = Object.create(null);
 
 function geminiCoolingDown() {
   return Date.now() < geminiBlockedUntil;
