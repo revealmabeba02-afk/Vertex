@@ -3155,9 +3155,10 @@ app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
   }
 });
 
-// "Name your price" is handled entirely in the browser now: PayPal.Me takes the
-// amount in the URL, so there is no server checkout to create. The old route
-// here built a one-off payment plan and has been removed.
+// "Name your price" — the PayPal.Me custom top-up — is handled entirely in
+// the browser now: PayPal.Me takes the amount in the URL, so there is no
+// server checkout to create. The old route here built a one-off payment plan
+// and has been removed.
 
 // --- Binance Pay poller ----------------------------------------------------
 // Background job, not tied to any one request: every POLL interval, ask

@@ -96,6 +96,12 @@ const allowedHistorical = new Set([
   "supabase/F19_SECRET_ROTATION.md",
   "supabase/f22_whop_removal.sql",
   "supabase/tests/f23_whop_removal_test.sql",
+  // Migration docs that point at f22_whop_removal.sql by filename.
+  "supabase/PASTE-1-admin-users.sql",
+  "supabase/admin_user_enrichment.sql",
+  // Isolation test/guard: names the WHOP_* env vars it proves are blocked.
+  "scripts/isolation-test.js",
+  "server/isolation.js",
   "scripts/agent-eval.js",
   "scripts/final-security-corrections-check.js",
   "scripts/whop-removal-check.js"
