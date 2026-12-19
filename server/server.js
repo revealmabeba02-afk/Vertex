@@ -1156,6 +1156,16 @@ app.get("/privacy", (req, res) => sendFreshPage(res, "privacy.html"));
 app.get("/terms", (req, res) => sendFreshPage(res, "terms.html"));
 app.get("/update-password", (req, res) => sendFreshPage(res, "update-password.html"));
 app.get("/app", (req, res) => sendFreshPage(res, "app.html"));
+// Vertex's own checkout page: the branded step that sits in front of PayPal
+// (product card, price, what you get, Pay + "I've paid"). PayPal still takes
+// the actual payment — that page cannot be themed — but the buyer now lands
+// on Vertex first instead of a bare PayPal product page. Unknown bundles
+// bounce back to credits rather than rendering a broken page.
+app.get("/pay/:bundle", (req, res) => {
+  const bundle = String(req.params.bundle || "").toLowerCase();
+  if (!ACTIVE_BUNDLE_KEYS.includes(bundle)) return res.redirect("/app#credits");
+  sendFreshPage(res, "pay.html");
+});
 app.get("/status", (req, res) => sendFreshPage(res, "status.html"));
 app.get("/mentorship", (req, res) => sendFreshPage(res, "mentorship.html"));
 app.get("/maintenance", (req, res) => sendFreshPage(res, "maintenance.html"));

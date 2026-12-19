@@ -4264,6 +4264,19 @@
     }
   }
 
+  // Vertex's own checkout page. Login is required first because credits are
+  // added to an account — paying with nowhere to put the scans means the
+  // owner has to match a stranger's payment to an email by hand.
+  async function openVertexCheckout(bundle) {
+    const session = await Auth.getSession();
+    if (!session) {
+      showCreditsStatus("Please log in first.", true);
+      return;
+    }
+    // Same-tab navigation: mobile Safari blocks window.open after an await.
+    location.href = "/pay/" + bundle;
+  }
+
   async function openPaypalPanel(bundle) {
     const info = PAYPAL_BUNDLES[bundle];
     const checkout = paypalCheckoutFor(bundle);
@@ -4514,12 +4527,14 @@
       }
       const link = CHECKOUT_LINKS[bundle];
       if (!link) {
-        // No card link. Use a branded PayPal checkout if one exists, then bank
-        // transfer if its details are configured, then PayPal.Me. Only when
-        // none of those exist do we explain that checkout is not set up yet.
-        if (PAYPAL_CHECKOUT[bundle]) openPaypalPanel(bundle);
+        // No card link. Branded bundles go to Vertex's own checkout page
+        // (/pay/:bundle) — product card, price and "I've paid" in Vertex
+        // branding — then bank transfer if its details are configured, then
+        // PayPal.Me. Only when none of those exist do we explain that
+        // checkout is not set up yet.
+        if (PAYPAL_CHECKOUT[bundle]) openVertexCheckout(bundle);
         else if (BANK_TRANSFER_READY) openBankPanel(bundle);
-        else if (paypalCheckoutFor(bundle)) openPaypalPanel(bundle);
+        else if (paypalCheckoutFor(bundle)) openVertexCheckout(bundle);
         else showCreditsStatus("Checkout isn't configured yet. Please contact support and we'll send a payment link.", true);
         return;
       }
