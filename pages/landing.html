@@ -7,6 +7,12 @@
     if (ref) localStorage.setItem("vertex_ref", ref.trim());
   } catch (e) { /* localStorage unavailable — skip quietly */ }
   try {
+    var src = new URLSearchParams(location.search).get("src");
+    if (src && ["tiktok","instagram","youtube","facebook","direct"].includes(src.trim().toLowerCase())) {
+      localStorage.setItem("vertex_source", src.trim().toLowerCase());
+    }
+  } catch (e) {}
+  try {
     if (localStorage.getItem("vertex-theme") === "light") {
       document.documentElement.setAttribute("data-theme", "light");
     }
@@ -126,14 +132,17 @@
 
   <!-- ============ HERO ============ -->
   <section class="lhero">
-    <div>
+    <div class="lhero__copy">
       <h1 class="lhero__title">Your next trade, <em>already mapped.</em></h1>
       <p class="lhero__lede">Real levels from live prices. Upload a screenshot and get bias, entry, stop and target in seconds.</p>
       <div class="lhero__cta">
         <a class="btn btn--primary btn--lg" href="/signup">Get my first scan — free</a>
-        <a class="btn btn--ghost btn--lg" href="#pricing">See pricing</a>
+        <a class="lhero__link" href="#pricing">See pricing →</a>
       </div>
       <p class="lhero__small">2 free scans daily &middot; no card required</p>
+    </div>
+    <div class="lhero__visual" aria-hidden="true">
+      <img src="/img/vertex-hero-read.png" alt="" width="1000" height="1000" loading="eager" />
     </div>
   </section>
 
@@ -229,6 +238,30 @@
     </ul>
 
     <p class="tiers__note">Each scan uses one credit. Two free scans a day stay free, and every failed scan is refunded automatically.</p>
+
+    <div class="read-includes" aria-label="What a scan gives you">
+      <p class="read-includes__title">What you get</p>
+      <ul class="read-includes__grid">
+        <li><strong>Any chart</strong><span>Forex, Gold, indices. Any timeframe.</span></li>
+        <li><strong>The full plan</strong><span>Bias, structure, entry, stop, targets, invalidation.</span></li>
+        <li><strong>Marked chart</strong><span>Every level drawn on your screenshot.</span></li>
+        <li><strong>Honest read</strong><span>Evidence or "not enough data" — never a forced call.</span></li>
+      </ul>
+      <p class="read-includes__note">10 reads R99 · 20 reads R179 · one-time, no subscription. Technical analysis only, not financial advice.</p>
+      <details class="read-includes__more">
+        <summary>See all details</summary>
+        <ul>
+          <li><strong>Bias &amp; confidence</strong> — bullish, bearish or ranging, Low / Medium / High.</li>
+          <li><strong>Structure &amp; key levels</strong> — trend, swing points, support/resistance, pattern.</li>
+          <li><strong>Entry plan</strong> — the trigger to wait for, the zone and why.</li>
+          <li><strong>Stop &amp; invalidation</strong> — where the stop sits, and the move that proves it wrong.</li>
+          <li><strong>Targets &amp; R:R</strong> — take-profit levels with a risk-to-reward estimate.</li>
+          <li><strong>Smart money</strong> — order blocks, liquidity sweeps, FVGs, BOS / CHoCH when visible.</li>
+          <li><strong>Context</strong> — event risk and what the read could not confirm.</li>
+          <li><strong>Price</strong> — R99 = 10 reads at R9.90 each; R179 = 20 reads at R8.95 each (about 10% less per read). Credits don't expire; a failed read is refunded.</li>
+        </ul>
+      </details>
+    </div>
   </section>
 
   <!-- ============ FAQ ============ -->

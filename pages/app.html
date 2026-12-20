@@ -102,9 +102,9 @@
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 011-1h3M17 3h3a1 1 0 011 1v3M21 17v3a1 1 0 01-1 1h-3M7 21H4a1 1 0 01-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>
     <span>Scan</span>
   </a>
-  <a class="navpill bottom-tabbar__item" href="#watch" data-view="watch" role="tab" aria-selected="false" aria-controls="view-watch">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3l2-6 3 12 3-9 2 3h5"/></svg>
-    <span>Watcher</span>
+  <a class="navpill bottom-tabbar__item" href="#news" data-view="news" role="tab" aria-selected="false" aria-controls="view-news">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+    <span>News</span>
   </a>
   <a class="navpill bottom-tabbar__item" href="#history" data-view="history" role="tab" aria-selected="false" aria-controls="view-history">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 106 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
@@ -115,7 +115,7 @@
     <span>Credits</span>
   </a>
   <!-- Settings lives in the drawer only (one entry, not two). The four tabs
-       here are the daily actions: Scan, Watcher, History, Credits. -->
+       here are the daily actions: Scan, News, History, Credits. -->
 </nav>
 
 <aside class="sidebar" id="sidebar">
@@ -145,15 +145,17 @@
     </a>
   </div>
 
+  <button type="button" class="sidenav__back" id="mobile-nav-close" aria-label="Close menu">← Back</button>
+
   <nav class="sidenav" role="tablist" aria-label="Sections">
     <a class="navpill is-active" href="#scan" data-view="scan" role="tab" aria-selected="true" aria-controls="view-scan" id="tab-scan">Scanner</a>
     <a class="navpill" href="#credits" data-view="credits" role="tab" aria-selected="false" aria-controls="view-credits" id="tab-credits">Credits</a>
     <a class="navpill" href="#history" data-view="history" role="tab" aria-selected="false" aria-controls="view-history" id="tab-history">History</a>
+    <a class="navpill" href="#news" data-view="news" role="tab" aria-selected="false" aria-controls="view-news" id="tab-news">News (NFP)</a>
     <a class="navpill" href="#settings" data-view="settings" role="tab" aria-selected="false" aria-controls="view-settings" id="tab-settings">Settings</a>
     <details class="sidenav__more">
       <summary class="navpill">More</summary>
       <a class="navpill" href="#how" data-view="how" role="tab" aria-selected="false" aria-controls="view-how" id="tab-how">How it works</a>
-      <a class="navpill" href="#watch" data-view="watch" role="tab" aria-selected="false" aria-controls="view-watch" id="tab-watch">Watcher</a>
       <a class="navpill" href="#help" data-view="help" role="tab" aria-selected="false" aria-controls="view-help" id="tab-help">Help</a>
     </details>
   </nav>
@@ -437,6 +439,7 @@
         <div class="chart-wrap__head">
           <span class="chart-wrap__title">Scanned candles — snapshot, not a live feed</span>
           <button type="button" class="chart-wrap__expand" id="res-chart-expand" aria-expanded="false">Expand</button>
+          <button type="button" class="chart-wrap__expand" id="res-chart-fullscreen" aria-pressed="false">Full screen</button>
           <span class="chart-wrap__legend">
             <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--entry"></i>Entry</span>
             <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--sl"></i>Stop</span>
@@ -730,6 +733,30 @@
       One-time payment. No subscription.
     </p>
 
+    <div class="read-includes" aria-label="What a scan gives you">
+      <p class="read-includes__title">What you get</p>
+      <ul class="read-includes__grid">
+        <li><strong>Any chart</strong><span>Forex, Gold, indices. Any timeframe.</span></li>
+        <li><strong>The full plan</strong><span>Bias, structure, entry, stop, targets, invalidation.</span></li>
+        <li><strong>Marked chart</strong><span>Every level drawn on your screenshot.</span></li>
+        <li><strong>Honest read</strong><span>Evidence or "not enough data" — never a forced call.</span></li>
+      </ul>
+      <p class="read-includes__note">10 reads R99 · 20 reads R179 · one-time, no subscription. Technical analysis only, not financial advice.</p>
+      <details class="read-includes__more">
+        <summary>See all details</summary>
+        <ul>
+          <li><strong>Bias &amp; confidence</strong> — bullish, bearish or ranging, Low / Medium / High.</li>
+          <li><strong>Structure &amp; key levels</strong> — trend, swing points, support/resistance, pattern.</li>
+          <li><strong>Entry plan</strong> — the trigger to wait for, the zone and why.</li>
+          <li><strong>Stop &amp; invalidation</strong> — where the stop sits, and the move that proves it wrong.</li>
+          <li><strong>Targets &amp; R:R</strong> — take-profit levels with a risk-to-reward estimate.</li>
+          <li><strong>Smart money</strong> — order blocks, liquidity sweeps, FVGs, BOS / CHoCH when visible.</li>
+          <li><strong>Context</strong> — event risk and what the read could not confirm.</li>
+          <li><strong>Price</strong> — R99 = 10 reads at R9.90 each; R179 = 20 reads at R8.95 each. Credits don't expire; a failed read is refunded.</li>
+        </ul>
+      </details>
+    </div>
+
     <div class="paypal-panel" id="paypal-panel" hidden>
       <div class="paypal-panel__head">
         <p class="paypal-panel__title">Pay with PayPal</p>
@@ -833,14 +860,25 @@
   </section>
 
   <!-- ============ NEWS (own tab) ============ -->
-  <section class="view news is-retired" id="view-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+  <section class="view news" id="view-news" role="tabpanel" aria-labelledby="tab-news" hidden>
     <p class="eyebrow">
       <span class="eyebrow__dot" aria-hidden="true"></span>
       Economic calendar
     </p>
     <h1 class="hero__title">Today's news</h1>
     <p class="news-clock" id="news-clock" aria-live="off">--:--:--</p>
+    <div class="news-toolbar">
+      <span class="news-updated" id="news-updated">Not loaded yet</span>
+      <button type="button" class="news-refresh" id="news-refresh">Refresh</button>
+    </div>
     <p class="hero__lede">Small releases are free and unlimited. Big ones (NFP, CPI, FOMC) are free to see on the calendar — unlocking the actual-vs-forecast read costs one of your 2 free big-event signals this month.</p>
+
+    <div class="news-filters" id="news-filters" role="group" aria-label="Filter news">
+      <button type="button" class="news-filter is-active" data-news-filter="all">All</button>
+      <button type="button" class="news-filter" data-news-filter="big">Big events</button>
+      <button type="button" class="news-filter" data-news-filter="upcoming">Upcoming</button>
+      <button type="button" class="news-filter" data-news-filter="released">Released</button>
+    </div>
 
     <div class="credit-balance-card">
       <div>
@@ -856,6 +894,7 @@
     </div>
 
     <p class="disclaimer-note">Big-event signals are a statistical read (actual vs forecast), not a trade call or guarantee. Not financial advice.</p>
+    <a class="ghost-btn how__back" href="#scan" data-view="scan">← Back to scanner</a>
   </section>
 
   <!-- ============ HELP (own tab) ============ -->

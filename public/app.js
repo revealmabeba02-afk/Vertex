@@ -424,8 +424,13 @@
   const newsRemainingValue = document.getElementById("news-remaining-value");
   const newsStatus = document.getElementById("news-status");
   const newsClock = document.getElementById("news-clock");
+  const newsFilters = document.getElementById("news-filters");
+  const newsUpdated = document.getElementById("news-updated");
+  const newsRefresh = document.getElementById("news-refresh");
   let newsLoaded = false;
   let newsClockTimer = null;
+  let newsFilter = "all";
+  let newsEventsCache = [];
 
   const views = {
     scan: document.getElementById("view-scan"),
@@ -663,6 +668,10 @@
   }
   if (mobileNavBackdrop) {
     mobileNavBackdrop.addEventListener("click", closeMobileNav);
+  }
+  const mobileNavClose = document.getElementById("mobile-nav-close");
+  if (mobileNavClose) {
+    mobileNavClose.addEventListener("click", closeMobileNav);
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeMobileNav();
@@ -2698,6 +2707,83 @@
     });
   }
 
+  // Full screen: the chart takes the whole viewport (works on a phone too,
+  // where the browser's own fullscreen API is often blocked). Escape exits.
+  const chartFullBtn = document.getElementById("res-chart-fullscreen");
+  // The result panel uses backdrop-filter, which makes it a containing block
+  // for position:fixed children - the "full screen" chart would stay trapped
+  // inside it. So while full screen is open the chart lives directly under
+  // <body>, and is put back exactly where it was on exit.
+  let chartHome = null;
+  function setChartFullscreen(open) {
+    if (!chartWrapEl || !chartFullBtn) return;
+    if (open && !chartHome) {
+      chartHome = { parent: chartWrapEl.parentNode, next: chartWrapEl.nextSibling };
+      document.body.appendChild(chartWrapEl);
+    } else if (!open && chartHome) {
+      chartHome.parent.insertBefore(chartWrapEl, chartHome.next);
+      chartHome = null;
+    }
+    chartWrapEl.classList.toggle("is-fullscreen", open);
+    document.body.classList.toggle("chart-fullscreen-open", open);
+    chartFullBtn.textContent = open ? "Exit full screen" : "Full screen";
+    chartFullBtn.setAttribute("aria-pressed", String(open));
+    if (liveChart && typeof liveChart.timeScale === "function") {
+      setTimeout(() => liveChart.timeScale().fitContent(), 50);
+    }
+  }
+  if (chartFullBtn && chartWrapEl) {
+    chartFullBtn.addEventListener("click", () => setChartFullscreen(!chartWrapEl.classList.contains("is-fullscreen")));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && chartWrapEl.classList.contains("is-fullscreen")) setChartFullscreen(false);
+    });
+  }
+
+  // --------------------------------------------------------------
+  // Live refresh: once a chart from our feed is on screen, re-read just
+  // the candles every 60s while the chart is visible. The server throttles
+  // to one feed call per 20s per account, so this stays cheap.
+  // --------------------------------------------------------------
+  let liveChartCtx = null;
+  let liveChartTimer = null;
+
+  function stopLiveChart() {
+    if (liveChartTimer) clearInterval(liveChartTimer);
+    liveChartTimer = null;
+  }
+
+  function startLiveChart() {
+    stopLiveChart();
+    if (!liveChartCtx) return;
+    liveChartTimer = setInterval(async () => {
+      if (document.hidden || !liveChartCtx || !liveCandleSeries) return;
+      const wrap = document.getElementById("res-chart-wrap");
+      if (!wrap || wrap.hidden) return;
+      try {
+        const session = await Auth.getSession();
+        if (!session) return;
+        const q = new URLSearchParams({ pair: liveChartCtx.pair, timeframe: liveChartCtx.timeframe || "" });
+        const r = await fetch("/api/market/candles?" + q.toString(), {
+          headers: { Authorization: "Bearer " + session.access_token },
+          signal: AbortSignal.timeout(30000)
+        });
+        if (!r.ok) return; // 429 = still inside the throttle window, just wait
+        const d = await r.json().catch(() => null);
+        if (!d || !Array.isArray(d.candles) || d.candles.length < 2) return;
+        liveCandleSeries.setData(d.candles);
+        const metaEl = document.getElementById("res-chart-meta");
+        if (metaEl) {
+          const lc = d.candles[d.candles.length - 1] || {};
+          const digits = typeof d.digits === "number" ? d.digits : 2;
+          const f = (n) => (typeof n === "number" ? n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }) : "—");
+          metaEl.textContent = `${d.symbol}${d.timeframe ? " · " + d.timeframe : ""} · Live ${new Date(d.at).toLocaleTimeString()} — O ${f(lc.open)}  H ${f(lc.high)}  L ${f(lc.low)}  C ${f(lc.close)}`;
+        }
+      } catch (_) {
+        // Silent: a failed refresh leaves the last good candles on screen.
+      }
+    }, 60000);
+  }
+
   function priceNum(v) {
     if (typeof v === "number" && Number.isFinite(v)) return v;
     if (typeof v === "string") {
@@ -2727,6 +2813,8 @@
 
     if (!window.LightweightCharts || candles.length < 2) {
       wrap.hidden = true;
+      liveChartCtx = null;
+      stopLiveChart();
       setFallback(
         a.source === "image"
           ? "Live chart unavailable for this scan — the price feed returned no candles for this market."
@@ -2794,6 +2882,17 @@
       const d = typeof a.digits === "number" ? a.digits : 2;
       const f = (n) => (typeof n === "number" ? n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
       metaEl.textContent = `${a.pair_guess || ""}${timeframe ? " · " + timeframe : ""} · ${a.chart_source === "live" ? "Our feed" : "Scanned"} — O ${f(lc.open)}  H ${f(lc.high)}  L ${f(lc.low)}  C ${f(lc.close)}`;
+    }
+
+    // Only a chart built from our own feed can be refreshed live; a scanned
+    // screenshot has no symbol to re-read.
+    liveChartCtx = a.chart_source === "live" && a.pair_guess ? { pair: a.pair_guess, timeframe } : null;
+    startLiveChart();
+
+    // On a phone the chart is the point, so a fresh live chart opens full
+    // screen by itself. Escape or the button brings the plan back.
+    if (liveChartCtx && window.matchMedia("(max-width: 760px)").matches && !chartWrapEl.classList.contains("is-fullscreen")) {
+      setChartFullscreen(true);
     }
 
     // Key levels: label by side of price (Resistance above, Support below).
@@ -4194,7 +4293,7 @@
   // the Credits tab is opened, so the sidebar pill is accurate right away.
   if (Auth.ready) {
     Auth.getSession().then((session) => {
-      if (session) { refreshBalance(); claimStoredReferral(session); }
+      if (session) { refreshBalance(); claimStoredReferral(session); recordStoredSource(session); }
     });
   }
 
@@ -4216,6 +4315,27 @@
       if (res.ok && data.claimed) refreshBalance();
     } catch (_) {
       // Best-effort — not worth bothering the person about.
+    }
+  }
+
+  // A social bio link stashed the source before signup. Save it against the
+  // account once, then forget it. Failure is invisible to the user; the
+  // admin panel simply shows "Direct" until the SQL setup is applied.
+  async function recordStoredSource(session) {
+    let source = null;
+    try { source = localStorage.getItem("vertex_source"); } catch (_) { return; }
+    if (!source) return;
+    try {
+      const res = await fetch("/api/source", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ source })
+      });
+      if (res.ok) {
+        try { localStorage.removeItem("vertex_source"); } catch (_) {}
+      }
+    } catch (_) {
+      // Best-effort — leave it in localStorage so the next login can retry.
     }
   }
 
@@ -4262,19 +4382,6 @@
     } catch (err) {
       showCreditsStatus(err.message || "Card checkout isn't available — use bank transfer below.", true);
     }
-  }
-
-  // Vertex's own checkout page. Login is required first because credits are
-  // added to an account — paying with nowhere to put the scans means the
-  // owner has to match a stranger's payment to an email by hand.
-  async function openVertexCheckout(bundle) {
-    const session = await Auth.getSession();
-    if (!session) {
-      showCreditsStatus("Please log in first.", true);
-      return;
-    }
-    // Same-tab navigation: mobile Safari blocks window.open after an await.
-    location.href = "/pay/" + bundle;
   }
 
   async function openPaypalPanel(bundle) {
@@ -4527,14 +4634,12 @@
       }
       const link = CHECKOUT_LINKS[bundle];
       if (!link) {
-        // No card link. Branded bundles go to Vertex's own checkout page
-        // (/pay/:bundle) — product card, price and "I've paid" in Vertex
-        // branding — then bank transfer if its details are configured, then
-        // PayPal.Me. Only when none of those exist do we explain that
-        // checkout is not set up yet.
-        if (PAYPAL_CHECKOUT[bundle]) openVertexCheckout(bundle);
+        // No card link. Use a branded PayPal checkout if one exists, then bank
+        // transfer if its details are configured, then PayPal.Me. Only when
+        // none of those exist do we explain that checkout is not set up yet.
+        if (PAYPAL_CHECKOUT[bundle]) openPaypalPanel(bundle);
         else if (BANK_TRANSFER_READY) openBankPanel(bundle);
-        else if (paypalCheckoutFor(bundle)) openVertexCheckout(bundle);
+        else if (paypalCheckoutFor(bundle)) openPaypalPanel(bundle);
         else showCreditsStatus("Checkout isn't configured yet. Please contact support and we'll send a payment link.", true);
         return;
       }
@@ -4577,9 +4682,29 @@
     });
   }
 
+  // The clock counts down to the next high-impact event the server actually
+  // returned. It never invents one: with no big event left it says so.
   function startNewsClock() {
     if (!newsClock || newsClockTimer) return;
-    const tick = () => { newsClock.textContent = new Date().toLocaleTimeString(); };
+    const tick = () => {
+      const next = window.__nextBigEvent;
+      const now = new Date();
+      const clock = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (!next || !next.date) {
+        newsClock.textContent = `${clock} - no high-impact event left today`;
+        return;
+      }
+      const ms = new Date(next.date).getTime() - now.getTime();
+      if (!Number.isFinite(ms) || ms <= 0) {
+        newsClock.textContent = `${clock} - ${next.event_name} has released`;
+        return;
+      }
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const name = next.currency ? `${next.currency} ${next.event_name}` : next.event_name;
+      newsClock.textContent = `${clock} - next high-impact: ${name} in ${h}h ${m}m ${s}s`;
+    };
     tick();
     newsClockTimer = setInterval(tick, 1000);
   }
@@ -4644,6 +4769,21 @@
     return tag;
   }
 
+  // "in 2h 10m" or "scheduled 2h ago" - plain arithmetic on the real timestamp,
+  // never a guess about whether it will move the market.
+  function newsRelative(dateStr, released) {
+    if (!dateStr) return "";
+    const t = new Date(dateStr).getTime();
+    if (!Number.isFinite(t)) return "";
+    const diff = t - Date.now();
+    const abs = Math.abs(diff);
+    const h = Math.floor(abs / 3600000);
+    const m = Math.floor((abs % 3600000) / 60000);
+    const span = h ? `${h}h ${m}m` : `${m}m`;
+    if (released) return `released ${span} ago`;
+    return diff >= 0 ? `in ${span}` : `scheduled ${span} ago`;
+  }
+
   function newsEventCard(ev) {
     const card = document.createElement("div");
     card.className = "news-card" + (ev.big ? " news-card--big" : "");
@@ -4668,7 +4808,7 @@
     const meta = document.createElement("p");
     meta.className = "news-card__meta";
     const time = ev.date ? new Date(ev.date).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }) : "";
-    meta.textContent = [ev.currency, ev.country, time].filter(Boolean).join(" · ");
+    meta.textContent = [ev.currency, ev.country, time, newsRelative(ev.date, ev.released)].filter(Boolean).join(" · ");
     card.appendChild(meta);
 
     const stats = document.createElement("div");
@@ -4736,6 +4876,36 @@
   }
   const NEWS_PAID_UNLOCK_CREDITS_LABEL = 2;
 
+  // Re-draws the list from what the server actually sent, applying the
+  // selected filter. No event is ever added or hidden silently: the filter
+  // is visible and the empty message says which one is empty.
+  function renderNewsList() {
+    if (!newsList) return;
+    newsList.querySelectorAll(".news-card").forEach((el) => el.remove());
+    const now = Date.now();
+    let events = newsEventsCache.slice();
+    if (newsFilter === "big") events = events.filter((e) => e.big);
+    else if (newsFilter === "upcoming") events = events.filter((e) => !e.released && e.date && new Date(e.date).getTime() >= now - 60 * 1000);
+    else if (newsFilter === "released") events = events.filter((e) => e.released);
+    events.sort((a, b) => new Date(a.date) - new Date(b.date));
+    if (newsEmpty) newsEmpty.hidden = events.length > 0;
+    events.forEach((ev) => newsList.appendChild(newsEventCard(ev)));
+  }
+
+  if (newsRefresh) {
+    newsRefresh.addEventListener("click", () => loadNewsCalendar(true));
+  }
+
+  if (newsFilters) {
+    newsFilters.querySelectorAll("[data-news-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        newsFilter = btn.getAttribute("data-news-filter") || "all";
+        newsFilters.querySelectorAll("[data-news-filter]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        renderNewsList();
+      });
+    });
+  }
+
   async function loadNewsCalendar(force) {
     if (newsLoaded && !force) return;
     if (!newsList) return;
@@ -4747,13 +4917,14 @@
       if (!res.ok) throw new Error(data?.error || "Could not load today's news.");
       newsLoaded = true;
       if (newsRemainingValue) newsRemainingValue.textContent = typeof data.freeRemaining === "number" ? String(data.freeRemaining) : "—";
-      newsList.querySelectorAll(".news-card").forEach((el) => el.remove());
-      const events = Array.isArray(data.events) ? data.events : [];
-      if (newsEmpty) newsEmpty.hidden = events.length > 0;
-      // Big events first, then by scheduled time.
-      events
-        .sort((a, b) => (b.big - a.big) || new Date(a.date) - new Date(b.date))
-        .forEach((ev) => newsList.appendChild(newsEventCard(ev)));
+      window.__nextBigEvent = data.nextBigEvent || null;
+      if (newsUpdated) {
+        newsUpdated.textContent = data.updatedAt
+          ? `Calendar updated ${new Date(data.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+          : "Calendar loaded";
+      }
+      newsEventsCache = Array.isArray(data.events) ? data.events : [];
+      renderNewsList();
     } catch (err) {
       showNewsStatus(err.message || "Could not load today's news.", true);
     }

@@ -14,6 +14,15 @@
     if (ref) localStorage.setItem("vertex_ref", ref.trim());
   } catch (_) { /* localStorage unavailable (private mode etc.) — skip quietly */ }
 
+  // Acquisition source: remembered here because signup/login have no session
+  // yet. app.js sends it to /api/source once the person is actually in.
+  try {
+    const src = new URLSearchParams(location.search).get("src");
+    if (src && ["tiktok", "instagram", "youtube", "facebook", "direct"].includes(src.trim().toLowerCase())) {
+      localStorage.setItem("vertex_source", src.trim().toLowerCase());
+    }
+  } catch (_) { /* skip quietly */ }
+
   // Show / hide password buttons.
   document.querySelectorAll("[data-toggle]").forEach((btn) => {
     const input = document.getElementById(btn.dataset.toggle);

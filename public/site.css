@@ -164,7 +164,45 @@
   max-width: 54ch;
 }
 
-.lhero__cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.lhero__cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+
+.lhero__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 0 8px;
+  min-height: 44px;
+}
+.lhero__link:hover { color: var(--accent); }
+
+/* Wide screens: statement on the left, the product visual on the right,
+   the way TradingView and eToro lead with one claim and one picture. */
+.lhero__visual { display: none; }
+@media (min-width: 900px) {
+  .lhero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    text-align: left;
+    align-items: center;
+    max-width: 1180px;
+    gap: clamp(32px, 5vw, 72px);
+  }
+  .lhero__lede { margin-left: 0; margin-right: 0; }
+  .lhero__cta { justify-content: flex-start; }
+  .lhero__small { text-align: left; }
+  .lhero__visual { display: block; }
+  .lhero__visual img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+  }
+}
 
 .lhero__small {
   margin: 20px 0 0;
@@ -485,6 +523,20 @@
 .tier__list svg { flex: none; margin-top: 2px; color: var(--accent); }
 
 .tier__cta { margin-top: auto; width: 100%; }
+
+/* Lighter, softer CTA inside the pricing cards: a light glass surface with
+   the gold edge, instead of the heavier dark ghost button. */
+.tier__cta.btn--ghost {
+  background: linear-gradient(180deg, rgba(246, 239, 231, 0.10), rgba(246, 239, 231, 0.035));
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.tier__cta.btn--ghost:hover {
+  background: linear-gradient(180deg, rgba(246, 239, 231, 0.16), rgba(246, 239, 231, 0.06));
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
 .tiers__note {
   margin: 18px 0 0;

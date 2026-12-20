@@ -464,6 +464,11 @@ const SOCIAL_LINKS = {
   facebook: process.env.SOCIAL_LINK_FACEBOOK || "https://www.facebook.com/share/1EGMWwPbXv/"
 };
 const PLATFORM_LABELS = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook" };
+// Acquisition sources stored on a signed-up account. /from/:platform links
+// go in social bios and point back to Vertex, unlike /go/:platform which
+// points out to the real profiles.
+const SOURCE_PLATFORMS = ["tiktok", "instagram", "youtube", "facebook"];
+const SOURCE_LABELS = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", direct: "Direct" };
 
 // Email alerts via Resend (https://resend.com — free tier, no API key means
 // this just silently stops sending emails; logging/redirect still work).
@@ -1156,16 +1161,6 @@ app.get("/privacy", (req, res) => sendFreshPage(res, "privacy.html"));
 app.get("/terms", (req, res) => sendFreshPage(res, "terms.html"));
 app.get("/update-password", (req, res) => sendFreshPage(res, "update-password.html"));
 app.get("/app", (req, res) => sendFreshPage(res, "app.html"));
-// Vertex's own checkout page: the branded step that sits in front of PayPal
-// (product card, price, what you get, Pay + "I've paid"). PayPal still takes
-// the actual payment — that page cannot be themed — but the buyer now lands
-// on Vertex first instead of a bare PayPal product page. Unknown bundles
-// bounce back to credits rather than rendering a broken page.
-app.get("/pay/:bundle", (req, res) => {
-  const bundle = String(req.params.bundle || "").toLowerCase();
-  if (!ACTIVE_BUNDLE_KEYS.includes(bundle)) return res.redirect("/app#credits");
-  sendFreshPage(res, "pay.html");
-});
 app.get("/status", (req, res) => sendFreshPage(res, "status.html"));
 app.get("/mentorship", (req, res) => sendFreshPage(res, "mentorship.html"));
 app.get("/maintenance", (req, res) => sendFreshPage(res, "maintenance.html"));
@@ -1952,6 +1947,24 @@ app.get("/go/:platform", (req, res) => {
   res.redirect(destination);
 });
 
+// Bio links: put /from/tiktok, /from/instagram and /from/youtube in the
+// matching social bios. Logs the visit, then sends the person to Vertex with
+// ?src=platform so the landing page can remember where they came from.
+app.get("/from/:platform", (req, res) => {
+  const platform = String(req.params.platform || "").toLowerCase();
+  if (!SOURCE_PLATFORMS.includes(platform)) return res.redirect("/");
+  if (SUPABASE_READY) {
+    supabaseRpc("log_source_visit", { p_platform: platform }, SUPABASE_ANON_KEY).catch((err) => {
+      console.error("Source visit log failed:", err.message);
+    });
+  }
+  const params = new URLSearchParams();
+  params.set("src", platform);
+  const ref = String(req.query.ref || "").trim();
+  if (ref) params.set("ref", ref);
+  res.redirect("/?" + params.toString());
+});
+
 // Public Supabase settings for the browser, generated from .env so the keys
 // live in one place.
 app.get("/config.js", (req, res) => {
@@ -2300,6 +2313,73 @@ async function fetchChartForWatcher(symbol, timeframe) {
   return data;
 }
 
+// --- Live chart candles -----------------------------------------------------
+// The result chart is a snapshot from scan time. This endpoint lets the
+// browser refresh just the candles (no full analysis) so an open chart keeps
+// moving. Each call is one FXSynapse request, so it is throttled per user and
+// the key never leaves the server.
+const candleFetchTimes = new Map();
+const CANDLE_MIN_INTERVAL_MS = 20000;
+
+app.get("/api/market/candles", requireUser, async (req, res) => {
+  if (!FXSYNAPSE_API_KEY) {
+    return res.status(503).json({ error: "Market data is not configured on this server." });
+  }
+  const pair = String(req.query.pair || "").trim().slice(0, 40);
+  const timeframe = String(req.query.timeframe || "").trim().toUpperCase();
+  const symbol = brokerSymbolFromGuess(pair);
+  // Only real-looking instruments go upstream: 6-12 chars and a known code.
+  if (!/^[A-Z0-9]{6,12}$/.test(symbol) || !["XAU", "XAG", "EUR", "USD", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF", "BTC", "ETH"].some((c) => symbol.includes(c))) {
+    return res.status(400).json({ error: "Unknown market." });
+  }
+  if (!isValidTimeframe(timeframe)) return res.status(400).json({ error: "Unknown timeframe." });
+  const now = Date.now();
+  const last = candleFetchTimes.get(req.user.id) || 0;
+  if (now - last < CANDLE_MIN_INTERVAL_MS) {
+    return res.status(429).json({
+      error: "The chart refreshes every 20 seconds. Give it a moment.",
+      retryInMs: CANDLE_MIN_INTERVAL_MS - (now - last)
+    });
+  }
+  candleFetchTimes.set(req.user.id, now);
+  if (candleFetchTimes.size > 2000) candleFetchTimes.clear();
+  try {
+    const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ symbol, timeframe, top_down: false }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const data = await fxRes.json().catch(() => null);
+    if (!fxRes.ok) {
+      return res.status(502).json({ error: (data && (data.detail || data.error)) || `Market data unavailable (${fxRes.status}).` });
+    }
+    const candles = extractCandles(data);
+    if (!Array.isArray(candles) || candles.length < 2) {
+      return res.status(502).json({ error: "The feed returned no candles for this market." });
+    }
+    res.json({
+      symbol,
+      timeframe,
+      candles,
+      digits: data && typeof data.digits === "number" ? data.digits : null,
+      source: "live",
+      at: new Date().toISOString()
+    });
+  } catch (err) {
+    console.error("Candles error:", err.message);
+    res.status(502).json({ error: "Could not reach the market feed." });
+  }
+});
+
+// High-severity Watchman alerts already sent, so one market move is not
+// emailed on every sweep. In memory on purpose: a restart may resend once,
+// which is better than staying silent.
+const notifiedMarketAlerts = new Set();
+
 const watcher = createWatcher({
   fetchChart: fetchChartForWatcher,
   onTick: (r) => {
@@ -2318,6 +2398,26 @@ const watcher = createWatcher({
         `Sweep: ${r.calls} reads${r.alerts ? " · " + r.alerts + " change" + (r.alerts === 1 ? "" : "s") : " · no changes"}`,
         r.ms
       );
+    }
+    // Before this, Watchman's alerts only landed in the in-memory feed and
+    // nobody was ever told. High-severity changes now go out through the
+    // normal notifier, one message per sweep at most.
+    if (r.alerts) {
+      try {
+        const fresh = (watcher.feed({ limit: 20 }).alerts || [])
+          .filter((a) => a && a.severity === "high" && !notifiedMarketAlerts.has(a.id))
+          .slice(0, 3);
+        fresh.forEach((a) => notifiedMarketAlerts.add(a.id));
+        while (notifiedMarketAlerts.size > 500) {
+          notifiedMarketAlerts.delete(notifiedMarketAlerts.values().next().value);
+        }
+        if (fresh.length) {
+          const text = fresh.map((a) => `${a.symbol} ${a.timeframe}: ${a.title || a.kind}${a.detail ? " — " + a.detail : ""}`).join("\n");
+          notify({ title: `004: ${fresh.length} market alert${fresh.length === 1 ? "" : "s"}`, text });
+        }
+      } catch (err) {
+        console.error("Watchman alert notify failed:", err.message);
+      }
     }
   }
 });
@@ -2804,6 +2904,22 @@ app.post("/api/referral/claim", requireUser, async (req, res) => {
   }
 });
 
+// Remember which social bio sent this account. The browser keeps the source
+// in localStorage until login, then posts it here once. No token is stored
+// anywhere except the Supabase session the user already has.
+app.post("/api/source", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  const source = String(req.body?.source || "").trim().toLowerCase();
+  if (!SOURCE_LABELS[source]) return res.status(400).json({ error: "Unknown source." });
+  try {
+    await supabaseRpc("set_my_source", { p_source: source }, req.user.token);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Source save error:", err.message);
+    res.status(502).json({ error: "Could not save that source right now." });
+  }
+});
+
 app.get("/api/credits/orders", requireUser, async (req, res) => {
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   try {
@@ -3155,10 +3271,9 @@ app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
   }
 });
 
-// "Name your price" — the PayPal.Me custom top-up — is handled entirely in
-// the browser now: PayPal.Me takes the amount in the URL, so there is no
-// server checkout to create. The old route here built a one-off payment plan
-// and has been removed.
+// "Name your price" is handled entirely in the browser now: PayPal.Me takes the
+// amount in the URL, so there is no server checkout to create. The old route
+// here built a one-off payment plan and has been removed.
 
 // --- Binance Pay poller ----------------------------------------------------
 // Background job, not tied to any one request: every POLL interval, ask
@@ -3845,15 +3960,30 @@ function publicNewsEvent(ev) {
   return { ...base, released, actual: null, locked: released };
 }
 
+// Factual wording only. We have no historical study behind the direction, so
+// the note states actual vs forecast and nothing more - no "historically" claim.
 function newsBias(ev) {
   const actual = parseFloat(ev.actual);
   const forecast = parseFloat(ev.forecast);
   if (!Number.isFinite(actual) || !Number.isFinite(forecast)) {
-    return { bias: "unclear", note: "Actual or forecast wasn't a plain number — no automatic read for this one." };
+    return { bias: "unclear", note: "Actual or forecast wasn't a plain number - no automatic read for this one." };
   }
-  if (actual > forecast) return { bias: "bullish", note: `Beat forecast (${ev.actual} vs ${ev.forecast}) — historically a bullish bias for ${ev.currency}.` };
-  if (actual < forecast) return { bias: "bearish", note: `Missed forecast (${ev.actual} vs ${ev.forecast}) — historically a bearish bias for ${ev.currency}.` };
-  return { bias: "neutral", note: `Came in in line with forecast (${ev.actual}) — no strong bias either way.` };
+  if (actual > forecast) return { bias: "bullish", note: `Actual ${ev.actual} came in above forecast ${ev.forecast}. Above-forecast is usually read as strength for ${ev.currency} - a statistical read, not a trade call.` };
+  if (actual < forecast) return { bias: "bearish", note: `Actual ${ev.actual} came in below forecast ${ev.forecast}. Below-forecast is usually read as weakness for ${ev.currency} - a statistical read, not a trade call.` };
+  return { bias: "neutral", note: `Came in exactly in line with forecast (${ev.actual}) - no difference to read.` };
+}
+
+// The next high-impact event still ahead today, so the page can count down
+// instead of guessing. Null when the day has no big event left.
+function nextBigEvent(events) {
+  const now = Date.now();
+  return (
+    (Array.isArray(events) ? events : [])
+      .filter(isBigNewsEvent)
+      .map((ev) => ({ ev, t: new Date(ev.date).getTime() }))
+      .filter((x) => Number.isFinite(x.t) && x.t > now)
+      .sort((a, b) => a.t - b.t)[0] || null
+  );
 }
 
 // Compact, schedule-only context for the image analyst. High-impact events
@@ -3885,7 +4015,14 @@ app.get("/api/news/calendar", requireUser, async (req, res) => {
   try {
     const events = await fetchNewsCalendar();
     const freeRemaining = await supabaseRpc("news_signals_remaining", {}, req.user.token).catch(() => null);
-    res.json({ events: events.map(publicNewsEvent), freeRemaining });
+    const nb = nextBigEvent(events);
+    res.json({
+      events: events.map(publicNewsEvent),
+      freeRemaining,
+      nextBigEvent: nb ? { event_name: nb.ev.event_name, currency: nb.ev.currency, country: nb.ev.country, date: nb.ev.date } : null,
+      updatedAt: newsCalendarCache.ts ? new Date(newsCalendarCache.ts).toISOString() : null,
+      serverTime: new Date().toISOString()
+    });
   } catch (err) {
     console.error("News calendar fetch failed:", err.message);
     res.status(502).json({ error: "Could not reach the news provider right now. Please try again shortly." });
@@ -4238,7 +4375,26 @@ app.get("/api/admin/users", requireUser, async (req, res) => {
       };
     });
 
-    res.json({ users });
+    // Acquisition source per account, and raw visits from each bio link.
+    // Both soft-fail so an unapplied social_source_setup.sql can never take
+    // the whole Users panel down — it just shows "Direct" and no visits.
+    const sources = await supabaseRpc("admin_user_sources", {}, req.user.token).catch((err) => {
+      console.error("Admin user sources RPC failed:", err.message);
+      return [];
+    });
+    const sourceByUser = new Map(
+      (Array.isArray(sources) ? sources : []).map((row) => [String(row.user_id), String(row.source || "direct")])
+    );
+    users = users.map((u) => ({
+      ...u,
+      source: sourceByUser.get(String(u.id)) || "direct"
+    }));
+    const sourceVisits = await supabaseRpc("admin_source_visit_summary", {}, req.user.token).catch((err) => {
+      console.error("Admin source visits RPC failed:", err.message);
+      return [];
+    });
+
+    res.json({ users, source_visits: Array.isArray(sourceVisits) ? sourceVisits : [] });
   } catch (err) {
     console.error("Admin users error:", err.message);
     res.status(502).json({ error: "Could not load users." });
@@ -5926,6 +6082,7 @@ async function autoPostScanVideo(user, analysis) {
 // on its own. Two routes and one timer, and that is deliberate — every extra
 // piece of surface here is something that can act on production.
 const opsAgent = require("./opsAgent");
+const p1 = require("./p1");
 
 app.get("/api/admin/ops/state", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
@@ -6304,9 +6461,30 @@ app.get("/api/admin/agents", requireUser, async (req, res) => {
       { id: "q2", label: "Q2 Assistant", role: "strategy · drafting", online: hasProvider() },
       { id: "q3", label: "Q3 Scan explainer", role: "scan explanations", online: hasProvider() },
       { id: "opencode", label: "OpenCode", role: "live session / AI", online: bridgeOnline || hasProvider() },
-      { id: "support", label: "Support", role: "tickets · drafts", online: true }
+      { id: "support", label: "Support", role: "tickets · drafts", online: true },
+      { id: "p1", label: "P1 Mail", role: "inbox digest · triage", online: p1.isP1Configured() },
+      { id: "follower", label: "Follower", role: "all hunters · follow-ups", online: hasProvider() }
     ]
   });
+});
+
+// P1 inbox hunter. Read-only: it opens Gmail over IMAP, never sends or
+// deletes. The digest is the only thing it produces.
+app.get("/api/admin/p1", requireUser, (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  res.json(p1.status());
+});
+
+app.post("/api/admin/p1/digest", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  try {
+    const digest = await p1.runDigest();
+    res.json(digest);
+  } catch (err) {
+    console.error("P1 digest error:", err.message);
+    if (err.code === "P1_NOT_CONFIGURED") return res.status(503).json({ error: err.message });
+    res.status(502).json({ error: "P1 could not read the inbox: " + err.message });
+  }
 });
 
 app.get("/api/admin/agents/opencode", requireUser, async (req, res) => {
@@ -6377,6 +6555,79 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
   try { supportMessages = await adminReadRpc("admin_list_support_messages_secure", {}, req); } catch { supportMessages = []; }
   if (!Array.isArray(supportMessages)) supportMessages = [];
 
+  // Follower: the one agent that sees every hunter at once and chases what
+  // is unfinished. Read-only by design - it reports and drafts; it never
+  // sends money, mail or messages on its own.
+  if (agent === "follower") {
+    const openSupport = supportMessages.filter((m) => m.status !== "resolved");
+    const p1State = p1.status();
+    const pendingOrders = money && typeof money.pendingOrders === "number" ? money.pendingOrders : null;
+    const marketAlerts = Array.isArray(watcherFeed.alerts) ? watcherFeed.alerts.slice(0, 5) : [];
+    const latestBrief = (growthFeed && Array.isArray(growthFeed.briefs) && growthFeed.briefs[0]) || null;
+
+    const jobs = [];
+    if (pendingOrders) jobs.push(`Approve ${pendingOrders} pending payment${pendingOrders === 1 ? "" : "s"} in Orders`);
+    if (openSupport.length) jobs.push(`Answer ${openSupport.length} open support ticket${openSupport.length === 1 ? "" : "s"}`);
+    if (p1State.configured) jobs.push("Run P1 for today's inbox digest");
+    else jobs.push("Set up P1 (Gmail app password) so the inbox can be read");
+    if (marketAlerts.length) jobs.push(`Review ${marketAlerts.length} recent Watchman market alert${marketAlerts.length === 1 ? "" : "s"}`);
+    if (latestBrief) jobs.push("Latest 002 brief is ready to act on");
+    if (!jobs.length) jobs.push("Nothing is waiting. The money path is the scan packs: share a payment link.");
+
+    const wantsJobs = /(job|follow|what.*(need|do|next)|todo|what now|money|order|ticket|inbox|mail|alert)/i.test(message);
+    if (wantsJobs && !/^(why|how)/i.test(message.trim())) {
+      const lines = ["Follower - what needs you now:"];
+      jobs.forEach((j, i) => lines.push(`${i + 1}. ${j}`));
+      if (money && typeof money.users === "number") {
+        lines.push(`Accounts: ${money.users}${typeof money.paying === "number" ? ` · paying ${money.paying}` : ""}.`);
+      }
+      return safeReply(lines.join("\n"), "facts");
+    }
+
+    const system = `You are Follower, the one agent that combines every hunter inside Vertex: 001 Operator (ops/health/money), 002 Intel (research briefs), 003 Warden (provider fallback), 004 Watchman (market alerts), Q2 Assistant (support drafts), Q3 (scan explainer), Support and P1 Mail (inbox digest).
+You speak directly to King, the owner. Be short, plain, concrete and honest. Use only the live facts given - never invent a number, order, ticket or email.
+You are read-only: you can report, prioritise and draft, but you cannot send mail, send money, restart the service, or change settings. Say so plainly when asked.
+When King asks what to do, give a short ranked list: what makes money first, then what unblocks it. His money comes from scan packs sold through the payment links, so sales, pending payments and follow-ups come before anything cosmetic.
+Address him as King.`;
+    const factsBlock = JSON.stringify({
+      money,
+      openSupport: openSupport.slice(0, 6).map((m) => ({ email: m.email, subject: m.subject, status: m.status, created_at: m.created_at })),
+      supportTotal: supportMessages.length,
+      p1: { configured: p1State.configured, account: p1State.account, lastDigestAt: p1State.lastDigestAt },
+      watcher: { watching: watcherFeed.watching, lastTickAt: watcherFeed.lastTickAt, lastError: watcherFeed.lastError, alerts: marketAlerts.map((a) => ({ at: a.at, symbol: a.symbol, title: a.title })) },
+      growth: { latestBrief: latestBrief ? { at: latestBrief.at, kind: latestBrief.kind, text: String(latestBrief.text || "").slice(0, 600) } : null },
+      providers,
+      jobs
+    }, null, 1).slice(0, 9000);
+    try {
+      const out = await generateText({ system: system + "\n\nLive facts:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 700, temperature: 0.4, timeoutMs: 30000 });
+      return safeReply(out.text, "follower-ai");
+    } catch (err) {
+      return safeReply("Follower could not answer right now. What needs you:\n" + jobs.map((j, i) => `${i + 1}. ${j}`).join("\n"), "fallback", err.message);
+    }
+  }
+
+  // P1 Mail: answers from its own state, and only touches Gmail when the
+  // owner actually asks for a digest.
+  if (agent === "p1") {
+    const p1State = p1.status();
+    if (!p1State.configured) {
+      return safeReply("P1 is not connected yet. Add GMAIL_USER and GMAIL_APP_PASSWORD to server/.env, then ask me again.", "facts");
+    }
+    if (/\b(run|read|check|digest|inbox|mail|email)\b/i.test(message)) {
+      try {
+        const d = await p1.runDigest();
+        const lines = [`P1 digest for ${d.account} (${d.total} messages, ${d.unread} unread):`, d.summary];
+        (d.needsReply || []).forEach((m) => lines.push(`Reply: ${m.from} - ${m.subject}${m.why ? " (" + m.why + ")" : ""}`));
+        (d.unsubscribe || []).forEach((m) => lines.push(`Unsubscribe: ${m.sender} (${m.count})`));
+        return safeReply(lines.join("\n"), "facts");
+      } catch (err) {
+        return safeReply("P1 could not read the inbox: " + err.message, "error");
+      }
+    }
+    return safeReply(`P1 is connected as ${p1State.account}, reading the last ${p1State.lookbackDays} days. Ask me to run a digest.`, "facts");
+  }
+
   // OpenCode: live session bridge when online, otherwise the OpenCode Go model.
   if (agent === "opencode") {
     const bridgeOnline = Boolean(OPENCODE_BRIDGE_SECRET) && (Date.now() - opencodeBridgeLastSeen < 25000);
@@ -6392,7 +6643,7 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
     const system = `You are OpenCode, the owner's AI coding and strategy partner for Vertex Chart Scanner. You talk directly with King from the admin panel. You can advise on code, product, growth and strategy, and read the live facts below. You CANNOT edit files, deploy, or change production from this chat; tell King to run those through the build session. Be concise, plain, honest about what you don't know. Address him as King or boss.`;
     const factsBlock = JSON.stringify({ money, providers, runtime, watcher: { lastTickAt: watcherFeed.lastTickAt, watching: watcherFeed.watching, lastError: watcherFeed.lastError }, recentScans }, null, 1).slice(0, 8000);
     try {
-      const out = await generateText({ system: system + "\\n\\nLive facts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 600, temperature: 0.5, timeoutMs: 25000 });
+      const out = await generateText({ system: system + "\n\nLive facts:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 600, temperature: 0.5, timeoutMs: 25000 });
       return safeReply(out.text, "opencode-ai", bridgeOnline ? null : "Live session bridge offline - answered by the OpenCode model.");
     } catch (err) {
       return res.json({ reply: "OpenCode could not answer: " + (err.message || "unknown"), agent, source: "error" });
@@ -6424,12 +6675,12 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
         lines.push(`${r.key}: ${r.bias || "?"}${r.hasPlan ? " · has plan" : ""}${r.side ? " " + r.side : ""}${r.confidence != null ? " (" + r.confidence + "%)" : ""}`);
       });
       if (!wf.symbolsState || !wf.symbolsState.length) lines.push("No pairs in the watch list yet.");
-      return safeReply(lines.join("\\n"), "facts");
+      return safeReply(lines.join("\n"), "facts");
     }
     const system = `You are 004 Watchman, Vertex's deterministic market watcher. You re-read the owner's pair list every 30 minutes during market hours, diff bias and levels, and alert on changes. No AI in the watch loop. Answer from the watcher feed below. Short, plain, honest.`;
     const factsBlock = JSON.stringify(wf, null, 1).slice(0, 6000);
     try {
-      const out = await generateText({ system: system + "\\n\\nWatcher feed:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
+      const out = await generateText({ system: system + "\n\nWatcher feed:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "004 could not answer: " + (err.message || "unknown"), agent, source: "error" });
@@ -6442,7 +6693,7 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
     const lower = message.toLowerCase();
     if (/brief|intel|latest|last|today|research/.test(lower) && briefs.length) {
       const b = briefs[0];
-      return safeReply(`Latest 002 brief (${b.at || "recent"}, ${b.kind || "brief"}):\\n${String(b.text || "").slice(0, 1200)}`, "facts");
+      return safeReply(`Latest 002 brief (${b.at || "recent"}, ${b.kind || "brief"}):\n${String(b.text || "").slice(0, 1200)}`, "facts");
     }
     if (/brief|intel|latest|last/.test(lower)) {
       return safeReply("No 002 brief in memory since this process started. Scheduled briefs run at 09:00 UTC if DAILY_REACH_ENABLED is on. Run one manually from the 002 panel.", "facts");
@@ -6450,7 +6701,7 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
     const system = `You are 002 Intel, Vertex's daily research and growth agent. You write one research brief per day from the market watcher feed and Google Search grounding. You can discuss the latest briefs, the market, and growth ideas. Short, plain, honest. Address him as King.`;
     const factsBlock = JSON.stringify({ growth: growthFeed, watcher: { lastTickAt: watcherFeed.lastTickAt, watching: watcherFeed.watching, symbols: (watcherFeed.symbolsState || []).slice(0, 8) }, money, recentScans }, null, 1).slice(0, 8000);
     try {
-      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.5, timeoutMs: 25000 });
+      const out = await generateText({ system: system + "\n\nFacts:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.5, timeoutMs: 25000 });
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "002 could not answer: " + (err.message || "unknown"), agent, source: "error" });
@@ -6467,12 +6718,12 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
       lines.push("Last good provider: " + (runtime.lastGoodProvider || "none yet"));
       if (runtime.geminiCooldown && runtime.geminiCooldown.active) lines.push("Gemini cooldown: " + runtime.geminiCooldown.secondsLeft + "s left.");
       lines.push("Usage since restart: " + JSON.stringify(usage));
-      return safeReply(lines.join("\\n"), "facts");
+      return safeReply(lines.join("\n"), "facts");
     }
     const system = `You are 003 Warden, the backup text brain for Vertex (Groq). You take over when earlier providers fail, but you can talk now. Report provider truth from the facts; never invent quotas. Short, plain.`;
     const factsBlock = JSON.stringify({ providers, runtime, usage }, null, 1).slice(0, 4000);
     try {
-      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
+      const out = await generateText({ system: system + "\n\nFacts:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "003 could not answer: " + (err.message || "unknown"), agent, source: "error" });
@@ -6499,7 +6750,7 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
       };
       const { generateText: gt } = require("./aiText");
       const Q2_CHAT_SYSTEM_PROMPT = "You are Q2, Vertex's admin assistant. You see live numbers (users, support, feedback). Talk with King. Short, plain, honest. You cannot change settings or deploy.";
-      const out = await gt({ system: Q2_CHAT_SYSTEM_PROMPT + "\\n\\nCurrent live snapshot: " + JSON.stringify(snapshot), messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.6, timeoutMs: 25000 });
+      const out = await gt({ system: Q2_CHAT_SYSTEM_PROMPT + "\n\nCurrent live snapshot: " + JSON.stringify(snapshot), messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.6, timeoutMs: 25000 });
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "Q2 could not answer: " + (err.message || "unknown"), agent, source: "error" });
@@ -6511,7 +6762,7 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
     const system = `You are Q3, Vertex's scan explainer. You explain ONE scan result at a time and never give trade advice. In admin chat you can explain the latest scans or how scan explanations work. Short, plain.`;
     const factsBlock = JSON.stringify({ recentScans, q3Enabled: q3FeatureEnabled }, null, 1).slice(0, 6000);
     try {
-      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
+      const out = await generateText({ system: system + "\n\nFacts:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 400, temperature: 0.4, timeoutMs: 20000 });
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "Q3 could not answer: " + (err.message || "unknown"), agent, source: "error" });
@@ -6551,12 +6802,12 @@ app.post("/api/admin/agents/chat", requireUser, async (req, res) => {
         lines.push(`#${m.id} ${m.email || "?"} (${m.status}) — ${String(m.message || "").slice(0, 160)}`);
       });
       if (!open.length) lines.push("No open tickets.");
-      return safeReply(lines.join("\\n"), "facts");
+      return safeReply(lines.join("\n"), "facts");
     }
     const system = `You are Support, Vertex's support inbox agent. You read real support tickets, summarise issues, and draft replies for King to approve. You CANNOT send messages. Never invent tickets. Short, plain.`;
     const factsBlock = JSON.stringify({ openTickets: open.slice(0, 8), total: supportMessages.length }, null, 1).slice(0, 6000);
     try {
-      const out = await generateText({ system: system + "\\n\\nFacts:\\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.5, timeoutMs: 20000 });
+      const out = await generateText({ system: system + "\n\nFacts:\n" + factsBlock, messages: [...priorTurns, { role: "user", content: message }], maxTokens: 500, temperature: 0.5, timeoutMs: 20000 });
       return safeReply(out.text, "model");
     } catch (err) {
       return res.json({ reply: "Support could not answer: " + (err.message || "unknown"), agent, source: "error" });

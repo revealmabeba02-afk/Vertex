@@ -1304,12 +1304,60 @@
     .q2-chat-log { min-height: 150px; max-height: 42vh; }
     .q2-card__head { flex-direction: column; align-items: stretch; gap: 12px; }
     .q2-card__head .btn { width: 100%; white-space: normal; }
+
+    /* Users table: on a phone each row becomes its own card, so nothing
+       runs off the screen and no column is hidden. */
+    .command-main .users-table-wrap { overflow-x: visible; }
+    .command-main .users-table { display: block; width: 100%; font-size: 14px; }
+    .command-main .users-table thead { display: none; }
+    .command-main .users-table tbody { display: block; }
+    .command-main .users-table tbody tr {
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .command-main .users-table td {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      width: 100%;
+      padding: 5px 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: right;
+    }
+    .command-main .users-table td::before {
+      content: attr(data-label);
+      flex: none;
+      color: var(--text-faint);
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: left;
+    }
+    .command-main .users-table td[data-label="#"] { display: none; }
+    .command-main .users-table td[data-label="Name"] {
+      font-size: 15.5px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-soft);
+      margin-bottom: 4px;
+    }
+    /* Filters and buttons go full width instead of squeezing side by side. */
+    .command-main .users-card input.input,
+    .command-main .users-card select.input,
+    .command-main .users-card .btn { flex: 1 1 100% !important; width: 100%; }
   }
 </style>
 <style>
   /* Admin is a black console: pure black background, near-black panels. */
   :root { --bg: #000000; --panel: #0d1320; --panel-alt: #131a2a; --accent: #4FE3A0; --action: #4FE3A0; --accent2: #4FE3A0; --border: #1a2636; --border-soft: #111827; --text-dim: #9fb3a8; }
-  html, body, .command-shell, .command-main { background: #000000 !important; }
+  html, body { background: #04060a !important; }
+  .command-shell, .command-main { background: transparent !important; }
 </style>
 </head>
 <body>
@@ -1501,8 +1549,13 @@
       <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Would explain a single scan result only.</span></div>
       <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-q3">—</span></div>
       <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Feature flag off · no trade calls, sizing or advice</span></div></div>
+    <div class="cc-hunter"><div class="cc-hunter__head"><div class="cc-hunter__avatar">P1</div><div><div class="cc-hunter__name">Mail</div><div class="cc-hunter__role">inbox digest · triage</div></div></div>
+      <div class="cc-fact"><span class="cc-fact__k">Status</span><span class="cc-fact__v" id="hs-p1">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Capability</span><span class="cc-fact__v">Reads the Gmail inbox, writes a digest, flags junk and unsubscribe targets.</span></div>
+      <div class="cc-fact"><span class="cc-fact__k">Last activity</span><span class="cc-fact__v" id="hl-p1">—</span></div>
+      <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Read-only IMAP · cannot send or delete · needs Gmail app password</span></div></div>
   </div>
-  <div class="cc-inline-actions"><a class="cc-sublink" href="#agentchat" data-panel-link="agentchat">Open agent chat</a><a class="cc-sublink" href="#q2chat" data-panel-link="q2chat">Talk to Q2</a><a class="cc-sublink" href="#watcher" data-panel-link="watcher">Watcher controls</a><a class="cc-sublink" href="#reach" data-panel-link="reach">002 daily intel</a><a class="cc-sublink" href="#growth" data-panel-link="growth">Growth agent</a><a class="cc-sublink" href="#ai" data-panel-link="ai">Q2 / Q3 insight</a></div>
+  <div class="cc-inline-actions"><a class="cc-sublink" href="#p1" data-panel-link="p1">P1 inbox digest</a><a class="cc-sublink" href="#agentchat" data-panel-link="agentchat">Open agent chat</a><a class="cc-sublink" href="#q2chat" data-panel-link="q2chat">Talk to Q2</a><a class="cc-sublink" href="#watcher" data-panel-link="watcher">Watcher controls</a><a class="cc-sublink" href="#reach" data-panel-link="reach">002 daily intel</a><a class="cc-sublink" href="#growth" data-panel-link="growth">Growth agent</a><a class="cc-sublink" href="#ai" data-panel-link="ai">Q2 / Q3 insight</a></div>
 </div>
 
 <div class="command-panel" data-panel="s-approvals">
@@ -1592,6 +1645,22 @@
   </div>
   <div class="cc-card" style="margin-top:16px;"><div class="cc-card__head"><div class="cc-card__title">Locked by policy</div></div><div class="cc-list"><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Q2 auto-send</div><div class="cc-row__meta">Drafts are private suggestions; owner review required.</div></div><span class="cc-pill cc-pill--info">off</span></div><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Q3 scan explainer</div><div class="cc-row__meta">Feature flag disabled until ownership, quota and rate limits are approved.</div></div><span class="cc-pill cc-pill--info">off</span></div><div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Ops auto-restart</div><div class="cc-row__meta">Manual approval only; restart cap 2 per hour.</div></div><span class="cc-pill cc-pill--info">off</span></div></div></div>
   <div class="cc-inline-actions"><a class="cc-sublink cc-sublink--accent" href="#health" data-panel-link="health">Health &amp; maintenance</a><a class="cc-sublink" href="#audit" data-panel-link="audit">Audit log</a></div>
+</div>
+
+<div class="command-panel" data-panel="p1">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">P1 Mail</div>
+    <h1 class="cc-title">Your inbox, read for you</h1>
+    <p class="cc-sub">P1 opens your Gmail read-only, groups what is there, and writes a short digest: what matters, what needs a reply, and who to unsubscribe from. It never sends or deletes mail.</p>
+  </div>
+  <div class="cc-card">
+    <div class="cc-card__head">
+      <div class="cc-card__title">Inbox digest</div>
+      <button type="button" class="btn btn--primary" id="p1-run-btn">Run P1</button>
+    </div>
+    <p class="cc-sub" id="p1-status">Checking P1…</p>
+    <div id="p1-output" class="cc-list"><div class="cc-empty">No digest yet. Press Run P1.</div></div>
+  </div>
 </div>
 
 <div class="command-panel" data-panel="q2chat">
@@ -1812,11 +1881,11 @@
 </div>
 
 <div class="command-panel" data-panel="agentchat">
-  <div class="q2-chat-card">
-    <div class="q2-chat-card__title">Agents — one box</div>
-    <p class="q2-card__desc" style="margin:8px 0 14px;">Pick who answers. All eight hunters can talk now.</p>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-      <select id="agent-pick" class="input" style="flex:0 1 260px;margin:0;">
+  <div class="ai-chat" id="agent-chat">
+    <div class="ai-chat__head">
+      <div class="ai-chat__title"><span class="ai-chat__mark" aria-hidden="true">V</span><span>Agents</span></div>
+      <select id="agent-pick" class="ai-chat__pick" aria-label="Choose an agent">
+        <option value="follower">Follower - all hunters, one view</option>
         <option value="001">001 - operator</option>
         <option value="002">002 - intel</option>
         <option value="003">003 - warden</option>
@@ -1826,14 +1895,28 @@
         <option value="q4">Q4 - free AI swarm</option>
         <option value="opencode">OpenCode - live session</option>
         <option value="support">Support - inbox</option>
+        <option value="p1">P1 - mail digest</option>
       </select>
     </div>
-    <div id="agent-log" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <input id="agent-input" class="input" placeholder="Ask 001 or Q2 anything…" style="flex:1 1 260px;margin:0;">
-      <button type="button" id="agent-send" class="scan-btn" style="padding:12px 20px;">Send</button>
+    <div id="agent-log" class="ai-chat__log">
+      <div class="ai-chat__empty" id="agent-empty">
+        <div class="ai-chat__empty-mark" aria-hidden="true">V</div>
+        <p class="ai-chat__empty-title">Ask anything</p>
+        <p class="ai-chat__empty-sub">Follower sees every hunter at once: mail, market, money and support.</p>
+        <div class="ai-chat__chips">
+          <button type="button" data-agent-suggest="What needs me right now?">What needs me?</button>
+          <button type="button" data-agent-suggest="Where is the money?">Where is the money?</button>
+          <button type="button" data-agent-suggest="Any market alerts?">Market alerts</button>
+        </div>
+      </div>
     </div>
-    <p id="agent-status" class="admin-status" style="margin-top:10px;"></p>
+    <div class="ai-chat__composer">
+      <textarea id="agent-input" rows="1" placeholder="Message Follower…" aria-label="Message"></textarea>
+      <button type="button" id="agent-send" class="ai-chat__send" aria-label="Send">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+      </button>
+    </div>
+    <p id="agent-status" class="admin-status" style="margin:10px 18px 14px;"></p>
   </div>
 
   <div class="q2-chat-card" id="sec-q4" style="margin-top:14px;">
@@ -2051,6 +2134,11 @@
       <div class="cc-card cc-stat"><div class="cc-stat__label">Total users</div><div class="cc-stat__value" id="cc-users-total">—</div><div class="cc-stat__hint">Every signed-up account.</div></div>
       <div class="cc-card cc-stat"><div class="cc-stat__label">Paying users</div><div class="cc-stat__value" id="cc-users-paying">—</div><div class="cc-stat__hint">Accounts with at least one paid order.</div></div>
     </div>
+    <div class="cc-grid cc-grid--3" style="margin-bottom:14px;">
+      <div class="cc-card cc-stat"><div class="cc-stat__label">TikTok</div><div class="cc-stat__value" id="cc-source-tiktok">—</div><div class="cc-stat__hint" id="cc-source-tiktok-hint">bio visits · 0 users</div></div>
+      <div class="cc-card cc-stat"><div class="cc-stat__label">Instagram</div><div class="cc-stat__value" id="cc-source-instagram">—</div><div class="cc-stat__hint" id="cc-source-instagram-hint">bio visits · 0 users</div></div>
+      <div class="cc-card cc-stat"><div class="cc-stat__label">YouTube</div><div class="cc-stat__value" id="cc-source-youtube">—</div><div class="cc-stat__hint" id="cc-source-youtube-hint">bio visits · 0 users</div></div>
+    </div>
     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
       <input type="text" id="users-filter" class="input" placeholder="Filter by name or email…" style="flex: 1 1 220px; margin-bottom: 0;">
       <select id="users-activity-filter" class="input" style="flex: 0 1 200px; margin-bottom: 0;">
@@ -2060,6 +2148,14 @@
         <option value="90">Inactive 90+ days</option>
         <option value="never">Never signed in</option>
       </select>
+      <select id="users-source-filter" class="input" style="flex: 0 1 170px; margin-bottom: 0;" aria-label="Filter users by source">
+        <option value="">All sources</option>
+        <option value="tiktok">TikTok</option>
+        <option value="instagram">Instagram</option>
+        <option value="youtube">YouTube</option>
+        <option value="facebook">Facebook</option>
+        <option value="direct">Direct</option>
+      </select>
       <select id="users-sort" class="input" style="flex: 0 1 190px; margin-bottom: 0;" aria-label="Sort users">
         <option value="">Default order</option>
         <option value="newest">Newest first</option>
@@ -2068,27 +2164,21 @@
         <option value="inactive">Least recently active</option>
       </select>
       <button type="button" id="users-export-btn" class="btn btn--ghost" style="flex: 0 0 auto;">Export CSV</button>
-      <button type="button" id="users-test-btn" class="btn btn--ghost" style="flex: 0 0 auto;">Test API</button>
-    </div>
-    <div class="all-emails" id="users-all-emails">
-      <div class="all-emails__head">
-        <span class="all-emails__title">All emails <span id="users-email-count"></span></span>
-        <button type="button" id="users-copy-emails" class="btn btn--ghost" style="padding: 4px 10px; font-size: 12px;">Copy all emails</button>
-      </div>
-      <pre class="all-emails__list" id="users-email-list">Loading…</pre>
     </div>
     <div class="users-table-wrap">
       <table class="users-table" id="users-table" hidden>
         <thead>
           <tr>
+            <th>#</th>
             <th>Name</th>
             <th>Email</th>
+            <th>Source</th>
             <th>Joined</th>
             <th>Last active</th>
             <th>Image</th>
             <th>Paid</th>
             <th>Credits</th>
-            <th>Status</th>
+            <th>Ended</th>
           </tr>
         </thead>
         <tbody id="users-tbody"></tbody>
@@ -2356,6 +2446,11 @@
         const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
         filtered = filtered.filter((u) => !u.last_sign_in_at || new Date(u.last_sign_in_at).getTime() < cutoff);
       }
+      const sourceFilter = document.getElementById("users-source-filter");
+      const sourceQ = sourceFilter ? sourceFilter.value : "";
+      if (sourceQ) {
+        filtered = filtered.filter((u) => String(u.source || "direct").toLowerCase() === sourceQ);
+      }
       const sortSel = document.getElementById("users-sort");
       const sortQ = sortSel ? sortSel.value : "";
       if (sortQ) {
@@ -2370,13 +2465,6 @@
       }
       window.__usersFilteredForExport = filtered;
 
-      // Every user's full email, listed at once above the table.
-      const emailListEl = document.getElementById("users-email-list");
-      const emailCountEl = document.getElementById("users-email-count");
-      const emails = filtered.map((u) => String(u.email || "").trim()).filter(Boolean);
-      if (emailListEl) emailListEl.textContent = emails.length ? emails.join("\n") : "No emails yet.";
-      if (emailCountEl) emailCountEl.textContent = emails.length ? "(" + emails.length + ")" : "";
-
       if (users.length === 0) {
         emptyEl.textContent = "No users yet.";
         emptyEl.hidden = false;
@@ -2390,21 +2478,32 @@
         return;
       }
       tbodyEl.innerHTML = "";
-      filtered.forEach((u) => {
+      filtered.forEach((u, idx) => {
         const tr = document.createElement("tr");
         const paidLabel =
           u.paid_usd && u.paid_usd > 0
             ? `$${Number(u.paid_usd).toFixed(2)} (${u.paid_scans} scans)`
             : "—";
+        const sourceKey = String(u.source || "direct").toLowerCase();
+        const sourceLabel = ({ tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", direct: "Direct" })[sourceKey] || "Direct";
+        const endedLabel = u.banned
+          ? '<span class="cc-pill cc-pill--bad">Banned</span>'
+          : u.paid_usd > 0
+            ? '<span class="cc-pill cc-pill--ok">Paid</span>'
+            : u.last_sign_in_at
+              ? '<span class="cc-pill cc-pill--info">Active</span>'
+              : '<span class="cc-pill cc-pill--muted">Signed up</span>';
         tr.innerHTML = `
-          <td class="users-table__name">${u.full_name ? escapeHtml(u.full_name) : "—"}</td>
-          <td>${escapeHtml(displayEmail(u.email))}</td>
-          <td>${fmtDate(u.created_at)}</td>
-          <td>${fmtDate(u.last_sign_in_at)}</td>
-          <td class="users-table__paid">${u.image_scans === null || u.image_scans === undefined ? "—" : escapeHtml(String(u.image_scans))}</td>
-          <td class="users-table__paid">${escapeHtml(paidLabel)}</td>
-          <td class="users-table__paid">${u.balance === null || u.balance === undefined ? "—" : escapeHtml(String(u.balance))}</td>
-          <td>${u.banned ? '<span class="cc-pill cc-pill--bad">Banned</span>' : '<span class="cc-pill cc-pill--ok">Active</span>'}</td>
+          <td class="users-table__paid" data-label="#">${idx + 1}</td>
+          <td class="users-table__name" data-label="Name">${u.full_name ? escapeHtml(u.full_name) : "—"}</td>
+          <td data-label="Email">${escapeHtml(displayEmail(u.email))}</td>
+          <td data-label="Source">${escapeHtml(sourceLabel)}</td>
+          <td data-label="Joined">${fmtDate(u.created_at)}</td>
+          <td data-label="Last active">${fmtDate(u.last_sign_in_at)}</td>
+          <td class="users-table__paid" data-label="Image">${u.image_scans === null || u.image_scans === undefined ? "—" : escapeHtml(String(u.image_scans))}</td>
+          <td class="users-table__paid" data-label="Paid">${escapeHtml(paidLabel)}</td>
+          <td class="users-table__paid" data-label="Credits">${u.balance === null || u.balance === undefined ? "—" : escapeHtml(String(u.balance))}</td>
+          <td data-label="Ended">${endedLabel}</td>
         `;
         const statusCell = tr.lastElementChild;
         const banBtn = document.createElement("button");
@@ -2451,80 +2550,37 @@
       emptyEl.hidden = true;
     }
 
+    // Bio-link visits and signed-up users per platform, straight from the
+    // same payload that fills the table.
+    function renderSourceTotals() {
+      const users = window.__usersCache || [];
+      const visits = window.__sourceVisitsCache || [];
+      ["tiktok", "instagram", "youtube"].forEach((key) => {
+        const row = visits.find((v) => String(v.platform || "").toLowerCase() === key);
+        const total = Number(row && row.total ? row.total : 0);
+        const count = users.filter((u) => String(u.source || "direct").toLowerCase() === key).length;
+        const valueEl = document.getElementById("cc-source-" + key);
+        const hintEl = document.getElementById("cc-source-" + key + "-hint");
+        if (valueEl) valueEl.textContent = String(total);
+        if (hintEl) hintEl.textContent = "bio visits · " + count + " user" + (count === 1 ? "" : "s");
+      });
+    }
+
     const usersFilterInput = document.getElementById("users-filter");
     if (usersFilterInput) usersFilterInput.addEventListener("input", renderUsersTable);
     const usersActivityFilter = document.getElementById("users-activity-filter");
     if (usersActivityFilter) usersActivityFilter.addEventListener("change", renderUsersTable);
+    const usersSourceFilter = document.getElementById("users-source-filter");
+    if (usersSourceFilter) usersSourceFilter.addEventListener("change", renderUsersTable);
     const usersSortSelect = document.getElementById("users-sort");
     if (usersSortSelect) usersSortSelect.addEventListener("change", renderUsersTable);
-
-    // One-click diagnosis for the Users panel: calls the same endpoint the
-    // table uses and prints the raw answer, so "empty table" stops being a
-    // guessing game between the database, the API and the browser.
-    const usersTestBtn = document.getElementById("users-test-btn");
-    if (usersTestBtn) {
-      usersTestBtn.addEventListener("click", async () => {
-        const out = document.getElementById("users-empty");
-        const show = (t) => {
-          if (!out) return;
-          out.hidden = false;
-          out.textContent = t;
-        };
-        show("Testing…");
-        try {
-          const s = await Auth.getSession();
-          if (!s) return show("No login session in this browser — sign in at /login first.");
-          const r = await fetch("/api/admin/users", {
-            headers: { Authorization: "Bearer " + s.access_token },
-            signal: AbortSignal.timeout(20000)
-          });
-          const raw = await r.text();
-          let parsed = null;
-          try { parsed = JSON.parse(raw); } catch {}
-          if (!r.ok) {
-            return show("HTTP " + r.status + " · " + (parsed && (parsed.error || parsed.message) ? (parsed.error || parsed.message) : raw.slice(0, 160)));
-          }
-          const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.users) ? parsed.users : null;
-          if (!list) return show("HTTP " + r.status + " · unexpected shape: " + raw.slice(0, 160));
-          if (list.length === 0) {
-            return show("HTTP " + r.status + " · 0 users returned. The database function admin_list_users() returned nothing — run the SQL in Supabase.");
-          }
-          // Populate the table too, so pressing Test is also a fix.
-          try {
-            window.__usersCache = list;
-            renderUsersTable();
-            if (out) out.hidden = true;
-          } catch {}
-          return show("HTTP " + r.status + " · " + list.length + " users · first: " + (list[0].email || "(no email)"));
-        } catch (err) {
-          show("Request failed: " + (err && err.message ? err.message : String(err)));
-        }
-      });
-    }
-
-    const usersCopyEmailsBtn = document.getElementById("users-copy-emails");
-    if (usersCopyEmailsBtn) {
-      usersCopyEmailsBtn.addEventListener("click", async () => {
-        const rows = window.__usersFilteredForExport || window.__usersCache || [];
-        const emails = rows.map((u) => String(u.email || "").trim()).filter(Boolean);
-        if (!emails.length) return;
-        const original = "Copy all emails";
-        try {
-          await navigator.clipboard.writeText(emails.join(", "));
-          usersCopyEmailsBtn.textContent = "Copied " + emails.length;
-        } catch {
-          usersCopyEmailsBtn.textContent = "Copy failed";
-        }
-        setTimeout(() => { usersCopyEmailsBtn.textContent = original; }, 1600);
-      });
-    }
 
     const usersExportBtn = document.getElementById("users-export-btn");
     if (usersExportBtn) {
       usersExportBtn.addEventListener("click", () => {
         const rows = window.__usersFilteredForExport || window.__usersCache || [];
         if (rows.length === 0) return;
-        const headers = ["full_name", "email", "created_at", "last_sign_in_at", "paid_usd", "paid_scans"];
+        const headers = ["full_name", "email", "source", "created_at", "last_sign_in_at", "paid_usd", "paid_scans"];
         const csvEscape = (v) => {
           const s = v === null || v === undefined ? "" : String(v);
           return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -2541,6 +2597,75 @@
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       });
+    }
+
+    // P1 inbox hunter: status on open, digest on demand. Read-only.
+    const p1RunBtn = document.getElementById("p1-run-btn");
+    const p1StatusEl = document.getElementById("p1-status");
+    const p1OutEl = document.getElementById("p1-output");
+    async function p1AuthHeader() {
+      const session = await Auth.getSession();
+      if (!session) {
+        if (p1StatusEl) p1StatusEl.textContent = "Sign in again to use P1.";
+        return null;
+      }
+      return { Authorization: "Bearer " + session.access_token };
+    }
+    async function loadP1Status() {
+      if (!p1StatusEl) return;
+      const authHeader = await p1AuthHeader();
+      if (!authHeader) return;
+      try {
+        const r = await fetch("/api/admin/p1", { headers: authHeader, signal: AbortSignal.timeout(15000) });
+        const data = await r.json().catch(() => null);
+        if (!r.ok) { p1StatusEl.textContent = (data && data.error) || "Could not load P1."; return; }
+        const st = document.getElementById("hs-p1");
+        if (st) st.textContent = data.configured ? "Ready" : "Needs setup";
+        p1StatusEl.textContent = data.configured
+          ? `Connected as ${data.account} · last ${data.lookbackDays} days · up to ${data.maxMessages} messages` + (data.lastDigestAt ? ` · last digest ${new Date(data.lastDigestAt).toLocaleString()}` : "")
+          : "P1 needs GMAIL_USER and GMAIL_APP_PASSWORD in server/.env before it can read your inbox.";
+      } catch {
+        p1StatusEl.textContent = "Could not reach the server.";
+      }
+    }
+    function renderP1Digest(d) {
+      if (!p1OutEl) return;
+      const esc = (v) => escapeHtml(String(v == null ? "" : v));
+      const rows = [];
+      rows.push(`<div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Summary</div><div class="cc-row__meta">${esc(d.summary)}</div></div></div>`);
+      rows.push(`<div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">${esc(d.total)} messages</div><div class="cc-row__meta">${esc(d.unread)} unread · ${esc(d.junkCount || 0)} look like bulk mail</div></div></div>`);
+      (d.needsReply || []).forEach((m) => rows.push(`<div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Reply: ${esc(m.from)}</div><div class="cc-row__meta">${esc(m.subject)}${m.why ? " · " + esc(m.why) : ""}</div></div><span class="cc-pill cc-pill--warn">needs you</span></div>`));
+      (d.important || []).forEach((m) => rows.push(`<div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">${esc(m.from)}</div><div class="cc-row__meta">${esc(m.subject)}</div></div><span class="cc-pill cc-pill--info">important</span></div>`));
+      (d.unsubscribe || []).forEach((m) => rows.push(`<div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">Unsubscribe: ${esc(m.sender)}</div><div class="cc-row__meta">${esc(m.count)} message${Number(m.count) === 1 ? "" : "s"}</div></div></div>`));
+      if (d.aiError) rows.push(`<div class="cc-row"><div class="cc-row__main"><div class="cc-row__title">AI summary unavailable</div><div class="cc-row__meta">${esc(d.aiError)} · showing plain counts</div></div></div>`);
+      p1OutEl.innerHTML = rows.join("");
+    }
+    if (p1RunBtn) {
+      p1RunBtn.addEventListener("click", async () => {
+        const authHeader = await p1AuthHeader();
+        if (!authHeader) return;
+        p1RunBtn.disabled = true;
+        if (p1StatusEl) p1StatusEl.textContent = "P1 is reading the inbox…";
+        try {
+          const r = await fetch("/api/admin/p1/digest", { method: "POST", headers: authHeader, signal: AbortSignal.timeout(120000) });
+          const data = await r.json().catch(() => null);
+          if (!r.ok) {
+            if (p1StatusEl) p1StatusEl.textContent = (data && data.error) || "P1 could not read the inbox.";
+            return;
+          }
+          renderP1Digest(data);
+          const st = document.getElementById("hs-p1");
+          const la = document.getElementById("hl-p1");
+          if (st) st.textContent = "Ready";
+          if (la) la.textContent = new Date(data.at).toLocaleString();
+          if (p1StatusEl) p1StatusEl.textContent = `Digest from ${data.account} · ${data.total} messages · ${new Date(data.at).toLocaleString()}`;
+        } catch {
+          if (p1StatusEl) p1StatusEl.textContent = "P1 request failed or timed out.";
+        } finally {
+          p1RunBtn.disabled = false;
+        }
+      });
+      loadP1Status();
     }
 
     // Declared here, before the first await, on purpose: this whole function
@@ -2640,6 +2765,7 @@
       if (!pick || !input || !send || !logEl) return;
 
       const AGENT_LABEL = {
+        "follower": "Follower", "p1": "P1 · mail",
         "001": "001 · operator", "002": "002 · intel", "003": "003 · warden",
         "004": "004 · watchman", "q2": "Q2 · assistant", "q3": "Q3 · scan explainer",
         "q4": "Q4 · free AI swarm", "opencode": "OpenCode", "support": "Support"
@@ -2647,17 +2773,45 @@
       const histories = {};
       Object.keys(AGENT_LABEL).forEach((k) => { histories[k] = []; });
 
+      // One message bubble. Text is set with textContent, never innerHTML,
+      // so a model reply can't inject markup into the admin page.
       const add = (who, text) => {
-        const wrap = document.createElement("div");
-        wrap.style.cssText =
-          "padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel-alt);font-size:13.5px;white-space:pre-wrap;line-height:1.5;";
+        const emptyEl = document.getElementById("agent-empty");
+        if (emptyEl) emptyEl.remove();
+        const isUser = /^you\b/i.test(who);
+        const msg = document.createElement("div");
+        msg.className = "ai-msg " + (isUser ? "ai-msg--user" : "ai-msg--bot");
+        const avatar = document.createElement("div");
+        avatar.className = "ai-msg__avatar";
+        avatar.textContent = isUser ? "You" : "V";
+        const body = document.createElement("div");
+        body.className = "ai-msg__body";
         const tag = document.createElement("div");
-        tag.style.cssText = "font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-faint);margin-bottom:4px;";
+        tag.className = "ai-msg__who";
         tag.textContent = who;
-        wrap.appendChild(tag);
-        wrap.appendChild(document.createTextNode(text));
-        logEl.appendChild(wrap);
-        logEl.scrollIntoView({ behavior: "smooth", block: "end" });
+        const textEl = document.createElement("div");
+        textEl.className = "ai-msg__text";
+        textEl.textContent = text;
+        body.append(tag, textEl);
+        msg.append(avatar, body);
+        logEl.appendChild(msg);
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+
+      let typingEl = null;
+      const showTyping = () => {
+        if (typingEl) return;
+        const emptyEl = document.getElementById("agent-empty");
+        if (emptyEl) emptyEl.remove();
+        typingEl = document.createElement("div");
+        typingEl.className = "ai-msg ai-msg--bot ai-msg--typing";
+        typingEl.innerHTML = '<div class="ai-msg__avatar">V</div><div class="ai-msg__body"><div class="ai-msg__text"><span></span><span></span><span></span></div></div>';
+        logEl.appendChild(typingEl);
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+      const hideTyping = () => {
+        if (typingEl) typingEl.remove();
+        typingEl = null;
       };
 
       async function pollOpenCode(id) {
@@ -2681,8 +2835,10 @@
         const label = AGENT_LABEL[agent] || agent;
         add("you → " + label, message);
         input.value = "";
+        input.style.height = "auto";
         if (statusEl) statusEl.textContent = "Thinking…";
         send.disabled = true;
+        showTyping();
         try {
           const r = await fetch("/api/admin/agents/chat", {
             method: "POST",
@@ -2695,11 +2851,13 @@
           if (d && d.pending && d.id) {
             if (statusEl) statusEl.textContent = "Waiting on live OpenCode session…";
             const reply = await pollOpenCode(d.id);
+            hideTyping();
             add(label, reply);
             histories[agent].push({ role: "user", content: message }, { role: "assistant", content: reply });
             if (histories[agent].length > 40) histories[agent].splice(0, histories[agent].length - 40);
           } else {
             const reply = (d && d.reply) || "…";
+            hideTyping();
             add(label, reply);
             histories[agent].push({ role: "user", content: message }, { role: "assistant", content: reply });
             if (histories[agent].length > 40) histories[agent].splice(0, histories[agent].length - 40);
@@ -2709,16 +2867,31 @@
         } catch (err) {
           if (statusEl) statusEl.textContent = err && err.message ? err.message : String(err);
         } finally {
+          hideTyping();
           send.disabled = false;
+          input.focus();
         }
       }
 
       send.addEventListener("click", submit);
       input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
+        // Enter sends; Shift+Enter keeps a new line.
+        if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           submit();
         }
+      });
+      // The box grows with the message instead of scrolling inside one line.
+      input.addEventListener("input", () => {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 160) + "px";
+      });
+      // Suggestion chips in the empty state send their question straight away.
+      document.querySelectorAll("[data-agent-suggest]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          input.value = chip.getAttribute("data-agent-suggest") || "";
+          submit();
+        });
       });
     }
 
@@ -3034,6 +3207,8 @@
       }
 
       window.__usersCache = users;
+      window.__sourceVisitsCache = Array.isArray(usersData.source_visits) ? usersData.source_visits : [];
+      renderSourceTotals();
       renderUsersTable();
       renderFirstScan(users);
 
