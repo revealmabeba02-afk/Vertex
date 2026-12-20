@@ -170,7 +170,10 @@ function createWatcher({ fetchChart, digitsHint, onTick } = {}) {
   const symbols = envList("WATCH_SYMBOLS", DEFAULT_SYMBOLS);
   const timeframes = envList("WATCH_TIMEFRAMES", DEFAULT_TIMEFRAMES);
   const intervalMs = envInt("WATCH_INTERVAL_MS", 30 * 60 * 1000);
-  const maxCallsPerDay = envInt("WATCH_MAX_CALLS_PER_DAY", 120);
+  // A full day of the default plan is 3 symbols x 1 timeframe x 48 sweeps =
+  // 144 calls, which is above the old 120 cap: the last sweeps of the day
+  // were silently half-skipped. 160 leaves headroom for a normal day.
+  const maxCallsPerDay = envInt("WATCH_MAX_CALLS_PER_DAY", 160);
   const enabled = (process.env.WATCH_ENABLED || "true") !== "false";
 
   /** key -> { snap, digits, at, read } */
@@ -243,6 +246,15 @@ function createWatcher({ fetchChart, digitsHint, onTick } = {}) {
     if (runtime.running) {
       runtime.skipped.busy += 1;
       return { ok: false, reason: "already-running" };
+    }
+    // Don't start a sweep we can't finish: a half-sweep reads some symbols
+    // and quietly leaves the rest stale. Skip the whole tick instead.
+    rollDay();
+    const sweepCost = symbols.length * timeframes.length;
+    if (!force && runtime.callsToday + sweepCost > maxCallsPerDay) {
+      runtime.skipped.capped += 1;
+      runtime.lastTickAt = new Date().toISOString();
+      return { ok: true, reason: "daily-cap-reached", calls: 0, alerts: 0 };
     }
     if (!force && !isMarketOpen()) {
       runtime.skipped.closed += 1;
