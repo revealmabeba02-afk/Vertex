@@ -221,7 +221,7 @@ function normalizeCandle(raw) {
   return null;
 }
 function extractCandles(fx) {
-  let found = null;
+  let found = findCandleArrays(fx).sort((a, b) => b.length - a.length)[0] || null;
   for (const key of CANDLE_ARRAY_KEYS) {
     if (Array.isArray(fx?.[key]) && fx[key].length) {
       found = fx[key];
@@ -339,4 +339,4 @@ function mapFxSynapseToAnalysis(fx) {
   };
 }
 
-module.exports = { mapFxSynapseToAnalysis, extractCandles };
+function findCandleArrays(root){const seen=new Set();const candidates=[];const visit=(node,depth)=>{if(!node||typeof node!=="object"||depth>6||seen.has(node))return;seen.add(node);if(Array.isArray(node)){if(node.length>=2){const normalized=node.map(normalizeCandle).filter(Boolean);if(normalized.length>=2)candidates.push(normalized);}return;}for(const key of CANDLE_ARRAY_KEYS){if(key in node)visit(node[key],depth+1);}for(const [key,value] of Object.entries(node)){if(CANDLE_ARRAY_KEYS.includes(key))continue;if(value&&typeof value==="object")visit(value,depth+1);}};visit(root,0);return candidates;} module.exports = { mapFxSynapseToAnalysis, extractCandles, findCandleArrays };
