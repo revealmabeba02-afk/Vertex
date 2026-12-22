@@ -362,6 +362,8 @@
   const chartEmpty = document.getElementById("chart-dropzone-empty");
   const chartPreviewWrap = document.getElementById("chart-preview-wrap");
   const chartPreview = document.getElementById("chart-preview");
+  const chartFilename = document.getElementById("chart-filename");
+  const chartFilesize = document.getElementById("chart-filesize");
   const chartRemove = document.getElementById("chart-remove");
   const imageModeNote = document.getElementById("image-mode-note");
 
@@ -713,12 +715,21 @@
   // The upload box and the timeframe chips together decide whether the
   // scan button is enabled — both are required for a chart read.
   // --------------------------------------------------------------
+  const scanBtnLabel = scanBtn ? scanBtn.querySelector(".scan-btn__label") : null;
+
   function updateScanBtnState() {
+    let label;
     if (!serverReady) {
-      scanBtn.disabled = true;
-      return;
+      label = "Waking server…";
+    } else if (!chartFile) {
+      label = "Scan — add a chart";
+    } else if (!timeframeSelect.value) {
+      label = "Scan — pick a timeframe";
+    } else {
+      label = "Scan now";
     }
-    scanBtn.disabled = !(chartFile && timeframeSelect.value);
+    if (scanBtnLabel) scanBtnLabel.textContent = label;
+    scanBtn.disabled = !serverReady || !(chartFile && timeframeSelect.value);
   }
 
   function clearForm() {
@@ -761,6 +772,12 @@
     updateScanBtnState();
   }
 
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
   function setChartFile(file) {
     if (!file) {
       chartFile = null;
@@ -769,6 +786,8 @@
       if (chartPreviewWrap) chartPreviewWrap.hidden = true;
       if (chartEmpty) chartEmpty.hidden = false;
       if (chartRemove) chartRemove.hidden = true;
+      if (chartFilename) chartFilename.textContent = "";
+      if (chartFilesize) chartFilesize.textContent = "";
       updateScanBtnState();
       return;
     }
@@ -785,6 +804,8 @@
     if (chartPreviewUrl) URL.revokeObjectURL(chartPreviewUrl);
     chartPreviewUrl = URL.createObjectURL(file);
     if (chartPreview) chartPreview.src = chartPreviewUrl;
+    if (chartFilename) chartFilename.textContent = file.name;
+    if (chartFilesize) chartFilesize.textContent = formatFileSize(file.size);
     if (chartPreviewWrap) chartPreviewWrap.hidden = false;
     if (chartEmpty) chartEmpty.hidden = true;
     if (chartRemove) chartRemove.hidden = false;
@@ -1979,8 +2000,9 @@
   }
 
   function setLoadingUI(isLoading) {
-    scanBtn.disabled = isLoading;
     scanBtn.classList.toggle("is-loading", isLoading);
+    if (isLoading) scanBtn.disabled = true;
+    else updateScanBtnState();
   }
 
   // The output card sits below the upload form and is not drawn until a scan
