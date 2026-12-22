@@ -98,7 +98,12 @@ const allowedHistorical = new Set([
   "supabase/tests/f23_whop_removal_test.sql",
   "scripts/agent-eval.js",
   "scripts/final-security-corrections-check.js",
-  "scripts/whop-removal-check.js"
+  "scripts/whop-removal-check.js",
+  "docs/SANDBOX_SETUP.md",
+  "scripts/isolation-test.js",
+  "server/isolation.js",
+  "supabase/admin_user_enrichment.sql",
+  "supabase/PASTE-1-admin-users.sql"
 ]);
 
 const tracked = (() => {

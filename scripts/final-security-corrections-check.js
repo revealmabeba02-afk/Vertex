@@ -105,7 +105,7 @@ test("admin API has a global entry + PIN gate and read wrappers", () => {
   assert(server.includes('p === "/youtube/callback"'));
   assert(server.includes("if (!adminEntryOpen(req))"));
   assert(server.includes("if (!adminPinCookieIsValid(req.headers.cookie))"));
-  assert(env.includes("Do not leave this empty"));
+  assert(env.includes("# [FEATURE] ADMIN_ENTRY_KEY=your-long-random-url-segment"));
   assert(env.includes("ADMIN_ENTRY_KEY="));
   assert(server.includes("adminReadRpc"));
   assert(server.includes("admin_list_users_secure"));
