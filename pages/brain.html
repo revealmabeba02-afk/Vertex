@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="ember">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Hunters · Vertex</title>
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<script>
+  try {
+    var p = localStorage.getItem("vertex-hunters-palette");
+    if (p) document.documentElement.setAttribute("data-palette", p);
+  } catch (e) {}
+</script>
+<style>
+  :root, [data-palette="ember"]{--bg:#080604;--panel:#100C09;--panel2:#17110C;--line:#35271C;--text:#F7EFE5;--dim:#C0AB96;--faint:#826C58;--accent:#E8A24A;--accent2:#FFD08A;--ok:#5AC99A;--bad:#E2606A;--warn:#D9B44A}
+  [data-palette="cyan"]{--bg:#050B14;--panel:#0A1624;--panel2:#0E1D30;--line:#1B3350;--text:#E9F3FF;--dim:#8FA8C4;--faint:#5B7291;--accent:#38BDF8;--accent2:#A5E4FF;--ok:#3FBF8A;--bad:#E25C63;--warn:#E8B44A}
+  [data-palette="violet"]{--bg:#0A0712;--panel:#130D20;--panel2:#191128;--line:#2E2148;--text:#F1EBFF;--dim:#A99BC4;--faint:#6F6288;--accent:#A78BFA;--accent2:#D8CBFF;--ok:#4ADE80;--bad:#FB7185;--warn:#FBBF24}
+  [data-palette="phosphor"]{--bg:#030704;--panel:#08120A;--panel2:#0B180E;--line:#16351F;--text:#E6FFEE;--dim:#86B394;--faint:#4F7359;--accent:#4ADE80;--accent2:#B6FFD0;--ok:#22C55E;--bad:#EF4444;--warn:#EAB308}
+  [data-palette="crimson"]{--bg:#0B0607;--panel:#150C0E;--panel2:#1C1013;--line:#3A1D22;--text:#FFECEE;--dim:#C39AA0;--faint:#7E5A60;--accent:#F43F5E;--accent2:#FFB3C0;--ok:#34D399;--bad:#F87171;--warn:#F59E0B}
+  [data-palette="teal"]{--bg:#05100F;--panel:#0A1B19;--panel2:#0D2421;--line:#1B3A36;--text:#EAF7F4;--dim:#93B8B1;--faint:#5E807A;--accent:#2DD4BF;--accent2:#A6FFF2;--ok:#4ADE80;--bad:#FB7185;--warn:#F59E0B}
+  [data-palette="ice"]{--bg:#07090C;--panel:#0F1319;--panel2:#141A22;--line:#232B36;--text:#F4F7FB;--dim:#9AA7B8;--faint:#66738A;--accent:#E2E8F0;--accent2:#FFFFFF;--ok:#4ADE80;--bad:#F87171;--warn:#FBBF24}
+  [data-palette="coral"]{--bg:#060B16;--panel:#0C1829;--panel2:#102036;--line:#1E3552;--text:#EDF3FF;--dim:#93A7C2;--faint:#5E7391;--accent:#FF7A6B;--accent2:#FFC2B8;--ok:#3FBF8A;--bad:#E25C63;--warn:#E8B44A}
+  [data-palette="brass"]{--bg:#070C08;--panel:#0F1811;--panel2:#131F15;--line:#243A29;--text:#F0F7EF;--dim:#9CB3A0;--faint:#647A69;--accent:#C9A227;--accent2:#F3D77A;--ok:#4ADE80;--bad:#F87171;--warn:#E8B44A}
+  [data-palette="lime"]{--bg:#080A07;--panel:#11150E;--panel2:#161C12;--line:#2A3320;--text:#F4F8EC;--dim:#A6B394;--faint:#6D7A5D;--accent:#A3E635;--accent2:#DBFF9A;--ok:#22C55E;--bad:#F87171;--warn:#FACC15}
+
+  :root{--mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+       background:radial-gradient(1100px 560px at 50% -10%, color-mix(in srgb, var(--accent) 8%, var(--panel)) 0%, var(--bg) 62%);
+       transition:background .3s ease,color .3s ease}
+  a{color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 16px 56px}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.01em}
+  .mark{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:900;color:var(--accent);
+        background:color-mix(in srgb, var(--accent) 10%, var(--panel2));border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line))}
+  .head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:7px;
+       padding:8px 12px;font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer;font-family:inherit}
+  .btn:hover{border-color:color-mix(in srgb, var(--accent) 45%, var(--line))}
+  .btn--ghost{background:transparent}
+
+  .palettes{display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+  .palette-name{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--faint);padding-right:3px}
+  .swatch{width:13px;height:13px;border-radius:50%;border:1px solid rgba(255,255,255,.14);cursor:pointer;padding:0}
+  .swatch[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:2px}
+
+  .topline{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:6px 0 12px}
+  .eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);margin-bottom:7px}
+  h1{font-size:33px;line-height:1.08;margin:0;letter-spacing:-.03em;font-weight:800}
+  .sub{color:var(--dim);font-size:13px;line-height:1.55;margin:6px 0 0;max-width:650px}
+  .sub b{color:var(--text);font-weight:600}
+  .clock{font-family:var(--mono);font-size:11px;color:var(--faint);text-align:right;line-height:1.6}
+  .clock b{display:block;font-size:18px;color:var(--text);letter-spacing:.04em}
+
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .stat{background:color-mix(in srgb, var(--panel) 82%, transparent);border:1px solid var(--line);border-radius:8px;
+        padding:8px 11px;text-align:left;font-family:inherit;color:inherit;display:flex;align-items:baseline;gap:8px}
+  button.stat{cursor:pointer;transition:border-color .15s ease,background .15s ease}
+  button.stat:hover{border-color:color-mix(in srgb, var(--accent) 55%, var(--line));background:var(--panel2)}
+  .stat__k{font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .stat__v{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;margin-left:auto}
+  .stat__hint{font-family:var(--mono);font-size:8.5px;color:var(--accent);letter-spacing:.05em}
+
+  /* ---- Cockpit ---------------------------------------------------------- */
+  .cockpit{position:relative;height:clamp(530px, calc(100vh - 292px), 700px);min-height:530px;
+    border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    background:
+      radial-gradient(700px 360px at 50% 38%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 68%),
+      radial-gradient(420px 220px at 50% 8%, rgba(255,255,255,.035), transparent 70%),
+      linear-gradient(180deg, color-mix(in srgb, var(--panel2) 55%, transparent), var(--panel));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.035), inset 0 0 90px rgba(0,0,0,.5)}
+  .cockpit::before{content:"";position:absolute;inset:0;
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:56px 56px;opacity:.12;
+    -webkit-mask-image:radial-gradient(circle at 50% 41%, #000 36%, transparent 84%);
+    mask-image:radial-gradient(circle at 50% 41%, #000 36%, transparent 84%)}
+  /* A soft vignette instead of scanlines: depth without noise. */
+  .cockpit::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(130% 110% at 50% 0%, transparent 48%, rgba(0,0,0,.34) 100%)}
+  .wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+  .wire{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+  .spark{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;
+    stroke-dasharray:1.6 26;vector-effect:non-scaling-stroke;opacity:.28;
+    animation:spark 4.2s linear infinite}
+  @keyframes spark{to{stroke-dashoffset:-55}}
+  g.ok .wire{stroke:color-mix(in srgb, var(--ok) 42%, var(--line))}
+  g.ok .spark{stroke:var(--ok);opacity:.95}
+  g.bad .wire{stroke:color-mix(in srgb, var(--bad) 48%, var(--line))}
+  g.bad .spark{stroke:var(--bad);opacity:1;animation-duration:2.2s}
+  g.idle .spark{stroke:var(--accent);opacity:.22}
+  .glow{filter:drop-shadow(0 0 2px color-mix(in srgb, var(--accent) 40%, transparent))}
+
+  .core{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);z-index:3;display:grid;place-items:center;text-align:center;pointer-events:none}
+  .core__orb{position:relative;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;
+    border:1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+    background:radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 66%);
+    box-shadow:0 0 68px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 0 34px color-mix(in srgb, var(--accent) 16%, transparent)}
+  .core__orb::before{content:"";position:absolute;inset:-14px;border-radius:50%;
+    border:1px solid color-mix(in srgb, var(--accent) 22%, transparent);animation:ring 3.4s ease-out infinite}
+  .core__orb::after{content:"";position:absolute;inset:-32px;border-radius:50%;
+    border:1px solid color-mix(in srgb, var(--accent) 10%, transparent);animation:ring 3.4s ease-out .9s infinite}
+  @keyframes ring{0%{transform:scale(.93);opacity:.8}72%{opacity:.14}100%{transform:scale(1.14);opacity:0}}
+  .core__ticks{position:absolute;inset:-8px;border-radius:50%;animation:spin 22s linear infinite;
+    background:repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 55%, transparent) 0deg .6deg, transparent .6deg 7.5deg);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));opacity:.55}
+  .core__sweep{position:absolute;inset:-1px;border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0 292deg, color-mix(in srgb, var(--accent) 70%, transparent) 360deg);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+    animation:spin 5.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .core__mark-wrap{display:grid;place-items:center;width:84px;height:84px}
+  .core__mark{width:78px;height:78px;display:block;
+    filter:drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 55%, transparent));
+    animation:breathe 5s ease-in-out infinite}
+  @keyframes breathe{50%{transform:scale(1.05)}}
+  .core__label{font-family:var(--mono);font-size:10px;letter-spacing:.26em;color:var(--dim);margin-top:13px}
+  .core__sub{font-family:var(--mono);font-size:9px;color:var(--faint);margin-top:4px;letter-spacing:.09em}
+  .core__live{position:absolute;top:-46px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;
+    font-family:var(--mono);font-size:8.5px;letter-spacing:.18em;color:var(--ok)}
+  .core__crown{position:absolute;top:-78px;left:50%;transform:translateX(-50%);width:24px;height:24px;
+    color:var(--accent);opacity:.92;filter:drop-shadow(0 0 9px color-mix(in srgb, var(--accent) 60%, transparent))}
+  .core::after{content:"";position:absolute;left:50%;top:76%;transform:translate(-50%,-50%);
+    width:430px;height:130px;pointer-events:none;z-index:-1;
+    background:radial-gradient(closest-side, color-mix(in srgb, var(--accent) 15%, transparent), transparent);
+    filter:blur(12px)}
+  .live-dot{width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:blink 1.8s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.25}}
+
+  .node{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);z-index:5;width:200px;
+    background:color-mix(in srgb, var(--panel2) 92%, transparent);border:1px solid var(--line);border-radius:8px;
+    padding:9px 11px 8px;text-align:left;font-family:inherit;color:inherit;cursor:pointer;
+    backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+    transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+  .node::before,.node::after{content:"";position:absolute;width:7px;height:7px;opacity:.45;pointer-events:none}
+  .node::before{top:-1px;left:-1px;border-top:1px solid var(--accent);border-left:1px solid var(--accent)}
+  .node::after{bottom:-1px;right:-1px;border-bottom:1px solid var(--accent);border-right:1px solid var(--accent)}
+  .node:hover{border-color:color-mix(in srgb, var(--accent) 60%, var(--line));transform:translate(-50%,-50%) translateY(-2px)}
+  .node.is-selected{border-color:var(--accent);
+    box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),0 0 34px color-mix(in srgb, var(--accent) 26%, transparent)}
+  .node__top{display:flex;align-items:center;gap:7px}
+  .node__id{font-family:var(--mono);font-size:9px;color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:1px 5px;letter-spacing:.06em}
+  .node__name{font-weight:800;font-size:12.5px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+  .node__role{display:block;font-size:10px;line-height:1.35;color:var(--faint);margin-top:3px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .node__next{display:flex;justify-content:space-between;gap:8px;margin-top:6px;padding-top:5px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.02em}
+  .node__next b{color:var(--accent);font-weight:500}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none;margin-left:6px}
+  .score{font-family:var(--mono);font-size:8.5px;font-weight:600;padding:1px 4px;border-radius:3px;
+    border:1px solid var(--line);color:var(--faint);margin-left:auto;white-space:nowrap;flex:none}
+  .score.ok{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 42%, var(--line));background:color-mix(in srgb, var(--ok) 8%, transparent)}
+  .score.warn{color:var(--warn);border-color:color-mix(in srgb, var(--warn) 42%, var(--line));background:color-mix(in srgb, var(--warn) 8%, transparent)}
+  .score.bad{color:var(--bad);border-color:color-mix(in srgb, var(--bad) 45%, var(--line));background:color-mix(in srgb, var(--bad) 9%, transparent)}
+  .dot.ok{background:var(--ok);box-shadow:0 0 10px color-mix(in srgb, var(--ok) 80%, transparent)}
+  .dot.bad{background:var(--bad);box-shadow:0 0 10px color-mix(in srgb, var(--bad) 80%, transparent)}
+  .dot.idle{background:var(--warn);box-shadow:0 0 10px color-mix(in srgb, var(--warn) 55%, transparent)}
+
+  .hud{position:relative;z-index:6;margin-top:10px;
+    background:color-mix(in srgb, var(--bg) 78%, transparent);border:1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    border-radius:9px;padding:10px 13px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .hud__top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .hud__id{font-family:var(--mono);font-size:9.5px;color:var(--accent);border:1px solid color-mix(in srgb, var(--accent) 38%, var(--line));border-radius:4px;padding:1px 6px}
+  .hud__name{font-weight:800;font-size:13.5px}
+  .hud__status{margin-left:auto;font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;font-family:var(--mono)}
+  .hud__status.ok{color:var(--ok)} .hud__status.bad{color:var(--bad)} .hud__status.idle{color:var(--warn)}
+  .hud__health{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:3px;letter-spacing:.02em}
+  .hud__health.ok{color:var(--ok)} .hud__health.warn{color:var(--warn)} .hud__health.bad{color:var(--bad)}
+  .hud__talk{border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));border-radius:5px;
+    background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent);
+    font-family:var(--mono);font-size:9px;letter-spacing:.06em;padding:3px 8px;cursor:pointer;font-weight:600}
+  .hud__talk:hover{background:color-mix(in srgb, var(--accent) 22%, transparent)}
+  .hud__role{color:var(--dim);font-size:11.5px;margin-top:3px;line-height:1.4}
+  .hud__meta{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:2px}
+  .hud__last{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--dim);font-size:11px;line-height:1.45;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hud__last b{color:var(--text);font-weight:600}
+  .hud__last.empty{color:var(--faint);font-style:italic}
+
+  /* ---- Week over week --------------------------------------------------- */
+  .ww{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .ww__head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .ww__title{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .ww__sub{font-size:10.5px;color:var(--faint);margin-top:3px}
+  .ww__nums{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
+  .ww__num span{display:block;font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint)}
+  .ww__num b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ww__delta{font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px;border:1px solid var(--line);color:var(--faint)}
+  .ww__delta.up{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 38%, var(--line))}
+  .ww__delta.down{color:var(--bad);border-color:color-mix(in srgb, var(--bad) 38%, var(--line))}
+  .ww__months{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:12px}
+  .ww__month{font-family:var(--mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--faint);white-space:nowrap;overflow:hidden;padding-bottom:3px;border-bottom:1px solid var(--line)}
+  .ww__chart{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:7px}
+  .ww__col{min-width:0;display:flex;flex-direction:column}
+  .ww__track{height:68px;display:flex;align-items:flex-end}
+  .ww__bar{width:100%;min-height:2px;border-radius:2px 2px 0 0;
+    background:color-mix(in srgb, var(--faint) 32%, transparent);transition:background .15s ease}
+  .ww__bar:hover{background:color-mix(in srgb, var(--accent) 55%, transparent)}
+  .ww__bar.is-now{background:color-mix(in srgb, var(--accent) 72%, transparent)}
+  .ww__bar.is-now:hover{background:var(--accent)}
+  .ww__day{font-family:var(--mono);font-size:7.5px;color:var(--faint);text-align:center;margin-top:4px;line-height:1.3;letter-spacing:.02em}
+  .ww__day b{display:block;font-size:9px;color:var(--dim);font-weight:500}
+  .ww__axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8.5px;color:var(--faint);margin-top:6px;letter-spacing:.04em}
+
+  /* ---- Below the deck --------------------------------------------------- */
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 0 8px}
+  .section-head h2{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--faint);margin:0;font-weight:700}
+  .section-head span{font-size:10.5px;color:var(--faint);font-family:var(--mono)}
+
+  .chain{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:11px 13px}
+  .chain__row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .chip{font-family:var(--mono);font-size:10.5px;border:1px solid var(--line);background:var(--panel2);
+        border-radius:999px;padding:4px 9px;color:var(--faint);white-space:nowrap}
+  .chip b{color:var(--dim);font-weight:600}
+  .chip.on{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 38%, var(--line));background:color-mix(in srgb, var(--ok) 7%, transparent)}
+  .chip.on b{color:var(--text)}
+  .arrow{color:var(--faint);font-size:11px}
+  .chain__note{margin:8px 0 0;color:var(--faint);font-size:11px;line-height:1.5}
+  .chain__note b{color:var(--dim)}
+  .chain__usage{font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px;letter-spacing:.02em}
+
+  .phone{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:8px;flex-wrap:wrap}
+  .phone__dot{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:none}
+  .phone__dot.on{background:var(--ok);box-shadow:0 0 9px color-mix(in srgb, var(--ok) 75%, transparent)}
+  .phone__text{font-size:11px;color:var(--dim);line-height:1.45;max-width:780px}
+  .phone .btn{margin-left:auto;padding:5px 10px;font-size:10px;font-family:var(--mono)}
+
+  .feed{background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .feed__h{padding:9px 13px;border-bottom:1px solid var(--line);font-size:9.5px;letter-spacing:.14em;
+           text-transform:uppercase;color:var(--faint);font-weight:700}
+  .ev{display:grid;grid-template-columns:64px 108px 1fr;gap:9px;padding:8px 13px;border-bottom:1px solid var(--line);
+      font-size:11.5px;align-items:start}
+  .ev:last-child{border-bottom:0}
+  .ev__t{font-family:var(--mono);color:var(--faint);font-size:9.5px;padding-top:2px}
+  .ev__a{font-family:var(--mono);color:var(--dim);font-size:9.5px;padding-top:2px;letter-spacing:.02em}
+  .ev__x{color:var(--dim);line-height:1.45}
+  .ev.bad .ev__x{color:var(--bad)}
+  .empty{padding:20px 13px;color:var(--faint);font-size:12px;text-align:center;line-height:1.6}
+
+  .foot{margin-top:16px;color:var(--faint);font-size:10.5px;line-height:1.6}
+  .updated{font-family:var(--mono);font-size:10px;color:var(--faint)}
+
+  /* ---- Users drawer ----------------------------------------------------- */
+  .modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px}
+  .modal[hidden]{display:none}
+  .modal__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.66);backdrop-filter:blur(4px)}
+  .modal__panel{position:relative;width:min(760px,100%);max-height:82vh;display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line)}
+  .modal__head h3{margin:0;font-size:14px}
+  .modal__head span{display:block;font-size:10.5px;color:var(--faint);margin-top:2px;font-weight:400}
+  .modal__close{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;
+    width:30px;height:30px;font-size:17px;line-height:1;cursor:pointer;font-family:inherit}
+  .modal__body{overflow:auto;padding:2px 15px 12px}
+  .u{display:grid;grid-template-columns:1fr auto;gap:3px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .u:last-child{border-bottom:0}
+  .u__email{font-weight:600;font-size:12.5px;word-break:break-all}
+  .u__paid{font-family:var(--mono);font-size:10.5px;color:var(--ok);white-space:nowrap}
+  .u__meta{grid-column:1 / -1;font-size:10.5px;color:var(--faint);line-height:1.5}
+  .u__meta b{color:var(--dim);font-weight:500}
+
+  .scan{display:grid;grid-template-columns:1fr auto;gap:3px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .scan:last-child{border-bottom:0}
+  .scan__email{font-weight:600;font-size:12.5px;word-break:break-all}
+  .scan__time{font-family:var(--mono);font-size:9.5px;color:var(--faint);white-space:nowrap}
+  .scan__meta{grid-column:1 / -1;font-family:var(--mono);font-size:10.5px;color:var(--dim);line-height:1.55}
+  .scan__pair{color:var(--text);font-weight:600}
+  .scan__side.buy{color:var(--ok)}
+  .scan__side.sell{color:var(--bad)}
+  .modal__note{padding:9px 15px 12px;border-top:1px solid var(--line);color:var(--faint);font-size:10.5px;line-height:1.5}
+  .modal__empty{padding:24px 4px;color:var(--dim);font-size:12.5px;line-height:1.6}
+  .modal__empty a{color:var(--accent)}
+
+  /* ---- Talk to a hunter -------------------------------------------------- */
+  .chat{position:fixed;inset:0;z-index:90}
+  .chat[hidden]{display:none}
+  .chat__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.58);backdrop-filter:blur(3px)}
+  .chat__panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);display:flex;flex-direction:column;
+    background:var(--panel);border-left:1px solid var(--line);box-shadow:-24px 0 70px rgba(0,0,0,.55)}
+  .chat__head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .chat__head h3{margin:0;font-size:14px}
+  .chat__head span{display:block;font-size:10px;color:var(--faint);margin-top:2px;line-height:1.4}
+  .chat__switch{margin-left:auto;display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:6px}
+  .chat__switch button{border:0;background:transparent;color:var(--faint);font-family:var(--mono);font-size:9.5px;
+    letter-spacing:.06em;padding:4px 8px;border-radius:4px;cursor:pointer}
+  .chat__switch button.on{background:color-mix(in srgb, var(--accent) 22%, transparent);color:var(--accent)}
+  .chat__close{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;
+    width:28px;height:28px;font-size:16px;line-height:1;cursor:pointer;font-family:inherit}
+  .chat__log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:90%;padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+  .msg--agent{align-self:flex-start;background:var(--panel2);border:1px solid var(--line)}
+  .msg--user{align-self:flex-end;background:color-mix(in srgb, var(--accent) 15%, var(--panel2));
+    border:1px solid color-mix(in srgb, var(--accent) 32%, var(--line))}
+  .msg--error{align-self:stretch;max-width:100%;color:var(--bad);background:color-mix(in srgb, var(--bad) 8%, transparent);
+    border:1px solid color-mix(in srgb, var(--bad) 38%, var(--line))}
+  .msg__who{font-family:var(--mono);font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);margin-bottom:3px}
+  .msg--error .msg__who{color:var(--bad)}
+  .chat__quick{display:flex;gap:5px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid var(--line)}
+  .chat__quick button{border:1px solid var(--line);background:transparent;color:var(--dim);border-radius:999px;
+    font-family:var(--mono);font-size:9px;letter-spacing:.04em;padding:4px 9px;cursor:pointer}
+  .chat__quick button:hover{border-color:var(--accent);color:var(--accent)}
+  .chat__form{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+  .chat__form input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);color:var(--text);
+    border-radius:6px;padding:9px 10px;font-size:14px;font-family:inherit}
+  .chat__form input:focus{outline:none;border-color:var(--accent)}
+  .chat__form .btn{border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line));background:color-mix(in srgb, var(--accent) 16%, var(--panel2));color:var(--accent)}
+  .chat__form .btn:disabled{opacity:.5;cursor:wait}
+
+  @media (max-width:900px){
+    .node{width:160px}
+    .node__name{font-size:12px}
+  }
+  @media (max-width:760px){
+    .wrap{padding:12px 11px 48px}
+    .topline{align-items:flex-start}
+    h1{font-size:26px}
+    .sub{font-size:12.5px}
+    .clock{display:none}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .palette-name{display:none}
+    .swatch{width:15px;height:15px}
+    .palettes{gap:5px}
+    #refresh{display:none}
+
+    .cockpit{height:auto;min-height:0;padding:18px 11px 12px;display:flex;flex-direction:column;gap:8px}
+    .cockpit::before{opacity:.1}
+    .wires{display:none}
+    .core{position:static;transform:none;order:-1;margin:2px auto 14px}
+    .core__orb{width:92px;height:92px}
+    .core__mark-wrap{width:64px;height:64px}
+    .core__mark{width:54px;height:54px}
+    .core__live{top:-34px}
+    .node{position:static;transform:none;width:auto;display:block;padding:9px 11px}
+    .node:hover{transform:none}
+    .node__role{white-space:normal;overflow:visible;text-overflow:clip;font-size:11.5px}
+    .node__next{font-size:10.5px}
+    .hud{position:static;margin-top:8px;left:auto;right:auto;bottom:auto;padding:10px 12px}
+    .hud__role{font-size:12.5px}
+    .hud__last{white-space:normal;font-size:12px}
+    .ww__head{gap:10px}
+    .ww__nums{gap:14px}
+    .ww__chart{gap:3px}
+    .ww__months{gap:3px}
+    .ww__track{height:54px}
+    .ww__day{font-size:7px}
+    .ww__day b{font-size:8px}
+    .section-head{flex-direction:column;align-items:flex-start;gap:2px}
+    .ev{grid-template-columns:52px 1fr;gap:4px}
+    .ev__a{grid-column:2}
+    .ev__x{grid-column:1 / -1;font-size:11.5px}
+    .u{grid-template-columns:1fr}
+    .u__paid{justify-self:start}
+
+    .chat__panel{top:auto;left:0;right:0;bottom:0;width:auto;height:86vh;
+      border-left:0;border-top:1px solid var(--line);border-radius:12px 12px 0 0}
+    .chat__switch{margin-left:0}
+  }
+  @media (max-width:420px){
+    .brand span:last-child{display:none}
+    .stats{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="mark">V</span><span>Vertex Hunters</span></div>
+    <div class="head-actions">
+      <div class="palettes" id="palettes" aria-label="Colour palette">
+        <span class="palette-name" id="palette-name">Obsidian &amp; Ember</span>
+      </div>
+      <span class="updated" id="updated">connecting…</span>
+      <button class="btn btn--ghost" id="refresh" type="button">Refresh</button>
+      <a class="btn" href="/admin">Admin</a>
+    </div>
+  </header>
+
+  <div class="topline">
+    <div>
+      <div class="eyebrow">The King's war room</div>
+      <h1>Your hunters, live</h1>
+      <p class="sub">Every agent, its last signal, and the provider that carried it. <b>Real runs and real failures</b> — no sample data.</p>
+    </div>
+    <div class="clock"><b id="clock">--:--</b>local time</div>
+  </div>
+
+  <div class="stats">
+    <button class="stat" id="stat-users" type="button" aria-label="View signed-in users">
+      <span class="stat__k">Users</span><span class="stat__v" id="s-users">—</span><span class="stat__hint">EMAILS</span>
+    </button>
+    <div class="stat"><span class="stat__k">Paying</span><span class="stat__v" id="s-paying">—</span></div>
+    <div class="stat"><span class="stat__k">Revenue</span><span class="stat__v" id="s-rev">—</span></div>
+    <button class="stat" id="stat-scans" type="button" aria-label="View recent scans">
+      <span class="stat__k">Scans 14d</span><span class="stat__v" id="s-scans">—</span><span class="stat__hint">WHO</span>
+    </button>
+  </div>
+
+  <div class="cockpit" id="cockpit">
+    <svg class="wires" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="1.6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <g id="g-001" class="idle">
+        <path class="wire" d="M50,42 Q32,24 16,16" />
+        <path class="spark" d="M50,42 Q32,24 16,16" filter="url(#glow)" />
+      </g>
+      <g id="g-004" class="idle">
+        <path class="wire" d="M50,42 Q30,46 13,50" />
+        <path class="spark" d="M50,42 Q30,46 13,50" filter="url(#glow)" />
+      </g>
+      <g id="g-002" class="idle">
+        <path class="wire" d="M50,42 Q32,64 16,84" />
+        <path class="spark" d="M50,42 Q32,64 16,84" filter="url(#glow)" />
+      </g>
+      <g id="g-003" class="idle">
+        <path class="wire" d="M50,42 Q68,24 84,16" />
+        <path class="spark" d="M50,42 Q68,24 84,16" filter="url(#glow)" />
+      </g>
+      <g id="g-q2" class="idle">
+        <path class="wire" d="M50,42 Q70,46 87,50" />
+        <path class="spark" d="M50,42 Q70,46 87,50" filter="url(#glow)" />
+      </g>
+      <g id="g-q3" class="idle">
+        <path class="wire" d="M50,42 Q68,64 84,84" />
+        <path class="spark" d="M50,42 Q68,64 84,84" filter="url(#glow)" />
+      </g>
+    </svg>
+
+    <div class="core">
+      <svg class="core__crown" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2.5 8.5l4.2 3.6L12 4.5l5.3 7.6 4.2-3.6V19h-19z" fill="currentColor" />
+        <rect x="2.5" y="19.6" width="19" height="1.8" rx=".9" fill="currentColor" opacity=".6" />
+      </svg>
+      <div class="core__live"><span class="live-dot"></span>LIVE</div>
+      <div class="core__orb">
+        <div class="core__ticks"></div>
+        <div class="core__sweep"></div>
+        <div class="core__mark-wrap">
+          <svg class="core__mark" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <linearGradient id="v-steel" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style="stop-color:#ffffff" />
+                <stop offset=".42" style="stop-color:#d7dee0" />
+                <stop offset=".6" style="stop-color:#8e9a9d" />
+                <stop offset="1" style="stop-color:#c7d1d3" />
+              </linearGradient>
+              <linearGradient id="v-accent" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" style="stop-color:var(--accent2)" />
+                <stop offset=".62" style="stop-color:var(--accent)" />
+                <stop offset="1" style="stop-color:var(--accent)" />
+              </linearGradient>
+            </defs>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#v-steel)" stroke-width="22" stroke-linecap="round" />
+            <path d="M100,152 L144,50" fill="none" stroke="url(#v-accent)" stroke-width="22" stroke-linecap="round" />
+          </svg>
+        </div>
+      </div>
+      <div class="core__label">VERTEX · BRAIN</div>
+      <div class="core__sub" id="core-sub">connecting…</div>
+    </div>
+
+    <div class="node" data-agent="001" style="--x:16%;--y:16%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">001</span><span class="node__name">Operator</span><span class="score idle" data-score="001">—</span><span class="dot idle" data-dot="001"></span></span>
+      <span class="node__role">support · health · money</span>
+      <span class="node__next"><span data-next="001">next report</span><b data-nextval="001">—</b></span>
+    </div>
+    <div class="node" data-agent="004" style="--x:13%;--y:50%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">004</span><span class="node__name">Watchman</span><span class="score idle" data-score="004">—</span><span class="dot idle" data-dot="004"></span></span>
+      <span class="node__role">sweeps your list</span>
+      <span class="node__next"><span data-next="004">next sweep</span><b data-nextval="004">—</b></span>
+    </div>
+    <div class="node" data-agent="002" style="--x:16%;--y:84%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">002</span><span class="node__name">Intel</span><span class="score idle" data-score="002">—</span><span class="dot idle" data-dot="002"></span></span>
+      <span class="node__role">daily research brief</span>
+      <span class="node__next"><span data-next="002">next brief</span><b data-nextval="002">—</b></span>
+    </div>
+    <div class="node" data-agent="003" style="--x:84%;--y:16%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">003</span><span class="node__name">Warden</span><span class="score idle" data-score="003">—</span><span class="dot idle" data-dot="003"></span></span>
+      <span class="node__role">text brain · Groq</span>
+      <span class="node__next"><span data-next="003">takeovers today</span><b data-nextval="003">0</b></span>
+    </div>
+    <div class="node" data-agent="q2" style="--x:87%;--y:50%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">Q2</span><span class="node__name">Assistant</span><span class="score idle" data-score="q2">—</span><span class="dot idle" data-dot="q2"></span></span>
+      <span class="node__role">strategy · drafting</span>
+      <span class="node__next"><span data-next="q2">self-test</span><b data-nextval="q2">07:00 UTC</b></span>
+    </div>
+    <div class="node" data-agent="q3" style="--x:84%;--y:84%" role="button" tabindex="0">
+      <span class="node__top"><span class="node__id">Q3</span><span class="node__name">Scan explainer</span><span class="score idle" data-score="q3">—</span><span class="dot idle" data-dot="q3"></span></span>
+      <span class="node__role">answers inside one scan</span>
+      <span class="node__next"><span data-next="q3">trigger</span><b data-nextval="q3">on scan</b></span>
+    </div>
+  </div>
+
+  <div class="hud" id="hud">
+    <div class="hud__top">
+      <span class="hud__id" id="hud-id">—</span>
+      <span class="hud__name" id="hud-name">Select a hunter</span>
+      <span class="hud__status idle" id="hud-status"></span>
+    <button class="hud__talk" id="talk-001" type="button">Talk</button>
+    </div>
+    <div class="hud__health" id="hud-health">Health — · no runs since restart</div>
+    <div class="hud__last empty" id="hud-last">No signal selected.</div>
+  </div>
+
+  <div class="ww">
+    <div class="ww__head">
+      <div>
+        <div class="ww__title">Scans · week over week</div>
+        <div class="ww__sub" id="ww-sub">Last 14 days · every day recorded, including zeros · UTC</div>
+      </div>
+      <div class="ww__nums">
+        <div class="ww__num"><span>Last 7 days</span><b id="ww-now">—</b></div>
+        <div class="ww__num"><span>Previous 7</span><b id="ww-prev">—</b></div>
+        <div class="ww__delta" id="ww-delta">—</div>
+      </div>
+    </div>
+    <div class="ww__months" id="ww-months"></div>
+    <div class="ww__chart" id="ww-chart"></div>
+    <div class="ww__axis"><span>record: scan_history · 14 days</span><span>today</span></div>
+  </div>
+
+  <div class="section-head">
+    <h2>How they back each other up</h2>
+    <span>tried in this order</span>
+  </div>
+  <div class="chain">
+    <div class="chain__row" id="chain"></div>
+    <p class="chain__note">Green means a key is set, not that the provider is answering — <b>Test API</b> in admin does the live handshake. 003 Warden is the safety net: when Gemini is overloaded, Groq answers instead.</p>
+    <div class="chain__usage" id="chain-usage"></div>
+  </div>
+
+  <div class="phone">
+    <span class="phone__dot" id="phone-dot"></span>
+    <span class="phone__text" id="phone-text">Phone alerts: checking…</span>
+    <button class="btn" id="phone-test" type="button">Send test</button>
+  </div>
+
+  <div class="section-head">
+    <h2>What they did</h2>
+    <span id="feed-count"></span>
+  </div>
+  <div class="feed">
+    <div class="feed__h">Newest first</div>
+    <div id="feed"><div class="empty">Loading…</div></div>
+  </div>
+
+  <p class="foot">History resets when the server restarts — this is a live view, not an audit log. Scheduled runs still appear in your email.</p>
+</div>
+
+<div class="chat" id="chat" hidden>
+  <div class="chat__backdrop" data-chat-close="1"></div>
+  <div class="chat__panel" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+    <div class="chat__head">
+      <div>
+        <h3 id="chat-title">001 · Operator</h3>
+        <span id="chat-sub">Reads the live server. Can act — may restart the service.</span>
+      </div>
+<div class="chat__switch" style="flex-wrap:wrap;gap:6px;">
+  <select id="brain-agent-select" class="input" style="margin:0;flex:0 1 200px;">
+    <option value="001">001 - operator</option>
+    <option value="002">002 - intel</option>
+    <option value="003">003 - warden</option>
+    <option value="004">004 - watchman</option>
+    <option value="q2">Q2 - assistant</option>
+    <option value="q3">Q3 - scan explainer</option>
+    <option value="opencode">OpenCode</option>
+    <option value="support">Support</option>
+  </select>
+</div>
+      <button class="chat__close" id="chat-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="chat__log" id="chat-log">
+      <div class="msg msg--agent">
+        <div class="msg__who" id="chat-intro-who">Vertex assistant</div>
+        Ask 001 about errors, money or what to fix. Ask Q2 to draft a message or think strategy. 001 reads the live server; Q2 reads the business.
+      </div>
+    </div>
+    <div class="chat__quick">
+      <button type="button" data-q="What is broken right now? List every error, what caused it, and what I should do.">What's broken?</button>
+      <button type="button" data-q="How many users, how much money, and is any payment waiting?">Money &amp; users</button>
+      <button type="button" data-q="What should I fix first today?">What first?</button>
+      <button type="button" id="chat-draft-lungelo">Message Lungelo</button>
+    </div>
+    <form class="chat__form" id="chat-form">
+      <input id="chat-input" placeholder="Ask 001…" autocomplete="off" />
+      <button class="btn" id="chat-send" type="submit">Send</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="users-modal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="users-title">
+    <div class="modal__head">
+      <div>
+        <h3 id="users-title">Signed-in users</h3>
+        <span id="users-sub">Real accounts from the database</span>
+      </div>
+      <button class="modal__close" id="users-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal__body" id="users-body"><div class="modal__empty">Loading…</div></div>
+    <div class="modal__note">Only the signed-in admin can load this list. Emails are never shown on the public site.</div>
+  </div>
+</div>
+
+<div class="modal" id="scans-modal" hidden>
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="scans-title">
+    <div class="modal__head">
+      <div>
+        <h3 id="scans-title">Recent scans</h3>
+        <span id="scans-sub">Every recorded scan</span>
+      </div>
+      <button class="modal__close" id="scans-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal__body" id="scans-body"></div>
+    <div class="modal__note">Full record from scan_history. Live scans appear as they happen; the 14-day total is from the database.</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/auth-client.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v == null ? "—" : String(v); };
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  const NAMES = { "001": "Operator", "002": "Intel", "003": "Warden", "004": "Watchman", q2: "Assistant", q3: "Scan explainer" };
+  const FEED_NAMES = { "001": "001 · Operator", "002": "002 · Intel", "003": "003 · Warden", "004": "004 · Watchman", q2: "Q2 · Assistant", q3: "Q3 · Scan" };
+  const ORDER = ["001", "002", "003", "004", "q2", "q3"];
+  const IDLE_TEXT = {
+    "003": "Standing by — only steps in when another provider fails.",
+    q3: "Waiting for a scan — it answers questions about one result.",
+    "001": "No run since the last restart.",
+    "002": "No run since the last restart.",
+    q2: "No run since the last restart."
+  };
+  const CHAIN = [
+    ["opencodeGo", "OpenCode Go"],
+    ["gemini", "Gemini"],
+    ["groq", "Groq · 003"],
+    ["anthropic", "Claude"],
+    ["notrack", "NoTrack"]
+  ];
+  const PALETTES = [
+    ["ember", "#E8A24A", "Obsidian & Ember"],
+    ["cyan", "#38BDF8", "Midnight Cyan"],
+    ["violet", "#A78BFA", "Royal Violet"],
+    ["phosphor", "#4ADE80", "Terminal Phosphor"],
+    ["crimson", "#F43F5E", "Slate & Crimson"],
+    ["teal", "#2DD4BF", "Deep Teal"],
+    ["ice", "#E2E8F0", "Black & Ice"],
+    ["coral", "#FF7A6B", "Navy & Coral"],
+    ["brass", "#C9A227", "Forest & Brass"],
+    ["lime", "#A3E635", "Graphite & Lime"]
+  ];
+
+  const state = { data: null, selected: "q3" };
+
+  function clock(iso) {
+    return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  function ago(iso) {
+    const ms = Date.now() - new Date(iso).getTime();
+    if (!Number.isFinite(ms) || ms < 0) return "";
+    const m = Math.floor(ms / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return m + "m ago";
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + "h ago";
+    return Math.floor(h / 24) + "d ago";
+  }
+  function dateShort(iso) {
+    if (!iso) return "never";
+    return new Date(iso).toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
+  }
+  function until(target) {
+    const ms = target.getTime() - Date.now();
+    if (ms <= 0) return "due";
+    const m = Math.round(ms / 60000);
+    if (m < 60) return "in " + m + "m";
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    return "in " + h + "h" + (mm ? " " + mm + "m" : "");
+  }
+  function nextHour() {
+    const d = new Date();
+    d.setMinutes(0, 0, 0);
+    d.setHours(d.getHours() + 1);
+    return d;
+  }
+  function nextUtcHour(hour) {
+    const n = new Date();
+    const d = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), hour, 0, 0));
+    if (d.getTime() <= n.getTime()) d.setUTCDate(d.getUTCDate() + 1);
+    return d;
+  }
+  function sameUtcDay(iso) {
+    const a = new Date(iso);
+    const b = new Date();
+    return a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth() && a.getUTCDate() === b.getUTCDate();
+  }
+  // 002 normally fires at 09:00 UTC and may catch up until 12:00. If it is
+  // already sent today, the next one is tomorrow; if it is inside the window
+  // and has not run, it is due now — not "in 22 hours".
+  function briefTarget(events) {
+    const now = new Date();
+    const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 9, 0, 0);
+    const cutoff = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 12, 0, 0);
+    const sentToday = events.some((e) => e.agent === "002" && sameUtcDay(e.at));
+    // No event is not proof it did not run: the in-memory log resets on every
+    // deploy. Inside the catch-up window, say the window is open — never claim
+    // the brief is "due" when the evidence may have been erased by a restart.
+    if (!sentToday && now.getTime() >= start && now.getTime() <= cutoff) return null;
+    return nextUtcHour(9);
+  }
+
+  // ---- Palette picker -----------------------------------------------------
+  const palettes = $("palettes");
+  PALETTES.forEach(([key, hex, name]) => {
+    const b = el("button", "swatch");
+    b.type = "button";
+    b.style.background = hex;
+    b.title = name;
+    b.setAttribute("aria-label", name);
+    b.setAttribute("aria-pressed", document.documentElement.getAttribute("data-palette") === key ? "true" : "false");
+    b.addEventListener("click", () => {
+      document.documentElement.setAttribute("data-palette", key);
+      try { localStorage.setItem("vertex-hunters-palette", key); } catch (e) {}
+      palettes.querySelectorAll(".swatch").forEach((s) => s.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true");
+      set("palette-name", name);
+    });
+    palettes.appendChild(b);
+    if (document.documentElement.getAttribute("data-palette") === key) set("palette-name", name);
+  });
+
+  // ---- Selection ----------------------------------------------------------
+  function select(id) {
+    state.selected = id;
+    document.querySelectorAll(".node").forEach((n) => n.classList.toggle("is-selected", n.dataset.agent === id));
+    renderHud();
+  }
+  document.querySelectorAll(".node").forEach((n) => {
+    n.addEventListener("click", () => select(n.dataset.agent));
+    n.addEventListener("dblclick", () => {
+      if (true) openChat(n.dataset.agent);
+    });
+    n.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(n.dataset.agent); }
+    });
+  });
+
+  function lastFor(id) {
+    const events = (state.data && state.data.events) || [];
+    return events.find((e) => e.agent === id) || null;
+  }
+
+  function healthFor(id) {
+    // 003 is the Groq engine itself. Its real health is every Groq request,
+    // not only the takeovers that were worth an event line — counting just the
+    // logged ones would show "1/1" while it had answered dozens of calls.
+    if (id === "003") {
+      const u = state.data && state.data.usage && state.data.usage.groq;
+      if (u && u.attempts) {
+        return { score: Math.round((u.ok / u.attempts) * 100), ok: u.ok, runs: u.attempts };
+      }
+      return { score: null, ok: 0, runs: 0 };
+    }
+    const events = (state.data && state.data.events) || [];
+    const runs = events.filter((e) => e.agent === id);
+    if (!runs.length) return { score: null, ok: 0, runs: 0 };
+    const ok = runs.filter((e) => e.ok).length;
+    return { score: Math.round((ok / runs.length) * 100), ok, runs: runs.length };
+  }
+
+  function renderHud() {
+    const d = state.data || {};
+    const agents = d.agents || {};
+    const id = state.selected;
+    const meta = agents[id] || {};
+    const last = lastFor(id);
+    const status = last ? (last.ok ? "ok" : "bad") : "idle";
+
+    set("hud-id", id.toUpperCase());
+    set("hud-name", NAMES[id] || id);
+    const s = $("hud-status");
+    s.className = "hud__status " + status;
+    s.textContent = last ? (last.ok ? "Last run OK" : "Last run failed") : "Standing by";
+    const h = healthFor(id);
+    const hp = $("hud-health");
+    if (hp) {
+      const lastMs = last && Number(last.ms) ? Number(last.ms) : null;
+      const speed = lastMs ? " · last " + (lastMs < 1000 ? lastMs + "ms" : (lastMs / 1000).toFixed(1) + "s") : "";
+      hp.textContent = h.runs
+        ? `Health ${h.score}% · ${h.ok}/${h.runs} runs${speed}`
+        : "Health — · no runs since restart";
+      hp.className = "hud__health " + (h.runs ? (h.score >= 90 ? "ok" : h.score >= 70 ? "warn" : "bad") : "");
+    }
+
+    const box = $("hud-last");
+    if (last) {
+      box.className = "hud__last";
+      box.innerHTML = "";
+      box.appendChild(el("b", null, clock(last.at) + " · " + ago(last.at) + " — "));
+      box.appendChild(document.createTextNode(last.text));
+    } else {
+      box.className = "hud__last empty";
+      box.textContent = IDLE_TEXT[id] || "Waiting for its first run.";
+    }
+  }
+
+  function renderNext() {    const events = (state.data && state.data.events) || [];
+    const takeovers = events.filter((e) => e.agent === "003" && sameUtcDay(e.at)).length;
+    const nextReport = nextHour();
+    const nextBrief = briefTarget(events);
+
+    const b1 = document.querySelector('[data-nextval="001"]');
+    if (b1) b1.textContent = nextReport.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const b2 = document.querySelector('[data-nextval="002"]');
+    if (b2) b2.textContent = nextBrief ? until(nextBrief) : "window open";
+    const b3 = document.querySelector('[data-nextval="003"]');
+    if (b3) b3.textContent = String(takeovers);
+
+    const w = (state.data && state.data.watcher) || {};
+    const b4 = document.querySelector('[data-nextval="004"]');
+    if (b4) {
+      if (!w.marketOpen) b4.textContent = "closed";
+      else if (w.nextTickAt) b4.textContent = until(new Date(w.nextTickAt));
+      else b4.textContent = "open";
+    }
+  }
+
+  function renderWeek() {
+    const perDay = (state.data && state.data.money && state.data.money.perDay) || [];
+    const chart = $("ww-chart");
+    if (!Array.isArray(perDay) || perDay.length < 14) {
+      set("ww-sub", "No daily scan history on this server yet — the analytics SQL has not been run.");
+      set("ww-now", "—");
+      set("ww-prev", "—");
+      const d = $("ww-delta");
+      d.className = "ww__delta";
+      d.textContent = "unavailable";
+      chart.innerHTML = "";
+      $("ww-months").innerHTML = "";
+      return;
+    }
+    const days = perDay.slice(-14);
+    const sum = (arr) => arr.reduce((s, d) => s + Number(d.scans || 0), 0);
+    const prev = sum(days.slice(0, 7));
+    const now = sum(days.slice(7));
+    set("ww-now", now);
+    set("ww-prev", prev);
+
+    const delta = $("ww-delta");
+    if (prev === 0 && now === 0) {
+      delta.className = "ww__delta";
+      delta.textContent = "no scans yet";
+    } else if (prev === 0) {
+      delta.className = "ww__delta up";
+      delta.textContent = "first scans this week";
+    } else {
+      const pct = Math.round(((now - prev) / prev) * 100);
+      delta.className = "ww__delta " + (pct >= 0 ? "up" : "down");
+      delta.textContent = (pct >= 0 ? "+" : "") + pct + "% vs previous 7 days";
+    }
+
+    const max = Math.max(1, ...days.map((d) => Number(d.scans || 0)));
+    const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    // Month strip: one label spanning the days it covers, so a chart that
+    // crosses from November into December says both instead of implying one.
+    const monthsEl = $("ww-months");
+    monthsEl.innerHTML = "";
+    const groups = [];
+    days.forEach((d, i) => {
+      const dt = new Date(d.day + "T00:00:00Z");
+      const key = dt.getUTCFullYear() + "-" + dt.getUTCMonth();
+      const last = groups[groups.length - 1];
+      if (!last || last.key !== key) {
+        groups.push({
+          key,
+          label: dt.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }),
+          start: i,
+          span: 1
+        });
+      } else {
+        last.span += 1;
+      }
+    });
+    groups.forEach((g) => {
+      const m = el("div", "ww__month", g.label);
+      m.style.gridColumn = (g.start + 1) + " / span " + g.span;
+      monthsEl.appendChild(m);
+    });
+
+    chart.innerHTML = "";
+    days.forEach((d, i) => {
+      const dt = new Date(d.day + "T00:00:00Z");
+      const n = Number(d.scans || 0);
+      const col = el("div", "ww__col");
+      const track = el("div", "ww__track");
+      const bar = el("div", "ww__bar" + (i >= 7 ? " is-now" : ""));
+      bar.style.height = Math.max(2, Math.round((n / max) * 100)) + "%";
+      bar.title = d.day + " · " + n + " scan" + (n === 1 ? "" : "s");
+      track.appendChild(bar);
+      col.appendChild(track);
+      const day = el("div", "ww__day", WD[dt.getUTCDay()]);
+      day.appendChild(el("b", null, String(dt.getUTCDate())));
+      col.appendChild(day);
+      chart.appendChild(col);
+    });
+  }
+
+  // ---- Data ---------------------------------------------------------------
+  async function load() {
+    let data;
+    try {
+      const session = window.Auth ? await window.Auth.getSession().catch(() => null) : null;
+      if (!session || !session.access_token) {
+        $("feed").innerHTML =
+          '<div class="empty">Your admin login has expired. <a href="/login?next=/brain">Sign in again</a>, then reload this page.</div>';
+        return;
+      }
+      const r = await fetch("/api/brain", {
+        headers: { Accept: "application/json", Authorization: "Bearer " + session.access_token },
+        cache: "no-store"
+      });
+      if (r.status === 401 || r.status === 403) {
+        $("feed").innerHTML =
+          '<div class="empty">Admin data needs your login. <a href="/login?next=/brain">Sign in again</a>, then reload this page.</div>';
+        return;
+      }
+      data = await r.json();
+    } catch (e) {
+      $("feed").innerHTML = '<div class="empty">Could not reach the server.</div>';
+      return;
+    }
+    state.data = data;
+
+    if (data.money) {
+      set("s-users", data.money.users);
+      set("s-paying", data.money.paying);
+      set("s-rev", "$" + Number(data.money.revenueUsd || 0).toFixed(2));
+      set("s-scans", data.money.scans14);
+    }
+    renderWeek();
+
+    const events = Array.isArray(data.events) ? data.events : [];
+    ORDER.forEach((id) => {
+      const last = events.find((e) => e.agent === id) || null;
+      const st = last ? (last.ok ? "ok" : "bad") : "idle";
+      const dot = document.querySelector('[data-dot="' + id + '"]');
+      if (dot) dot.className = "dot " + st;
+      const g = $("g-" + id);
+      if (g) g.setAttribute("class", st);
+
+      const h = healthFor(id);
+      const pill = document.querySelector('[data-score="' + id + '"]');
+      if (pill) {
+        pill.hidden = !h.runs;
+        pill.textContent = h.runs ? h.score + "%" : "—";
+        pill.className = "score " + (h.runs ? (h.score >= 90 ? "ok" : h.score >= 70 ? "warn" : "bad") : "idle");
+        pill.title = h.runs ? h.ok + " of " + h.runs + " runs OK since restart" : "No runs since restart — no score yet";
+      }
+    });
+
+    const active = ORDER.filter((id) => events.some((e) => e.agent === id)).length;
+    set("core-sub", ORDER.length + " hunters · " + active + " with a run");
+    renderNext();
+    if (!state.initialised) {
+      state.initialised = true;
+      select(events.length ? events[0].agent : "003");
+    } else {
+      renderHud();
+    }
+
+    const providers = data.providers || {};
+    const chain = $("chain");
+    chain.innerHTML = "";
+    CHAIN.forEach(([key, label], i) => {
+      if (i) chain.appendChild(el("span", "arrow", "→"));
+      const chip = el("span", "chip" + (providers[key] ? " on" : ""));
+      chip.appendChild(document.createTextNode(label + " "));
+      chip.appendChild(el("b", null, providers[key] ? "key set" : "missing"));
+      chain.appendChild(chip);
+    });
+
+    const usage = data.usage || {};
+    const usagePart = (name, label) => {
+      const u = usage[name];
+      if (!u || !u.attempts) return label + " 0";
+      const codes = Object.keys(u.statuses || {}).map((k) => k + "×" + u.statuses[k]).join(" ");
+      return label + " " + u.attempts + " calls" + (u.ok ? " · " + u.ok + " ok" : "") + (codes ? " · " + codes : "");
+    };
+    set("chain-usage", usagePart("gemini", "Gemini") + " · " + usagePart("groq", "Groq") + " · since restart");
+
+    const ch = Array.isArray(data.channels) ? data.channels : [];
+    const hasTelegram = ch.includes("telegram");
+    const hasNtfy = ch.includes("ntfy");
+    const hasEmail = ch.includes("email");
+    $("phone-dot").className = "phone__dot" + (hasTelegram || hasNtfy ? " on" : "");
+    if (hasTelegram) {
+      set("phone-text", "Phone alerts: Telegram connected — hourly reports, failures and self-test results go to your phone.");
+    } else if (hasNtfy) {
+      set("phone-text", "Phone alerts: ntfy configured. Its free plan has a daily message cap — if alerts stop, that is usually why. Telegram has no such cap.");
+    } else if (hasEmail) {
+      set("phone-text", "Phone alerts: email only. Add Telegram for an actual push notification on your phone.");
+    } else {
+      set("phone-text", "Phone alerts: not configured. Add Telegram for instant push.");
+    }
+
+    const feed = $("feed");
+    set("feed-count", events.length + (events.length === 1 ? " entry" : " entries"));
+    if (!events.length) {
+      feed.innerHTML = '<div class="empty">No runs recorded since the last restart.<br>The hourly report and the daily self-test will appear here.</div>';
+    } else {
+      feed.innerHTML = "";
+      events.slice(0, 40).forEach((e) => {
+        const row = el("div", "ev" + (e.ok ? "" : " bad"));
+        row.appendChild(el("div", "ev__t", clock(e.at)));
+        row.appendChild(el("div", "ev__a", FEED_NAMES[e.agent] || String(e.agent).toUpperCase()));
+        row.appendChild(el("div", "ev__x", e.text));
+        feed.appendChild(row);
+      });
+    }
+
+    set("updated", "updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  }
+
+  function tickClock() {
+    const d = new Date();
+    set("clock", d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  }
+
+  // ---- Users drawer -------------------------------------------------------
+  const modal = $("users-modal");
+  const usersBody = $("users-body");
+
+  function openUsers() { modal.hidden = false; loadUsers(); }
+  function closeUsers() { modal.hidden = true; }
+
+  async function loadUsers() {
+    usersBody.innerHTML = '<div class="modal__empty">Loading real accounts…</div>';
+    try {
+      if (!window.Auth || !window.Auth.ready) throw new Error("Sign-in is not available on this page right now.");
+      const session = await window.Auth.getSession();
+      if (!session || !session.access_token) {
+        usersBody.innerHTML = "";
+        const p = el("div", "modal__empty");
+        p.appendChild(document.createTextNode("No admin session on this browser. "));
+        const a = el("a", null, "Open /admin and sign in");
+        a.href = "/admin";
+        p.appendChild(a);
+        p.appendChild(document.createTextNode(", then reload this page."));
+        usersBody.appendChild(p);
+        return;
+      }
+      const r = await fetch("/api/admin/users", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store"
+      });
+      const d = await r.json().catch(() => null);
+      if (r.status === 403) throw new Error("That account is not the admin.");
+      if (r.status === 503) throw new Error("Accounts are not configured on the server.");
+      if (!r.ok) throw new Error((d && d.error) || "Could not load users.");
+      renderUsers(Array.isArray(d.users) ? d.users : [], session.user && session.user.email);
+    } catch (err) {
+      usersBody.innerHTML = "";
+      const p = el("div", "modal__empty");
+      p.appendChild(document.createTextNode(err.message + " "));
+      const a = el("a", null, "Open /admin");
+      a.href = "/admin";
+      p.appendChild(a);
+      usersBody.appendChild(p);
+    }
+  }
+
+  function renderUsers(users, adminEmail) {
+    usersBody.innerHTML = "";
+    // The owner has more than one account: the admin login and at least one
+    // typo/alias that still starts with his name. Matching the exact login was
+    // not enough — the alias stayed in the list. `reve+a+lmabeba` covers both
+    // the single-a and double-a spellings, plus +flowtest aliases.
+    const owner = String(adminEmail || "").toLowerCase();
+    const isOwnerAccount = (email) => {
+      const e = String(email || "").toLowerCase();
+      return (
+        e === owner ||
+        /^reve+a+lmabeba/.test(e) ||
+        /^(qa\.|test|demo)/.test(e) ||
+        /\+flowtest@/.test(e)
+      );
+    };
+    const visible = users.filter((u) => !isOwnerAccount(u.email));
+    const hidden = users.length - visible.length;
+    const sorted = visible.slice().sort((a, b) => {
+      const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      return tb - ta;
+    });
+    set(
+      "users-sub",
+      sorted.length + " shown" + (hidden ? " · " + hidden + " owner/test account" + (hidden === 1 ? "" : "s") + " hidden" : "") + " · newest first"
+    );
+    if (!sorted.length) {
+      usersBody.appendChild(
+        el("div", "modal__empty", users.length ? "No accounts besides the owner yet." : "No users have signed up yet.")
+      );
+      return;
+    }
+    sorted.forEach((u) => {
+      const row = el("div", "u");
+      row.appendChild(el("div", "u__email", u.email || "(no email)"));
+      const paid = Number(u.paid_usd) || 0;
+      row.appendChild(el("div", "u__paid", paid > 0 ? "$" + paid.toFixed(2) : "free"));
+      const meta = el("div", "u__meta");
+      meta.appendChild(el("b", null, u.full_name || "no name"));
+      meta.appendChild(document.createTextNode(" · joined " + dateShort(u.created_at) + " · last in " + dateShort(u.last_sign_in_at)));
+      row.appendChild(meta);
+      usersBody.appendChild(row);
+    });
+  }
+
+  // ---- Talk to a hunter ---------------------------------------------------
+  const chat = $("chat");
+  const chatLog = $("chat-log");
+  const chatInput = $("chat-input");
+  const chatSend = $("chat-send");
+
+  const brainAgentSelect = document.getElementById("brain-agent-select");
+  let chatAgent = (brainAgentSelect && brainAgentSelect.value) || "001";
+  const AGENT_LABEL = { "001":"001 · operator","002":"002 · intel","003":"003 · warden","004":"004 · watchman","q2":"Q2 · assistant","q3":"Q3 · scan explainer","opencode":"OpenCode","support":"Support" };
+  const histories = {};
+  Object.keys(AGENT_LABEL).forEach((k) => { histories[k] = []; });
+  if (brainAgentSelect) brainAgentSelect.addEventListener("change", () => { chatAgent = brainAgentSelect.value; openChat(chatAgent); });
+
+  function chatMessage(who, text, kind) {
+    const m = el("div", "msg msg--" + kind);
+    m.appendChild(el("div", "msg__who", who));
+    m.appendChild(document.createTextNode(text));
+    chatLog.appendChild(m);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    return m;
+  }
+
+  function openChat(agent) {
+    chatAgent = agent || (brainAgentSelect && brainAgentSelect.value) || "001";
+    if (brainAgentSelect) brainAgentSelect.value = chatAgent;
+    chat.hidden = false;
+    const label = AGENT_LABEL[chatAgent] || chatAgent;
+    set("chat-title", label);
+    set("chat-intro-who", label);
+    set("chat-sub", "Reads live facts. Cannot change production.");
+    chatInput.placeholder = "Ask " + chatAgent + "…";
+    chatInput.focus();
+  }
+
+  async function sendChat(raw) {
+    const message = String(raw || "").trim();
+    if (!message) return;
+    const label = AGENT_LABEL[chatAgent] || chatAgent;
+    chatMessage("you", message, "user");
+    chatInput.value = "";
+    chatSend.disabled = true;
+    const thinking = chatMessage(label, "thinking…", "agent");
+    try {
+      if (!window.Auth || !window.Auth.ready) throw new Error("Sign-in is not available on this page.");
+      const session = await window.Auth.getSession();
+      if (!session || !session.access_token) throw new Error("No admin session on this browser.");
+      const headers = { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" };
+      const r = await fetch("/api/admin/agents/chat", {
+        method: "POST", headers,
+        body: JSON.stringify({ agent: chatAgent, message, history: histories[chatAgent] || [] }),
+        signal: AbortSignal.timeout(60000)
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || (label + " could not answer (HTTP " + r.status + ")."));
+      thinking.remove();
+      if (d && d.pending && d.id) {
+        let reply = "Still waiting on the live OpenCode session.";
+        const deadline = Date.now() + 90000;
+        while (Date.now() < deadline) {
+          const pr = await fetch("/api/admin/agents/opencode", { headers, signal: AbortSignal.timeout(15000) });
+          const pd = await pr.json().catch(() => null);
+          const m = (pd && pd.messages || []).find((x) => x.id === d.id);
+          if (m && (m.status === "answered" || m.status === "error")) {
+            reply = m.status === "error" ? ("Bridge error: " + (m.reply || "unknown")) : (m.reply || "…");
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+        chatMessage(label, reply, "agent");
+        histories[chatAgent].push({ role: "user", content: message }, { role: "assistant", content: reply });
+      } else {
+        const reply = (d && d.reply) || "…";
+        chatMessage(label, reply, "agent");
+        histories[chatAgent].push({ role: "user", content: message }, { role: "assistant", content: reply });
+      }
+      if (histories[chatAgent].length > 40) histories[chatAgent].splice(0, histories[chatAgent].length - 40);
+    } catch (err) {
+      thinking.remove();
+      chatMessage("error", err.message, "error");
+    } finally {
+      chatSend.disabled = false;
+      chatInput.focus();
+    }
+  }
+
+
+  $("talk-001").addEventListener("click", () => openChat("001"));
+  $("chat-close").addEventListener("click", closeChat);
+  chat.addEventListener("click", (e) => { if (e.target.dataset.chatClose) closeChat(); });
+  document.querySelectorAll(".chat__switch button").forEach((b) => {
+    b.addEventListener("click", () => openChat(b.dataset.agent));
+  });
+  document.querySelectorAll(".chat__quick button").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (!b.dataset.q) return;
+      sendChat(b.dataset.q);
+    });
+  });
+  $("chat-draft-lungelo").addEventListener("click", () => {
+    openChat("q2");
+    sendChat(
+      "Write a message to Lungelo, who signed up for Vertex but has never run a scan. Ask what market and timeframe he trades and offer to run the first read free."
+    );
+  });
+  $("chat-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendChat(chatInput.value);
+  });
+
+  // ---- Recent scans -------------------------------------------------------
+  const scansModal = $("scans-modal");
+
+  function renderScanRows(list, subtitle, emptyText) {
+    const body = $("scans-body");
+    if (!body) return;
+    set("scans-sub", subtitle);
+    body.innerHTML = "";
+    if (!list.length) {
+      body.appendChild(el("div", "modal__empty", emptyText || "No scans recorded yet."));
+      return;
+    }
+    list.forEach((s) => {
+      const row = el("div", "scan");
+      row.appendChild(el("div", "scan__email", s.email || "unknown"));
+      row.appendChild(el("div", "scan__time", clock(s.at) + " · " + ago(s.at)));
+      const meta = el("div", "scan__meta");
+      meta.appendChild(el("span", "scan__pair", (s.pair || "—") + " · " + (s.timeframe || "—")));
+      if (s.source === "image") meta.appendChild(document.createTextNode(" · image"));
+      if (s.confidence != null) meta.appendChild(document.createTextNode(" · " + s.confidence + "%"));
+      meta.appendChild(document.createTextNode(" · "));
+      const side = el(
+        "span",
+        "scan__side " + (s.side === "long" ? "buy" : s.side === "short" ? "sell" : ""),
+        s.side ? s.side.toUpperCase() : "NO TRADE"
+      );
+      meta.appendChild(side);
+      if (s.bias) meta.appendChild(document.createTextNode(" · " + s.bias));
+      row.appendChild(meta);
+      body.appendChild(row);
+    });
+  }
+
+  async function loadScanHistory() {
+    const body = $("scans-body");
+    if (body) body.innerHTML = '<div class="modal__empty">Loading the record…</div>';
+    try {
+      const session = window.Auth ? await window.Auth.getSession().catch(() => null) : null;
+      if (!session || !session.access_token) {
+        set("scans-sub", "Sign in required");
+        if (body) {
+          body.innerHTML =
+            '<div class="modal__empty">Your admin login has expired. <a href="/login?next=/brain">Sign in again</a>, then reopen this.</div>';
+        }
+        return;
+      }
+      const r = await fetch("/api/admin/scans/recent?limit=100", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store"
+      });
+      const d = await r.json().catch(() => null);
+      if (r.status === 401 || r.status === 403) {
+        set("scans-sub", "Sign in required");
+        if (body) {
+          body.innerHTML =
+            '<div class="modal__empty">Admin data needs your login. <a href="/login?next=/brain">Sign in again</a>, then reopen this.</div>';
+        }
+        return;
+      }
+      if (!r.ok) throw new Error((d && d.error) || "Could not load the record.");
+      const rows = (Array.isArray(d.scans) ? d.scans : []).map((x) => ({
+        at: x.created_at,
+        email: x.email,
+        pair: x.pair,
+        timeframe: x.timeframe,
+        bias: x.bias,
+        side: x.signal === "buy" ? "long" : x.signal === "sell" ? "short" : ""
+      }));
+      renderScanRows(rows, rows.length + " scans · full record", "No scans recorded yet. The first customer scan will appear here.");
+    } catch (err) {
+      const live = (state.data && state.data.scans) || [];
+      renderScanRows(
+        live,
+        live.length + " since restart · history unavailable",
+        "No scans since the restart. The full record needs supabase/admin_recent_scans.sql — run it once in Supabase."
+      );
+    }
+  }
+
+  function openScans() {
+    scansModal.hidden = false;
+    loadScanHistory();
+  }
+  function closeScans() { scansModal.hidden = true; }
+
+  $("stat-scans").addEventListener("click", openScans);
+  $("scans-close").addEventListener("click", closeScans);
+  scansModal.addEventListener("click", (e) => { if (e.target.dataset.close) closeScans(); });
+
+  $("stat-users").addEventListener("click", openUsers);
+  $("users-close").addEventListener("click", closeUsers);
+  modal.addEventListener("click", (e) => { if (e.target.dataset.close) closeUsers(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!scansModal.hidden) closeScans();
+    if (!chat.hidden) closeChat();
+    if (!modal.hidden) closeUsers();
+  });
+
+  $("refresh").addEventListener("click", load);
+
+  $("phone-test").addEventListener("click", async () => {
+    const btn = $("phone-test");
+    btn.disabled = true;
+    set("phone-text", "Sending a real test…");
+    try {
+      const session = window.Auth ? await window.Auth.getSession().catch(() => null) : null;
+      if (!session || !session.access_token) {
+        set("phone-text", "Sign in at /login?next=/brain first, then try again.");
+        btn.disabled = false;
+        return;
+      }
+      const r = await fetch("/api/brain/phone-test", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + session.access_token }
+      });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error((d && d.error) || "Could not send.");
+      const delivered = Array.isArray(d.delivered) ? d.delivered : [];
+      if (delivered.includes("telegram")) {
+        set("phone-text", "Test sent to Telegram. Check your phone.");
+      } else if (delivered.length) {
+        set("phone-text", "No phone channel configured — delivered by " + delivered.join(", ") + " instead. Add Telegram for phone alerts.");
+      } else {
+        const failed = (d.failed || []).map((f) => f.channel + ": " + f.error).join(" · ");
+        set("phone-text", "Nothing delivered. " + (failed || d.skipped || "No channel configured."));
+      }
+    } catch (err) {
+      set("phone-text", "Test failed: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  tickClock();
+  setInterval(tickClock, 1000);
+  load();
+  setInterval(load, 30000);
+})();
+</script>
+</body>
+</html>

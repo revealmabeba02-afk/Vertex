@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+  try {
+    var ref = new URLSearchParams(location.search).get("ref");
+    if (ref) localStorage.setItem("vertex_ref", ref.trim());
+  } catch (e) { /* localStorage unavailable — skip quietly */ }
+  try {
+    var src = new URLSearchParams(location.search).get("src");
+    if (src && ["tiktok","instagram","youtube","facebook","direct"].includes(src.trim().toLowerCase())) {
+      localStorage.setItem("vertex_source", src.trim().toLowerCase());
+    }
+  } catch (e) {}
+  try {
+    if (localStorage.getItem("vertex-theme") === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+    var savedAccent = localStorage.getItem("vertex-accent-v2");
+    if (savedAccent) {
+      document.documentElement.setAttribute("data-accent", savedAccent);
+    }
+  } catch (e) {}
+</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0908" />
+<title>Vertex Chart Scanner - AI Forex Chart Reader | Bias, Entry, Stop, Target</title>
+<meta name="description" content="Upload a forex chart screenshot and get bias, structure, key levels, entry, stop, targets and invalidation in seconds. 2 free scans every day, then 10 reads for R99." />
+<link rel="canonical" href="https://vertex-9s4c.onrender.com/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Vertex Chart Scanner" />
+<meta property="og:url" content="https://vertex-9s4c.onrender.com/" />
+<meta property="og:title" content="Vertex Chart Scanner - AI Forex Chart Reader" />
+<meta property="og:description" content="Upload a forex chart screenshot and get bias, structure, levels, entry, stop and targets in seconds. 2 free scans daily." />
+<meta property="og:image" content="https://vertex-9s4c.onrender.com/vertex-cover.png" />
+<meta property="og:image:width" content="1500" />
+<meta property="og:image:height" content="875" />
+<meta property="og:image:alt" content="Vertex Chart Scanner: read any forex chart in seconds, with bias, structure, entry, stop and target." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Vertex Chart Scanner - AI Forex Chart Reader" />
+<meta name="twitter:description" content="Upload a forex chart screenshot and get bias, structure, levels, entry, stop and targets in seconds. 2 free scans daily." />
+<meta name="twitter:image" content="https://vertex-9s4c.onrender.com/vertex-cover.png" />
+<meta name="twitter:image:alt" content="Vertex Chart Scanner: read any forex chart in seconds, with bias, structure, entry, stop and target." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+
+<!-- Structured data: tells Google this is a web app for forex chart analysis,
+     which is what makes a search result eligible for a richer listing instead
+     of a plain blue link. Prices match the pricing page exactly — never put a
+     number here that the page does not show. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Vertex Chart Scanner",
+  "applicationCategory": "FinanceApplication",
+  "operatingSystem": "Web",
+  "description": "Forex chart scanner: upload a chart and get market bias, structure, key levels, entry, stop and targets in seconds.",
+  "url": "https://vertex-9s4c.onrender.com/",
+  "inLanguage": "en",
+  "featureList": [
+    "Market bias and confidence",
+    "Market structure and key levels",
+    "Entry plan with trigger and zone",
+    "Stop loss and invalidation",
+    "Take-profit targets and risk-to-reward",
+    "Smart-money concepts: order blocks, liquidity sweeps, FVGs, BOS and CHoCH",
+    "Levels drawn on your own chart"
+  ],
+  "offers": [
+    { "@type": "Offer", "price": "99", "priceCurrency": "ZAR", "description": "10 scans" },
+    { "@type": "Offer", "price": "179", "priceCurrency": "ZAR", "description": "20 scans" }
+  ]
+}
+</script>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Vertex" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body class="page-landing">
+
+
+<header class="topbar">
+  <div class="topbar__pill">
+    <a class="brand" href="/" aria-label="Vertex Scanner home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="20" height="20">
+          <defs>
+            <linearGradient id="vb-ring-landing0" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/></linearGradient>
+            <linearGradient id="vb-silver-landing0" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
+            <linearGradient id="vb-green-landing0" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/></linearGradient>
+            <linearGradient id="vb-sheen-landing0" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <radialGradient id="vb-bg-landing0" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/></radialGradient>
+            <clipPath id="vb-clip-landing0"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+          </defs>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-landing0)"/>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#vb-ring-landing0)" stroke-width="6"/>
+          <g clip-path="url(#vb-clip-landing0)">
+<g opacity="0.55" stroke="#E8A24A" stroke-width="1.2" fill="none"><path d="M20,30 h25 v15 h20"/><path d="M20,170 h30 v-20 h15"/><path d="M180,40 h-22 v12 h-18"/><path d="M180,160 h-28 v-18 h-12"/><circle cx="45" cy="30" r="2" fill="#E8A24A"/><circle cx="155" cy="40" r="2" fill="#E8A24A"/><circle cx="50" cy="170" r="2" fill="#E8A24A"/><circle cx="152" cy="160" r="2" fill="#E8A24A"/></g>
+            <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#vb-sheen-landing0)" opacity="0.55"/>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#vb-silver-landing0)" stroke-width="24" stroke-linecap="round"/>
+            <path d="M100,152 L144,50" fill="none" stroke="url(#vb-green-landing0)" stroke-width="24" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </span>
+      <span class="brand__name brand__name--hide-xs">Vertex Scanner</span>
+    </a>
+
+    <nav class="topbar__nav" aria-label="Page sections">
+      <a class="navpill" href="#how">How it works</a>
+      <a class="navpill" href="#pricing">Pricing</a>
+    </nav>
+
+    <div class="topbar__actions" id="nav-guest">
+      <a class="btn btn--ghost" href="/login">Log in</a>
+      <a class="btn btn--primary" href="/signup">Sign up</a>
+    </div>
+    <div class="topbar__actions" id="nav-user" hidden>
+      <a class="btn btn--primary" href="/app">Open scanner</a>
+    </div>
+  </div>
+</header>
+
+<main class="landing">
+
+  <!-- ============ HERO ============ -->
+  <section class="lhero">
+    <div class="lhero__copy">
+      <h1 class="lhero__title">Your chart, <em>read in seconds.</em></h1>
+      <p class="lhero__lede">Upload a chart screenshot. Get the direction, key levels, entry, stop and target — explained in plain language.</p>
+      <div class="lhero__cta">
+        <a class="btn btn--primary btn--lg" href="/signup">Scan a chart free</a>
+        <a class="lhero__link" href="#features">See what a read includes →</a>
+      </div>
+      <p class="lhero__small">2 free scans daily &middot; no card required</p>
+    </div>
+    <div class="lhero__visual" aria-hidden="true">
+      <img src="/img/vertex-hero-read.png" alt="" width="1000" height="1000" loading="eager" />
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section class="lsection" id="features" aria-labelledby="features-title">
+    <div class="lsection__head">
+      <h2 class="lsection__title" id="features-title">One clean read</h2>
+      <p class="lsection__lede">The same four answers every time, so you know exactly where to look.</p>
+    </div>
+
+    <ul class="features">
+      <li class="feature">
+        <span class="feature__icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+        </span>
+        <h3>Bias and structure</h3>
+        <p>Bullish, bearish or ranging, with the swing highs and lows that back it up.</p>
+      </li>
+      <li class="feature">
+        <span class="feature__icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </span>
+        <h3>Key levels</h3>
+        <p>Support, resistance and the zones price is reacting to, read straight off your chart.</p>
+      </li>
+      <li class="feature">
+        <span class="feature__icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+        <h3>Entries, stop and targets</h3>
+        <p>Possible entry zones with the trigger to wait for, where the stop sits and where to take profit.</p>
+      </li>
+      <li class="feature">
+        <span class="feature__icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+        </span>
+        <h3>Invalidation</h3>
+        <p>The exact move that proves the idea wrong, so you know when to step aside.</p>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="lsection" id="how" aria-labelledby="how-title">
+    <div class="lsection__head">
+      <h2 class="lsection__title" id="how-title">Three steps</h2>
+      <p class="lsection__lede">From signup to your first read in a few clicks.</p>
+    </div>
+
+    <ol class="how__steps">
+      <li class="how__step">
+        <span class="how__num">01</span>
+        <h3>Upload your chart</h3>
+        <p>Drop a chart screenshot, pick the timeframe, then scan.</p>
+      </li>
+      <li class="how__step">
+        <span class="how__num">02</span>
+        <h3>Pick the timeframe</h3>
+        <p>Match the timeframe on your chart so the read is scaled correctly.</p>
+      </li>
+      <li class="how__step">
+        <span class="how__num">03</span>
+        <h3>Scan and read the plan</h3>
+        <p>Bias, entry, stop and target in seconds. No indicator setup.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ============ PRICING ============ -->
+  <section class="lsection" id="pricing" aria-labelledby="pricing-title">
+    <div class="lsection__head">
+      <h2 class="lsection__title" id="pricing-title">Simple pricing</h2>
+      <p class="lsection__lede">Pick a pack. Every pack includes the full plan on every market and timeframe. One-time payment. No subscription.</p>
+    </div>
+
+    <ul class="tiers">
+      <li class="tier">
+        <h3 class="tier__name">Taster</h3>
+        <p class="tier__blurb">Try 10 full reads.</p>
+        <p class="tier__price"><span class="tier__amount">R99</span><span class="tier__usd">$4.99</span></p>
+        <p class="tier__scans"><strong>10 scans</strong> &middot; R9.90 per scan</p>
+        <a class="btn btn--ghost btn--lg tier__cta" href="/signup">Start with 10 scans</a>
+      </li>
+
+      <li class="tier">
+        <h3 class="tier__name">Starter</h3>
+        <p class="tier__blurb">20 reads for your own charts.</p>
+        <p class="tier__price"><span class="tier__amount">R179</span><span class="tier__usd">$8.99</span></p>
+        <p class="tier__scans"><strong>20 scans</strong> &middot; R8.95 per scan</p>
+        <a class="btn btn--ghost btn--lg tier__cta" href="/signup">Get 20 scans</a>
+      </li>
+
+    </ul>
+
+    <p class="tiers__note">Each scan uses one credit. Two free scans a day stay free, every failed scan is refunded automatically, and credits never expire.</p>
+
+    <div class="read-includes" aria-label="What a scan gives you">
+      <p class="read-includes__title">What you get</p>
+      <ul class="read-includes__grid">
+        <li><strong>Any chart</strong><span>Forex, Gold, indices. Any timeframe.</span></li>
+        <li><strong>The full plan</strong><span>Bias, structure, entry, stop, targets, invalidation.</span></li>
+        <li><strong>Marked chart</strong><span>Every level drawn on your screenshot.</span></li>
+        <li><strong>Honest read</strong><span>Evidence or "not enough data" — never a forced call.</span></li>
+      </ul>
+      <p class="read-includes__note">10 reads R99 · 20 reads R179 · one-time, no subscription. Technical analysis only, not financial advice.</p>
+      <details class="read-includes__more">
+        <summary>See all details</summary>
+        <ul>
+          <li><strong>Bias &amp; confidence</strong> — bullish, bearish or ranging, Low / Medium / High.</li>
+          <li><strong>Structure &amp; key levels</strong> — trend, swing points, support/resistance, pattern.</li>
+          <li><strong>Entry plan</strong> — the trigger to wait for, the zone and why.</li>
+          <li><strong>Stop &amp; invalidation</strong> — where the stop sits, and the move that proves it wrong.</li>
+          <li><strong>Targets &amp; R:R</strong> — take-profit levels with a risk-to-reward estimate.</li>
+          <li><strong>Smart money</strong> — order blocks, liquidity sweeps, FVGs, BOS / CHoCH when visible.</li>
+          <li><strong>Context</strong> — event risk and what the read could not confirm.</li>
+          <li><strong>Price</strong> — R99 = 10 reads at R9.90 each; R179 = 20 reads at R8.95 each (about 10% less per read). Credits don't expire; a failed read is refunded.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="lsection" id="faq" aria-labelledby="faq-title">
+    <div class="lsection__head">
+      <h2 class="lsection__title" id="faq-title">FAQ</h2>
+      <p class="lsection__lede">What to know before your first scan.</p>
+    </div>
+    <div style="max-width: 780px; margin: 0 auto; display: grid; gap: 10px;">
+      <details class="settings-card faq-item" open>
+        <summary>Is this financial advice?</summary>
+        <p>No. Vertex gives a technical read from live price bars — bias, structure, levels, a plan. The confidence figure shows how well the plan and the higher timeframes line up. It is not a win rate, a promise, or a recommendation to trade.</p>
+      </details>
+      <details class="settings-card faq-item">
+        <summary>What happens if a scan fails?</summary>
+        <p>Nothing is charged. A failed scan is refunded automatically — the free scan or the credit goes straight back to your account.</p>
+      </details>
+      <details class="settings-card faq-item">
+        <summary>Which markets and timeframes?</summary>
+        <p>Forex majors, metals (Gold, Silver) and indices (US30, NAS100), from 1 minute up to weekly — upload a chart for any market you trade.</p>
+      </details>
+      <details class="settings-card faq-item">
+        <summary>Do I need to connect my broker?</summary>
+        <p>No. Nothing to install, no account linking. Open the site, upload a chart, read the result. Broker connection is optional and separate.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section class="cta-band" aria-labelledby="cta-title">
+    <h2 class="lsection__title" id="cta-title">Scan your next chart.</h2>
+    <p class="lsection__lede">Create an account. Two free scans every day.</p>
+    <div class="lhero__cta">
+      <a class="btn btn--primary btn--lg" href="/signup">Start free</a>
+      <a class="btn btn--ghost btn--lg" href="/login">I already have an account</a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="footer__brand">Vertex</div>
+    <nav class="footer__links" aria-label="Footer">
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="/login">Log in</a>
+      <a href="/signup">Sign up</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/status">Status</a>
+    </nav>
+    <p class="footer__legal">Vertex Chart Scanner provides technical, AI generated analysis of charts and live price data for educational purposes only. It is not financial advice, not a recommendation to buy or sell, and not a guarantee of any market outcome. Trading forex carries a high risk of loss. © <span id="year"></span> Vertex Chart Scanner.</p>
+  </footer>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/auth-client.js"></script>
+<script>
+  document.getElementById("year").textContent = new Date().getFullYear();
+
+  // Logged in visitors see a button straight into the scanner instead of
+  // log in and sign up.
+  window.Auth.getSession().then((session) => {
+    if (!session) return;
+    document.getElementById("nav-guest").hidden = true;
+    document.getElementById("nav-user").hidden = false;
+  }).catch(() => {});
+
+  // One answer at a time, so the FAQ stays short and the open item is obvious.
+  const faqItems = [...document.querySelectorAll("#faq details")];
+  faqItems.forEach((item) => {
+    item.addEventListener("toggle", () => {
+      if (!item.open) return;
+      faqItems.forEach((other) => {
+        if (other !== item) other.open = false;
+      });
+    });
+  });
+</script><a class="dm-fab" href="https://wa.me/27679146550?text=Hi%20Vertex%20%E2%80%94%20I%20have%20a%20question" target="_blank" rel="noopener" aria-label="Message Vertex on WhatsApp">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.2s-.8 1-.9 1.1c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.3-.4.1-.2 0-.4 0-.5C10.4 9 10 8 9.8 7.6c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-1 1-1 2.3 0 1.4 1 2.7 1.1 2.9.1.2 2 3 4.8 4.2.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4z"/><path d="M12 2a10 10 0 00-8.5 15.2L2 22l4.9-1.5A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.1l-.3-.2-3 1 1-2.9-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
+  <span class="dm-fab__label">Message us</span>
+</a>
+
+<script>
+  // Register the install-only service worker here too, so a visitor who lands
+  // on the homepage can still install Vertex on Android without first visiting
+  // /app. iOS ignores this and uses Share -> Add to Home Screen.
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+</script>
+
+</body>
+</html>

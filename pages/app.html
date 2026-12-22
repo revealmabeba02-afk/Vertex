@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en" class="auth-check">
+<head>
+<script>
+  try {
+    if (localStorage.getItem("vertex-theme") === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+    var savedAccent = localStorage.getItem("vertex-accent-v2");
+    if (savedAccent) {
+      document.documentElement.setAttribute("data-accent", savedAccent);
+    }
+    if (localStorage.getItem("vertex-sidebar") === "collapsed") {
+      document.documentElement.setAttribute("data-sidebar", "collapsed");
+    }
+  } catch (e) {}
+</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0908" />
+<title>Vertex Chart Scanner · Forex Structure &amp; Bias Reader</title>
+<meta name="description" content="Upload a chart and get an AI read of bias, market structure, key levels and trade zones." />
+<meta name="robots" content="noindex, follow" />
+<link rel="canonical" href="https://vertex-9s4c.onrender.com/app" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Vertex" />
+<link rel="stylesheet" href="/site.css" />
+<!-- Hidden until app.js has checked the session (see the top of app.js). The
+     timer and the noscript rule make sure the page can never stay blank. -->
+<style>.auth-check body { visibility: hidden; }</style>
+<noscript><style>.auth-check body { visibility: visible; }</style></noscript>
+<script>setTimeout(function () { document.documentElement.classList.remove("auth-check"); }, 4000);</script>
+<!-- Flat corners on the scan-result screen only, to match the admin page's
+     new look — the rest of the app (landing, login, etc.) is untouched. -->
+<style>
+  #state-result .result-page-actions,
+  #state-result .result-page-actions *,
+  #state-result .result__head,
+  #state-result .result__head * {
+    border-radius: 0 !important;
+  }
+  /* The plan metrics are cards, not admin-table cells: keep them soft. */
+  #state-result .keyline__item {
+    border-radius: 20px !important;
+  }
+</style>
+</head>
+<body class="page-app">
+
+
+<div class="app-shell">
+
+<!-- Mobile-only slim top bar: the Vertex mark on the left (icon only, no
+     wordmark — King wanted the name off this bar but the mark back on),
+     hamburger on the right. The desktop sidebar is always visible, so this
+     stays hidden there (see style.css). -->
+<div class="mobile-topbar" id="mobile-topbar">
+  <span class="mobile-topbar__mark" aria-hidden="true">
+    <svg viewBox="0 0 200 200" width="26" height="26">
+          <defs>
+            <linearGradient id="vb-ring-mtop" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/></linearGradient>
+            <linearGradient id="vb-silver-mtop" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
+            <linearGradient id="vb-green-mtop" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/></linearGradient>
+            <linearGradient id="vb-sheen-mtop" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <radialGradient id="vb-bg-mtop" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/></radialGradient>
+            <clipPath id="vb-clip-mtop"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+          </defs>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-mtop)"/>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#vb-ring-mtop)" stroke-width="6"/>
+          <g clip-path="url(#vb-clip-mtop)">
+<g opacity="0.55" stroke="#E8A24A" stroke-width="1.2" fill="none"><path d="M20,30 h25 v15 h20"/><path d="M20,170 h30 v-20 h15"/><path d="M180,40 h-22 v12 h-18"/><path d="M180,160 h-28 v-18 h-12"/><circle cx="45" cy="30" r="2" fill="#E8A24A"/><circle cx="155" cy="40" r="2" fill="#E8A24A"/><circle cx="50" cy="170" r="2" fill="#E8A24A"/><circle cx="152" cy="160" r="2" fill="#E8A24A"/></g>
+            <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#vb-sheen-mtop)" opacity="0.55"/>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#vb-silver-mtop)" stroke-width="24" stroke-linecap="round"/>
+            <path d="M100,152 L144,50" fill="none" stroke="url(#vb-green-mtop)" stroke-width="24" stroke-linecap="round"/>
+          </g>
+        </svg>
+  </span>
+  <button type="button" id="mobile-nav-btn" class="mobile-nav-btn" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+  </button>
+</div>
+
+<!-- Dims the page behind the slide-out drawer on mobile; click closes it. -->
+<div class="mobile-nav-backdrop" id="mobile-nav-backdrop" hidden></div>
+
+<!-- Bottom tab bar: mobile-only, the four daily sections. Settings stays in
+     the drawer so there is only one Settings entry. Reuses .navpill[data-view]
+     so showView()'s existing active-state and routing logic drives these for
+     free — no extra JS needed. -->
+<nav class="bottom-tabbar" id="bottom-tabbar" role="tablist" aria-label="Main sections">
+  <a class="navpill bottom-tabbar__item" href="#scan" data-view="scan" role="tab" aria-selected="true" aria-controls="view-scan">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 011-1h3M17 3h3a1 1 0 011 1v3M21 17v3a1 1 0 01-1 1h-3M7 21H4a1 1 0 01-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>Scan</span>
+  </a>
+  <a class="navpill bottom-tabbar__item" href="#news" data-view="news" role="tab" aria-selected="false" aria-controls="view-news">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+    <span>News</span>
+  </a>
+  <a class="navpill bottom-tabbar__item" href="#history" data-view="history" role="tab" aria-selected="false" aria-controls="view-history">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 106 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
+    <span>History</span>
+  </a>
+  <a class="navpill bottom-tabbar__item" href="#credits" data-view="credits" role="tab" aria-selected="false" aria-controls="view-credits">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2a2.6 2.6 0 00-2.5-1.7c-1.4 0-2.5.9-2.5 2.1 0 1.3 1.1 1.9 2.5 2.2 1.5.4 2.7 1 2.7 2.3 0 1.3-1.2 2.2-2.7 2.2a2.7 2.7 0 01-2.6-1.8"/><path d="M12 6v12"/></svg>
+    <span>Credits</span>
+  </a>
+  <!-- Settings lives in the drawer only (one entry, not two). The four tabs
+       here are the daily actions: Scan, News, History, Credits. -->
+</nav>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar__top">
+    <a class="brand" href="/" aria-label="Vertex Scanner home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="22" height="22">
+          <defs>
+            <linearGradient id="vb-ring-sbar" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/></linearGradient>
+            <linearGradient id="vb-silver-sbar" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
+            <linearGradient id="vb-green-sbar" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/></linearGradient>
+            <linearGradient id="vb-sheen-sbar" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <radialGradient id="vb-bg-sbar" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/></radialGradient>
+            <clipPath id="vb-clip-sbar"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+          </defs>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-sbar)"/>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#vb-ring-sbar)" stroke-width="6"/>
+          <g clip-path="url(#vb-clip-sbar)">
+<g opacity="0.55" stroke="#E8A24A" stroke-width="1.2" fill="none"><path d="M20,30 h25 v15 h20"/><path d="M20,170 h30 v-20 h15"/><path d="M180,40 h-22 v12 h-18"/><path d="M180,160 h-28 v-18 h-12"/><circle cx="45" cy="30" r="2" fill="#E8A24A"/><circle cx="155" cy="40" r="2" fill="#E8A24A"/><circle cx="50" cy="170" r="2" fill="#E8A24A"/><circle cx="152" cy="160" r="2" fill="#E8A24A"/></g>
+            <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#vb-sheen-sbar)" opacity="0.55"/>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#vb-silver-sbar)" stroke-width="24" stroke-linecap="round"/>
+            <path d="M100,152 L144,50" fill="none" stroke="url(#vb-green-sbar)" stroke-width="24" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </span>
+      <span class="brand__name">Vertex Scanner</span>
+    </a>
+  </div>
+
+  <button type="button" class="sidenav__back" id="mobile-nav-close" aria-label="Close menu">← Back</button>
+
+  <nav class="sidenav" role="tablist" aria-label="Sections">
+    <a class="navpill is-active" href="#scan" data-view="scan" role="tab" aria-selected="true" aria-controls="view-scan" id="tab-scan">Scanner</a>
+    <a class="navpill" href="#credits" data-view="credits" role="tab" aria-selected="false" aria-controls="view-credits" id="tab-credits">Credits</a>
+    <a class="navpill" href="#history" data-view="history" role="tab" aria-selected="false" aria-controls="view-history" id="tab-history">History</a>
+    <a class="navpill" href="#news" data-view="news" role="tab" aria-selected="false" aria-controls="view-news" id="tab-news">News (NFP)</a>
+    <a class="navpill" href="#settings" data-view="settings" role="tab" aria-selected="false" aria-controls="view-settings" id="tab-settings">Settings</a>
+    <details class="sidenav__more">
+      <summary class="navpill">More</summary>
+      <a class="navpill" href="#how" data-view="how" role="tab" aria-selected="false" aria-controls="view-how" id="tab-how">How it works</a>
+      <a class="navpill" href="#help" data-view="help" role="tab" aria-selected="false" aria-controls="view-help" id="tab-help">Help</a>
+    </details>
+  </nav>
+
+  <div class="sidebar__foot">
+    <a href="#credits" data-view="credits" class="credit-pill" id="credit-pill">
+      <span class="credit-pill__dot" aria-hidden="true"></span>
+      <span id="credit-pill-text">— credits</span>
+    </a>
+
+    <div id="global-toast" class="global-toast" hidden role="status" aria-live="polite"></div>
+
+    <div class="status" id="status" data-state="checking">
+      <span class="status__dot" aria-hidden="true"></span>
+      <span class="status__text" id="status-text">Checking</span>
+    </div>
+
+    <div class="account" id="account" hidden>
+      <span class="account__email" id="account-email"></span>
+      <button type="button" class="btn btn--ghost" id="logout-btn">Log out</button>
+    </div>
+  </div>
+</aside>
+
+<main class="page">
+
+ <div class="view" id="view-scan" role="tabpanel" aria-labelledby="tab-scan">
+
+  <!-- ============ HERO + INPUT ============ -->
+  <section class="hero" aria-label="Upload a chart">
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      <span id="scan-mode-eyebrow">Chart photo read</span>
+    </p>
+    <span id="streak-badge" class="streak-badge" hidden>🔥 <span id="streak-value">0</span> day streak</span>
+    <h1 class="hero__title" id="scan-mode-title">Upload a chart. Get a plan.</h1>
+    <p class="hero__lede" id="scan-mode-lede">Upload a chart, pick the timeframe, then scan.</p>
+
+    <div class="session-clock" id="session-clock" aria-label="Market session status">
+      <div class="session-clock__pill" data-session="sydney"><span class="session-clock__dot"></span><span class="session-clock__name">Sydney</span></div>
+      <div class="session-clock__pill" data-session="tokyo"><span class="session-clock__dot"></span><span class="session-clock__name">Tokyo</span></div>
+      <div class="session-clock__pill" data-session="london"><span class="session-clock__dot"></span><span class="session-clock__name">London</span></div>
+      <div class="session-clock__pill" data-session="newyork"><span class="session-clock__dot"></span><span class="session-clock__name">New York</span></div>
+    </div>
+
+    <p class="setup-notice" id="setup-notice" hidden>Accounts are not connected yet, so scanning is switched off. Add the Supabase keys to <code>server/.env</code> and restart. See SUPABASE_SETUP.md.</p>
+
+    <form id="scan-form" class="scanform" novalidate>
+
+      <p id="scan-fallback-note" class="scan-panel__note" hidden></p>
+
+      <div class="scan-panel" id="scan-image-panel">
+        <label class="dropzone" id="chart-dropzone" for="chart-file">
+          <input type="file" id="chart-file" accept="image/png,image/jpeg,image/webp" hidden />
+          <span class="dropzone__empty" id="chart-dropzone-empty">
+            <span class="dropzone__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            </span>
+            <span class="dropzone__text">Drop your chart screenshot here</span>
+            <span class="dropzone__hint">or click to choose · PNG, JPG or WEBP · up to 7 MB · paste with Ctrl+V</span>
+          </span>
+          <span class="dropzone__preview" id="chart-preview-wrap" hidden>
+            <img id="chart-preview" alt="Selected chart screenshot" />
+          </span>
+          <button type="button" class="dropzone__remove" id="chart-remove" hidden>Remove</button>
+          <span class="corner corner--tl" aria-hidden="true"></span>
+          <span class="corner corner--tr" aria-hidden="true"></span>
+          <span class="corner corner--bl" aria-hidden="true"></span>
+          <span class="corner corner--br" aria-hidden="true"></span>
+        </label>
+        <p class="scan-panel__note" id="image-mode-note" hidden></p>
+      </div>
+
+      <fieldset class="tf">
+        <legend class="tf__legend">Timeframe</legend>
+        <div class="tf__chips" id="tf-chips">
+          <label class="chip-tf"><input type="radio" name="tf" value="M5" /><span>M5</span></label>
+          <label class="chip-tf"><input type="radio" name="tf" value="M15" /><span>M15</span></label>
+          <label class="chip-tf"><input type="radio" name="tf" value="H1" /><span>H1</span></label>
+          <label class="chip-tf"><input type="radio" name="tf" value="H4" /><span>H4</span></label>
+          <label class="chip-tf"><input type="radio" name="tf" value="D1" /><span>D1</span></label>
+        </div>
+
+        <!-- The chips drive this select. app.js reads its value, so it stays in the DOM. -->
+        <select id="timeframe-select" class="visually-hidden" tabindex="-1" aria-hidden="true">
+          <option value="" selected>Select timeframe</option>
+          <option value="M1">1 minute</option>
+          <option value="M5">5 minutes</option>
+          <option value="M15">15 minutes</option>
+          <option value="M30">30 minutes</option>
+          <option value="H1">1 hour</option>
+          <option value="H4">4 hours</option>
+          <option value="D1">1 day</option>
+          <option value="W1">1 week</option>
+        </select>
+      </fieldset>
+
+      <button type="submit" id="scan-btn" class="scan-btn" disabled>
+        <span class="scan-btn__label">Scan now</span>
+        <span class="scan-btn__spinner" aria-hidden="true"></span>
+      </button>
+
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+      <p class="scan-credit-line"><span id="scan-limit-text">2 free scans daily</span> &middot; 1 scan per read. <a href="#credits" data-view="credits">Buy credits</a></p>
+      <div id="low-balance-nudge" class="scan-paywall" hidden role="dialog" aria-modal="true" aria-labelledby="scan-paywall-title">
+        <div class="scan-paywall__card">
+          <div class="scan-paywall__copy">
+            <p class="scan-paywall__title" id="scan-paywall-title">You're out of scans</p>
+            <p class="scan-paywall__text">Free scans reset daily. Buy a pack to keep scanning now.</p>
+          </div>
+          <div class="scan-paywall__actions">
+            <a href="#credits" data-view="credits" class="btn btn--primary" id="scan-paywall-buy">View credit packs</a>
+            <button type="button" class="btn btn--ghost" id="scan-paywall-dismiss">Not now</button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Saved pairs strip: filled by app.js from localStorage, hidden when empty. -->
+    <section class="watchlist" id="watchlist-strip" aria-label="Saved pairs" hidden>
+      <p class="watchlist__title">Saved pairs</p>
+      <div class="watchlist__tiles" id="watchlist-tiles"></div>
+    </section>
+
+    <figure class="motivation" id="motivation">
+      <blockquote class="motivation__quote" id="motivation-quote"></blockquote>
+      <figcaption class="motivation__author" id="motivation-author"></figcaption>
+    </figure>
+
+    <p class="platforms">Forex · Gold · Indices</p>
+    <p class="disclaimer-note disclaimer-note--hero">Technical, AI generated analysis of live price data. Not financial advice.</p>
+  </section>
+
+  <!-- ============ OUTPUT ============ -->
+  <section class="output is-idle" id="output" aria-label="Analysis results" aria-live="polite">
+
+    <div id="state-empty" class="state state--empty"></div>
+
+    <div id="state-loading" class="state state--loading" hidden>
+      <div class="scan-hud">
+        <img id="scan-hud-bg" class="scan-hud__bg" alt="" aria-hidden="true" hidden />
+        <svg class="scan-hud__green-bg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="hud-bg" cx="50%" cy="30%" r="80%">
+              <stop offset="0%" stop-color="#0E2A1C"/>
+              <stop offset="48%" stop-color="#061A11"/>
+              <stop offset="100%" stop-color="#010705"/>
+            </radialGradient>
+            <linearGradient id="hud-green" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#7EE8B9"/><stop offset="100%" stop-color="#C9822F"/></linearGradient>
+            <linearGradient id="hud-fade-v" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+              <stop offset="35%" stop-color="#fff" stop-opacity="0.45"/>
+              <stop offset="70%" stop-color="#fff" stop-opacity="0.7"/>
+              <stop offset="100%" stop-color="#fff" stop-opacity="0.1"/>
+            </linearGradient>
+            <mask id="hud-mask"><rect x="0" y="0" width="1000" height="1000" fill="url(#hud-fade-v)"/></mask>
+            <linearGradient id="hud-diag" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#E8A24A" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="#E8A24A" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <rect width="1000" height="1000" fill="url(#hud-bg)"/>
+          <polygon points="650,0 1000,0 1000,420" fill="url(#hud-diag)"/>
+          <polygon points="0,560 0,1000 380,1000" fill="url(#hud-diag)" transform="rotate(180 500 500)"/>
+          <g mask="url(#hud-mask)" opacity="0.8">
+            <g id="scan-hud-candles"></g>
+            <path id="scan-hud-priceline" fill="none" stroke="#DFFBEC" stroke-width="1.2" stroke-opacity="0.5"/>
+          </g>
+        </svg>
+        <div class="scan-hud__scrim" aria-hidden="true"></div>
+
+        <div class="scan-hud__center">
+          <div class="scan-hud__rings" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <svg class="scan-hud__badge" viewBox="0 0 200 200" width="84" height="84" aria-hidden="true">
+            <defs>
+              <linearGradient id="hud-badge-frame" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#9FF0C9"/><stop offset="100%" stop-color="#2E9E6E"/>
+              </linearGradient>
+              <linearGradient id="hud-badge-vL" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#BFD9CE"/>
+              </linearGradient>
+              <linearGradient id="hud-badge-vR" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#8CF0C4"/><stop offset="100%" stop-color="#3B7BDD"/>
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="188" height="188" rx="42" fill="#0B150F"/>
+            <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#hud-badge-frame)" stroke-width="6"/>
+            <path d="M 58 56 L 100 144" fill="none" stroke="url(#hud-badge-vL)" stroke-width="20" stroke-linecap="round"/>
+            <path d="M 100 144 L 142 56" fill="none" stroke="url(#hud-badge-vR)" stroke-width="20" stroke-linecap="round"/>
+          </svg>
+
+          <p class="scan-hud__title">Vertex is building your trade plan</p>
+
+          <ul class="scan-hud__checklist" id="scan-hud-checklist">
+            <li class="scan-hud__check" data-step="0">
+              <span class="scan-hud__check-icon" aria-hidden="true"></span>
+              <span class="scan-hud__check-label">Mapping market structure</span>
+            </li>
+            <li class="scan-hud__check" data-step="1">
+              <span class="scan-hud__check-icon" aria-hidden="true"></span>
+              <span class="scan-hud__check-label">Scanning liquidity and key levels</span>
+            </li>
+            <li class="scan-hud__check" data-step="2">
+              <span class="scan-hud__check-icon" aria-hidden="true"></span>
+              <span class="scan-hud__check-label">Weighing market bias and momentum</span>
+            </li>
+            <li class="scan-hud__check" data-step="3">
+              <span class="scan-hud__check-icon" aria-hidden="true"></span>
+              <span class="scan-hud__check-label">Building entry, stop-loss and take-profit levels</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div id="state-result" class="result" hidden>
+
+      <div class="result-page-actions">
+        <button type="button" id="result-back-to-scanner" class="ghost-btn">← Back to Scanner</button>
+        <span class="result-page-actions__label">VERTEX ANALYSIS</span>
+      </div>
+
+      <div class="result__head">
+        <div>
+          <div class="result__pair-row">
+            <div class="result__pair" id="res-pair">—</div>
+            <button type="button" id="res-watchlist-btn" class="watchlist-star" aria-label="Add to watchlist" hidden>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </button>
+          </div>
+          <div class="result__meta">
+            <span class="result__tf" id="res-tf">—</span>
+            <span class="result__sep" aria-hidden="true">·</span>
+            <span class="result__confidence-label">Candles</span>
+            <span id="res-confidence" class="result__confidence-value">—</span>
+          </div>
+        </div>
+        <div class="result__head-right">
+          <div id="res-confidence-badge" class="confidence-badge" hidden>
+            <svg class="confidence-badge__ring" viewBox="0 0 36 36" aria-hidden="true">
+              <circle class="confidence-badge__track" cx="18" cy="18" r="15.5"></circle>
+              <circle id="res-confidence-ring" class="confidence-badge__fill" cx="18" cy="18" r="15.5"></circle>
+            </svg>
+            <span id="res-confidence-pct" class="confidence-badge__pct"></span>
+          </div>
+          <div id="res-bias" class="bias-tag bias-tag--neutral">Neutral</div>
+        </div>
+      </div>
+
+      <div class="verdict" id="res-verdict">
+        <div id="res-signal" class="signal-tag signal-tag--none" hidden></div>
+        <p class="verdict__reason" id="res-verdict-reason"></p>
+      </div>
+
+      <p id="res-low-confidence-note" class="settings-row__desc" style="margin: -4px 0 14px; padding: 10px 12px; border: 1px solid var(--amber, #d97706); border-radius: 8px; color: var(--amber, #d97706);" hidden>⚠ Low confidence read — the chart doesn't show a clean setup right now. Consider waiting for a clearer signal rather than trading this one.</p>
+
+      <!-- The plan at a glance: Entry, Stop, Target first, then context
+           levels. Each pill hides itself when the scan has no real number. -->
+      <div id="res-keyline" class="keyline" hidden>
+        <div class="keyline__item keyline__item--entry" id="res-keyline-entry-item" hidden>
+          <span class="keyline__label">Entry</span>
+          <span class="keyline__value" id="res-keyline-entry">—</span>
+        </div>
+        <div class="keyline__item keyline__item--stop" id="res-keyline-stop-item" hidden>
+          <span class="keyline__label">Stop</span>
+          <span class="keyline__value" id="res-keyline-stop">—</span>
+        </div>
+        <div class="keyline__item keyline__item--target" id="res-keyline-target-item" hidden>
+          <span class="keyline__label">Target</span>
+          <span class="keyline__value" id="res-keyline-target">—</span>
+        </div>
+        <div class="keyline__item keyline__item--level" id="res-keyline-level-item" hidden>
+          <span class="keyline__label">Key level</span>
+          <span class="keyline__value" id="res-keyline-level">—</span>
+        </div>
+        <div class="keyline__item keyline__item--low" id="res-keyline-low-item" hidden>
+          <span class="keyline__label">Low</span>
+          <span class="keyline__value" id="res-keyline-low">—</span>
+        </div>
+        <div class="keyline__item keyline__item--high" id="res-keyline-high-item" hidden>
+          <span class="keyline__label">High</span>
+          <span class="keyline__value" id="res-keyline-high">—</span>
+        </div>
+      </div>
+
+        <section class="result-section result-section--wide trade-plan">
+          <div class="trade-plan__head">
+            <h2 class="result-section__title">Trade plan</h2>
+            <button type="button" id="res-copy-plan-btn" class="copy-plan-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/></svg>
+              <span>Copy plan</span>
+            </button>
+            <button type="button" id="res-share-image-btn" class="copy-plan-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span>Share as image</span>
+            </button>
+
+            <button type="button" id="res-report-issue-btn" class="copy-plan-btn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>Report issue</span>
+            </button>
+          </div>
+          <div id="res-report-issue-wrap" style="margin-top:10px;" hidden>
+            <textarea id="res-report-issue-text" class="input" rows="2" maxlength="500" placeholder="What looked wrong about this signal? (optional)" style="resize: vertical; font-family: inherit;"></textarea>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <button type="button" id="res-report-issue-submit" class="scan-btn" style="padding: 10px 16px; flex: 0 0 auto;">
+                <span class="scan-btn__label">Send report</span>
+                <span class="scan-btn__spinner" aria-hidden="true"></span>
+              </button>
+              <button type="button" id="res-report-issue-cancel" class="btn btn--ghost">Cancel</button>
+            </div>
+            <p id="res-report-issue-status" class="credits-status" hidden style="margin-top: 8px;"></p>
+          </div>
+          <div id="res-entries" class="entry-list"></div>
+
+          <div id="res-ladder-wrap" class="trade-ladder" hidden>
+            <div class="trade-ladder__track" id="res-ladder-track"></div>
+          </div>
+
+          <div class="trade-stats">
+            <div class="trade-stat trade-stat--sl">
+              <span class="trade-stat__label">Stop loss</span>
+              <span id="res-sl-value" class="trade-stat__value"></span>
+            </div>
+            <div class="trade-stat trade-stat--tp">
+              <span class="trade-stat__label">Take profit</span>
+              <div id="res-tp-list" class="tp-list"></div>
+            </div>
+            <div class="trade-stat trade-stat--confidence" id="res-confidence-stat" hidden>
+              <span class="trade-stat__label">Confidence</span>
+              <span id="res-confidence-value2" class="trade-stat__value"></span>
+              <div class="confidence-bar"><div id="res-confidence-fill" class="confidence-bar__fill"></div></div>
+            </div>
+            <div class="trade-stat trade-stat--rr" id="res-rr-stat" hidden>
+              <span class="trade-stat__label">Risk : reward</span>
+              <span id="res-rr-value" class="trade-stat__value"></span>
+            </div>
+          </div>
+
+          <details id="res-confidence-why-wrap" class="confidence-why" hidden>
+            <summary>Why this confidence score?</summary>
+            <ul id="res-confidence-why-list" class="confidence-why__list"></ul>
+          </details>
+
+          <p class="trade-plan__label">When this idea is wrong</p>
+          <p id="res-invalidation" class="trade-plan__invalidation"></p>
+
+          <div id="res-news-wrap" class="result-news" hidden>
+            <p class="result-news__title">News today for this market</p>
+            <div id="res-news-list" class="result-news__list"></div>
+          </div>
+
+          <details id="res-risk-calc-wrap" class="confidence-why" hidden>
+            <summary>Position size calculator</summary>
+            <div class="risk-calc">
+              <label class="risk-calc__field">
+                <span>Account balance ($)</span>
+                <input type="number" id="risk-calc-balance" class="input" min="0" step="1" placeholder="1000">
+              </label>
+              <label class="risk-calc__field">
+                <span>Risk this trade (%)</span>
+                <input type="number" id="risk-calc-pct" class="input" min="0" max="100" step="0.1" placeholder="1">
+              </label>
+              <label class="risk-calc__field">
+                <span>Value per pip, per lot ($)</span>
+                <input type="number" id="risk-calc-pipvalue" class="input" min="0" step="0.1" placeholder="10">
+              </label>
+            </div>
+            <div id="risk-calc-output" class="risk-calc__output"></div>
+            <p class="risk-calc__note">Approximate — pip value varies by broker and instrument. Always confirm with your broker's own calculator before sizing a real trade.</p>
+          </details>
+        </section>
+
+      <p class="chart-fallback" id="res-chart-fallback" hidden></p>
+
+      <div id="res-chart-wrap" class="chart-wrap" hidden>
+        <div class="chart-wrap__head">
+          <span class="chart-wrap__title">Scanned candles — snapshot, not a live feed</span>
+          <button type="button" class="chart-wrap__expand" id="res-chart-expand" aria-expanded="false">Expand</button>
+          <button type="button" class="chart-wrap__expand" id="res-chart-fullscreen" aria-pressed="false">Full screen</button>
+          <span class="chart-wrap__legend">
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--entry"></i>Entry</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--sl"></i>Stop</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--tp"></i>Target</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--level"></i>Key level</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--low"></i>Low</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--high"></i>High</span>
+          </span>
+        </div>
+        <div class="chart-wrap__meta mono" id="res-chart-meta"></div>
+        <div id="res-chart" class="chart-wrap__canvas"></div>
+      </div>
+
+      <div class="result__grid">
+        <section class="result-section result-section--wide marked-section" id="res-marked-wrap" hidden>
+          <div class="marked-head">
+            <div>
+              <h2 class="result-section__title">Your chart, marked up</h2>
+              <p class="result-section__body" id="res-marked-caption">Shaded zones are order blocks and fair value gaps. Every line is named in the panel on the right, with the price it sits at.</p>
+            </div>
+            <button type="button" class="marked-expand" id="res-marked-zoom-btn">Expand</button>
+          </div>
+          <figure class="marked-figure">
+            <img
+              id="res-marked-img"
+              alt="Your uploaded chart with the detected concepts marked on it"
+              class="result-marked-img"
+              role="button"
+              tabindex="0"
+              aria-label="Open the marked chart full screen"
+            />
+            <figcaption class="marked-figure__hint">Tap the chart to open it full screen</figcaption>
+          </figure>
+          <ul class="marked-legend" aria-label="What the colours on the chart mean">
+            <li><i class="marked-legend__dot" style="--dot:#b388ff"></i>Order block</li>
+            <li><i class="marked-legend__dot" style="--dot:#ffc46b"></i>Fair value gap</li>
+            <li><i class="marked-legend__dot" style="--dot:#ff8a9b"></i>Liquidity sweep</li>
+            <li><i class="marked-legend__dot" style="--dot:#4dd4c1"></i>Break of structure</li>
+            <li><i class="marked-legend__dot" style="--dot:#5ee6a8"></i>Entry</li>
+            <li><i class="marked-legend__dot" style="--dot:#ff6b81"></i>Stop</li>
+            <li><i class="marked-legend__dot" style="--dot:#6cb8ff"></i>Target</li>
+          </ul>
+        </section>
+
+        <h2 class="result-advanced__title">Advanced breakdown</h2>
+
+        <details class="result-section result-section--wide result-details">
+          <summary class="result-section__title">What the read is based on</summary>
+          <p id="res-trend" class="result-section__body"></p>
+          <div id="res-pattern-wrap" class="chip-row" hidden>
+            <span class="chip">Pattern <strong id="res-pattern"></strong></span>
+          </div>
+          <ul id="res-levels" class="level-list"></ul>
+        </details>
+
+        <details class="result-section result-section--wide strategy-breakdown" id="res-strategies-wrap">
+          <summary class="strategy-breakdown__summary">
+            <h2 class="result-section__title">How each check scored</h2>
+            <span class="strategy-breakdown__hint" id="res-strategies-summary"></span>
+          </summary>
+          <div id="res-strategies" class="strategy-grid"></div>
+        </details>
+
+
+
+        <details class="result-section result-section--wide result-details" id="res-concepts-wrap" hidden>
+          <summary class="result-section__title">Detected chart concepts</summary>
+          <ul id="res-concepts" class="level-list"></ul>
+        </details>
+
+        <details class="result-section result-section--wide result-details" id="res-notes-wrap">
+          <summary class="result-section__title">Notes and caveats</summary>
+          <p id="res-notes" class="result-section__body"></p>
+        </details>
+
+        <details class="result-section result-section--wide result-details" id="res-topdown-wrap" hidden>
+          <summary class="result-section__title">Higher timeframe context</summary>
+          <div id="res-topdown" class="topdown-list"></div>
+        </details>
+
+        <section class="result-section result-section--wide q3-ask" id="res-q3-wrap" hidden>
+          <h2 class="result-section__title">Ask about this scan</h2>
+          <p class="result-section__body">Not sure why it called it this way? Ask — it only explains the result above, nothing else.</p>
+          <div id="q3-thread" class="q3-thread" hidden></div>
+          <form id="q3-ask-form" class="q3-ask__form">
+            <textarea id="q3-ask-input" class="input" rows="2" maxlength="300" placeholder="e.g. Why is the stop there? What would invalidate this?" required></textarea>
+            <button type="submit" id="q3-ask-btn" class="ghost-btn">Ask</button>
+          </form>
+          <p id="q3-ask-status" class="credits-status" hidden></p>
+        </section>
+      </div>
+
+      <p id="res-disclaimer" class="result__disclaimer"></p>
+
+      <button type="button" id="rescan-same-btn" class="ghost-btn">Rescan this chart</button>
+      <button type="button" id="scan-again-btn" class="ghost-btn">New Scan</button>
+
+      <div class="result-cta">
+        <p class="result-cta__title">Need another scan?</p>
+        <a class="scan-btn result-cta__btn" href="#credits" data-view="credits">Buy more scans</a>
+      </div>
+    </div>
+
+    <div id="state-error" class="state state--error" hidden>
+      <span class="state-error__icon" aria-hidden="true">!</span>
+      <p id="error-text" class="state-error__text"></p>
+      <p id="bundle-suggestion" class="settings-row__desc" hidden></p>
+      <button type="button" id="retry-btn" class="ghost-btn">Try again</button>
+    </div>
+
+  </section>
+
+ </div>
+
+  <!-- ============ HOW IT WORKS (own tab) ============ -->
+  <section class="view how" id="view-how" role="tabpanel" aria-labelledby="tab-how" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Simple steps
+    </p>
+    <h1 class="hero__title">How it works</h1>
+    <p class="hero__lede">Upload a chart, choose your timeframe, then scan. That’s it.</p>
+
+    <ol class="how__steps">
+      <li class="how__step">
+        <span class="how__num">01</span>
+        <h3>Choose your chart</h3>
+        <p>Drop a screenshot of any chart — forex, gold or indices — pick the timeframe, then scan.</p>
+      </li>
+      <li class="how__step">
+        <span class="how__num">02</span>
+        <h3>Pick the timeframe</h3>
+        <p>Match the timeframe on your chart so the read is scaled correctly.</p>
+      </li>
+      <li class="how__step">
+        <span class="how__num">03</span>
+        <h3>Scan and read the plan</h3>
+        <p>You get a clear BUY, SELL or “no trade” call, then entry, stop and target. The full explanation is there when you want it.</p>
+      </li>
+    </ol>
+
+    <div class="how__credits-card">
+      <h2 class="result-section__title">Credits</h2>
+      <p>2 free scans every day. Each scan uses one credit. When those are used up, buy a bundle and keep scanning.</p>
+      <a class="scan-btn how__cta" href="#credits" data-view="credits">Buy credits</a>
+    </div>
+
+    <a class="ghost-btn how__back" href="#scan" data-view="scan">Back to scanner</a>
+
+    <p class="disclaimer-note">Output is technical, AI generated analysis of live price data. It is not financial advice and not a guarantee of any market outcome.</p>
+  </section>
+
+  <!-- ============ CREDITS (own tab) ============ -->
+  <section class="view credits" id="view-credits" role="tabpanel" aria-labelledby="tab-credits" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Pay per scan
+    </p>
+    <h1 class="hero__title">Credits</h1>
+    <p class="hero__lede">2 free scans every day. Buy a bundle for more, scan whenever you want.</p>
+
+    <div class="credit-balance-card">
+      <div>
+        <p class="settings-row__title">Free scans today</p>
+        <p class="credit-balance-card__value" id="free-scans-value">—</p>
+      </div>
+      <div>
+        <p class="settings-row__title">Your balance</p>
+        <p class="credit-balance-card__value" id="credit-balance-value">—</p>
+      </div>
+    </div>
+
+    <p class="credits-status" id="credits-status" hidden></p>
+
+    <div class="bundle-grid" id="bundle-grid">
+      <div class="bundle-card" data-bundle="quick">
+        <p class="bundle-card__name">Taster</p>
+        <p class="bundle-card__desc">Try 10 full reads. One-time, no subscription.</p>
+        <p class="bundle-card__price">R99 <span class="bundle-card__usd">$4.99</span></p>
+        <p class="bundle-card__scans">10 scans · R9.90 per scan</p>
+        <p class="bundle-card__best">Best for one or two charts.</p>
+        <button type="button" class="scan-btn bundle-card__btn" data-bundle="quick">Buy Taster</button>
+        <div class="bundle-card__pay-options">
+          <button type="button" class="bundle-card__paypal" data-paypal-bundle="quick" hidden>PayPal</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="bundle-card__bank" data-bank-bundle="quick">Bank transfer</button>
+        </div>
+      </div>
+      <div class="bundle-card" data-bundle="starter">
+        <p class="bundle-card__name">Starter</p>
+        <p class="bundle-card__desc">20 reads for your own charts.</p>
+        <p class="bundle-card__price">R179 <span class="bundle-card__usd">$8.99</span></p>
+        <p class="bundle-card__scans">20 scans · R8.95 per scan</p>
+        <p class="bundle-card__best">Best if you scan a few times a week.</p>
+        <button type="button" class="scan-btn bundle-card__btn" data-bundle="starter">Buy Starter</button>
+        <div class="bundle-card__pay-options">
+          <button type="button" class="bundle-card__paypal" data-paypal-bundle="starter" hidden>PayPal</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="bundle-card__bank" data-bank-bundle="starter">Bank transfer</button>
+        </div>
+      </div>
+
+    </div>
+
+    <p class="bundle-shared">
+      Every pack includes the full read of your chart — bias, structure, key levels,
+      entry, stop, target, invalidation and confidence. Each scan uses one credit.
+      One-time payment. No subscription.
+    </p>
+
+    <div class="read-includes" aria-label="What a scan gives you">
+      <p class="read-includes__title">What you get</p>
+      <ul class="read-includes__grid">
+        <li><strong>Any chart</strong><span>Forex, Gold, indices. Any timeframe.</span></li>
+        <li><strong>The full plan</strong><span>Bias, structure, entry, stop, targets, invalidation.</span></li>
+        <li><strong>Marked chart</strong><span>Every level drawn on your screenshot.</span></li>
+        <li><strong>Honest read</strong><span>Evidence or "not enough data" — never a forced call.</span></li>
+      </ul>
+      <p class="read-includes__note">10 reads R99 · 20 reads R179 · one-time, no subscription. Technical analysis only, not financial advice.</p>
+      <details class="read-includes__more">
+        <summary>See all details</summary>
+        <ul>
+          <li><strong>Bias &amp; confidence</strong> — bullish, bearish or ranging, Low / Medium / High.</li>
+          <li><strong>Structure &amp; key levels</strong> — trend, swing points, support/resistance, pattern.</li>
+          <li><strong>Entry plan</strong> — the trigger to wait for, the zone and why.</li>
+          <li><strong>Stop &amp; invalidation</strong> — where the stop sits, and the move that proves it wrong.</li>
+          <li><strong>Targets &amp; R:R</strong> — take-profit levels with a risk-to-reward estimate.</li>
+          <li><strong>Smart money</strong> — order blocks, liquidity sweeps, FVGs, BOS / CHoCH when visible.</li>
+          <li><strong>Context</strong> — event risk and what the read could not confirm.</li>
+          <li><strong>Price</strong> — R99 = 10 reads at R9.90 each; R179 = 20 reads at R8.95 each. Credits don't expire; a failed read is refunded.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="paypal-panel" id="paypal-panel" hidden>
+      <div class="paypal-panel__head">
+        <p class="paypal-panel__title">Pay with PayPal</p>
+        <p class="paypal-panel__amount" id="paypal-panel-amount">$0.00</p>
+      </div>
+      <p class="paypal-panel__hint">
+        Send the exact amount to <strong id="paypal-panel-handle">—</strong>. Put your Vertex email in the PayPal note:
+        <strong id="paypal-panel-email">—</strong>.
+      </p>
+      <div class="paypal-panel__actions">
+        <a class="btn btn--primary" id="paypal-panel-link" href="#" target="_blank" rel="noopener noreferrer">Open PayPal</a>
+        <button type="button" class="btn btn--ghost" id="paypal-panel-paid">I've paid</button>
+        <button type="button" class="ghost-btn" id="paypal-panel-cancel">Cancel</button>
+      </div>
+      <p class="credits-status" id="paypal-panel-status" hidden></p>
+    </div>
+
+    <div class="paypal-panel" id="bank-panel" hidden>
+      <div class="paypal-panel__head">
+        <p class="paypal-panel__title">Pay by bank transfer</p>
+        <p class="paypal-panel__amount" id="bank-panel-amount">$0.00</p>
+      </div>
+      <p class="paypal-panel__hint" id="bank-panel-hint">
+        Request the bank details, pay in rand, then tap I've paid.
+      </p>
+      <div class="bank-details" id="bank-details" hidden>
+        <div class="bank-details__row"><span>Bank</span><strong id="bank-detail-bank">—</strong></div>
+        <div class="bank-details__row"><span>Account name</span><strong id="bank-detail-name">—</strong></div>
+        <div class="bank-details__row"><span>Account number</span><strong id="bank-detail-number">—</strong></div>
+        <div class="bank-details__row"><span>Branch code</span><strong id="bank-detail-branch">—</strong></div>
+        <div class="bank-details__row"><span>Reference</span><strong id="bank-detail-reference">—</strong></div>
+        <button type="button" class="btn btn--ghost bank-details__copy" id="bank-copy-btn">Copy details</button>
+      </div>
+      <div class="paypal-panel__actions">
+        <button type="button" class="btn btn--primary" id="bank-request-btn">Request bank details</button>
+        <button type="button" class="btn btn--ghost" id="bank-paid-btn">I've paid</button>
+        <button type="button" class="ghost-btn" id="bank-cancel-btn">Cancel</button>
+      </div>
+      <p class="credits-status" id="bank-panel-status" hidden></p>
+    </div>
+
+    <div class="custom-amount-card is-retired" id="custom-amount-card">
+      <p class="bundle-card__name">Name your price</p>
+      <p class="bundle-card__desc">Any amount from $5, credited at the same rate as Taster (~$0.50 per scan).</p>
+      <div class="custom-amount-card__row">
+        <span class="custom-amount-card__prefix">$</span>
+        <input type="number" id="custom-amount-input" class="custom-amount-card__input" min="5" max="500" step="1" placeholder="5" inputmode="decimal" />
+        <button type="button" class="scan-btn bundle-card__btn" id="custom-amount-btn">Get scans</button>
+      </div>
+      <p class="custom-amount-card__hint" id="custom-amount-hint"></p>
+    </div>
+
+    <p class="disclaimer-note">Bank payments are checked and added by hand, usually the same day.</p>
+  </section>
+
+  <!-- ============ NEWS (own tab) ============ -->
+  <section class="view news" id="view-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Economic calendar
+    </p>
+    <h1 class="hero__title">Today's news</h1>
+    <p class="news-clock" id="news-clock" aria-live="off">--:--:--</p>
+    <div class="news-toolbar">
+      <span class="news-updated" id="news-updated">Not loaded yet</span>
+      <button type="button" class="news-refresh" id="news-refresh">Refresh</button>
+    </div>
+    <p class="hero__lede">Small releases are free and unlimited. Big ones (NFP, CPI, FOMC) are free to see on the calendar — unlocking the actual-vs-forecast read costs one of your 2 free big-event signals this month.</p>
+
+    <div class="news-filters" id="news-filters" role="group" aria-label="Filter news">
+      <button type="button" class="news-filter is-active" data-news-filter="all">All</button>
+      <button type="button" class="news-filter" data-news-filter="big">Big events</button>
+      <button type="button" class="news-filter" data-news-filter="upcoming">Upcoming</button>
+      <button type="button" class="news-filter" data-news-filter="released">Released</button>
+    </div>
+
+    <div class="credit-balance-card">
+      <div>
+        <p class="settings-row__title">Free big-event signals left this month</p>
+        <p class="credit-balance-card__value" id="news-remaining-value">—</p>
+      </div>
+    </div>
+
+    <p class="credits-status" id="news-status" hidden></p>
+
+    <div class="news-list" id="news-list">
+      <p class="news-empty" id="news-empty" hidden>No economic events scheduled for today.</p>
+    </div>
+
+    <p class="disclaimer-note">Big-event signals are a statistical read (actual vs forecast), not a trade call or guarantee. Not financial advice.</p>
+    <a class="ghost-btn how__back" href="#scan" data-view="scan">← Back to scanner</a>
+  </section>
+
+  <!-- ============ HELP (own tab) ============ -->
+  <section class="view help" id="view-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Support
+    </p>
+    <h1 class="hero__title">Help</h1>
+    <p class="hero__lede">Stuck on something, or found a bug? Send a message — it goes straight to the team.</p>
+
+    <a class="settings-card" href="https://wa.me/27679146550" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:14px; padding:18px 22px; margin-bottom:18px; text-decoration:none;">
+      <span aria-hidden="true" style="display:flex; align-items:center; justify-content:center; width:42px; height:42px; border-radius:50%; background:color-mix(in srgb, #25D366 16%, transparent); flex-shrink:0;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="#25D366"><path d="M17.5 14.4c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.2s-.8 1-.9 1.1c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.3-.4.1-.2 0-.4 0-.5C10.4 9 10 8 9.8 7.6c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-1 1-1 2.3 0 1.4 1 2.7 1.1 2.9.1.2 2 3 4.8 4.2.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4z"/><path d="M12 2a10 10 0 00-8.5 15.2L2 22l4.9-1.5A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.1l-.3-.2-3 1 1-2.9-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
+      </span>
+      <span>
+        <span style="display:block; font-weight:700; color:var(--text);">Chat with us on WhatsApp</span>
+        <span style="display:block; font-size:13px; color:var(--text-dim);">067 914 6550 — usually fastest for quick questions</span>
+      </span>
+    </a>
+
+    <form id="help-form" class="settings-card" style="padding: 22px 24px;">
+      <label class="field__label" for="help-message">Your message</label>
+      <textarea id="help-message" class="input" rows="6" maxlength="4000" placeholder="Tell us what's going on…" style="margin-top: 8px; resize: vertical; font-family: inherit;" required></textarea>
+      <button type="submit" id="help-submit-btn" class="scan-btn" style="margin-top: 16px;">
+        <span class="scan-btn__label">Send message</span>
+        <span class="scan-btn__spinner" aria-hidden="true"></span>
+      </button>
+      <p id="help-status" class="credits-status" hidden></p>
+    </form>
+
+    <div id="help-history" style="margin-top: 24px;" hidden>
+      <p class="settings-row__title" style="margin-bottom: 12px;">Your messages</p>
+      <div id="help-history-list"></div>
+    </div>
+
+    <h2 class="result-section__title" style="margin-top: 36px;">Suggest a feature</h2>
+    <p class="hero__lede" style="margin-top: 4px;">Want something changed or added? Tell us — every suggestion lands straight on our build list.</p>
+
+    <form id="feedback-form" class="settings-card" style="padding: 22px 24px; margin-top: 14px;">
+      <label class="field__label" for="feedback-message">What should we add or change?</label>
+      <textarea id="feedback-message" class="input" rows="5" maxlength="2000" placeholder="e.g. Add a dark mode toggle for the chart, let me export my scan history…" style="margin-top: 8px; resize: vertical; font-family: inherit;" required></textarea>
+      <button type="submit" id="feedback-submit-btn" class="scan-btn" style="margin-top: 16px;">
+        <span class="scan-btn__label">Send suggestion</span>
+        <span class="scan-btn__spinner" aria-hidden="true"></span>
+      </button>
+      <p id="feedback-status" class="credits-status" hidden></p>
+    </form>
+
+    <div id="feedback-history" style="margin-top: 24px;" hidden>
+      <p class="settings-row__title" style="margin-bottom: 12px;">Your suggestions</p>
+      <div id="feedback-history-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS (own tab) ============ -->
+  <section class="view settings" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Preferences
+    </p>
+    <h1 class="hero__title">Settings</h1>
+    <p class="hero__lede">Your account, how Vertex emails you, and your data. Nothing else.</p>
+
+    <div class="settings-card">
+      <div class="settings-card__head">
+        <p class="settings-row__title">Account</p>
+        <p class="settings-row__desc">Your login and how to get back in.</p>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__desc">Signed in as</p>
+          <p class="settings-row__title" id="settings-account-email">—</p>
+        </div>
+        <button type="button" class="btn btn--ghost" id="settings-logout-btn">Log out</button>
+      </div>
+
+      <div class="settings-row" id="settings-admin-row" hidden>
+        <div>
+          <p class="settings-row__title">Admin dashboard</p>
+          <p class="settings-row__desc" id="settings-admin-desc">Users, buyers, orders, analytics and support.</p>
+        </div>
+        <button type="button" class="btn btn--ghost" id="settings-admin-btn">Open admin</button>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__title">Mentorship</p>
+          <p class="settings-row__desc">Work 1-on-1 with the trader behind Vertex.</p>
+        </div>
+        <a href="/mentorship" class="btn btn--ghost">See mentorship</a>
+      </div>
+
+      <div class="settings-actions">
+        <button type="button" class="btn btn--ghost" id="settings-change-email-toggle">Change email</button>
+        <button type="button" class="btn btn--ghost" id="settings-change-password-toggle">Change password</button>
+      </div>
+
+      <form id="settings-change-email-form" class="settings-inline-form" hidden>
+        <div class="field">
+          <label class="field__label" for="settings-new-email">New email</label>
+          <input type="email" id="settings-new-email" class="input" autocomplete="email" placeholder="you@example.com" required />
+        </div>
+        <button type="submit" id="settings-change-email-btn" class="scan-btn">
+          <span class="scan-btn__label">Send confirmation</span>
+          <span class="scan-btn__spinner" aria-hidden="true"></span>
+        </button>
+        <p id="settings-change-email-status" class="credits-status" hidden></p>
+      </form>
+
+      <form id="settings-change-password-form" class="settings-inline-form" hidden>
+        <div class="field">
+          <label class="field__label" for="settings-new-password">New password</label>
+          <div class="field__wrap">
+            <input type="password" id="settings-new-password" class="input" autocomplete="new-password" placeholder="At least 8 characters" required />
+            <button type="button" class="pw-toggle" data-toggle="settings-new-password" aria-label="Show password">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="settings-change-password-btn" class="scan-btn">
+          <span class="scan-btn__label">Update password</span>
+          <span class="scan-btn__spinner" aria-hidden="true"></span>
+        </button>
+        <p id="settings-change-password-status" class="credits-status" hidden></p>
+      </form>
+
+      <p class="settings-note">Have a data question? <a href="#help" class="error-link">Contact support</a>.</p>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-card__head">
+        <p class="settings-row__title">Preferences</p>
+        <p class="settings-row__desc">How the app looks and what lands in your inbox.</p>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__title">Appearance</p>
+          <p class="settings-row__desc">Switch between dark and light mode.</p>
+        </div>
+        <button type="button" id="theme-toggle" class="theme-switch" role="switch" aria-checked="false" aria-label="Toggle light mode">
+          <span class="theme-switch__icon theme-switch__icon--sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          </span>
+          <span class="theme-switch__thumb" aria-hidden="true"></span>
+          <span class="theme-switch__icon theme-switch__icon--moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__title">Weekly recap emails</p>
+          <p class="settings-row__desc">A weekly summary of your trades, win rate and scans.</p>
+        </div>
+        <label class="auth-remember-row" style="margin: 0;">
+          <input type="checkbox" id="settings-weekly-recap-toggle" class="auth-remember-check" />
+        </label>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__title">Low-credit alert emails</p>
+          <p class="settings-row__desc">A heads-up email when your paid scan credits run low.</p>
+        </div>
+        <label class="auth-remember-row" style="margin: 0;">
+          <input type="checkbox" id="settings-low-credit-alert-toggle" class="auth-remember-check" />
+        </label>
+      </div>
+
+      <div class="settings-row" id="settings-install-row" hidden>
+        <div>
+          <p class="settings-row__title">Install app</p>
+          <p class="settings-row__desc">Add Vertex to your home screen for one-tap access, like a real app.</p>
+        </div>
+        <button type="button" class="btn btn--ghost" id="settings-install-btn">Install</button>
+      </div>
+    </div>
+
+    <div class="settings-card">
+      <div class="settings-card__head">
+        <p class="settings-row__title">Data &amp; privacy</p>
+        <p class="settings-row__desc">Take your data with you, or remove your account.</p>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__title">Your data</p>
+          <p class="settings-row__desc">Download a copy of your scans and support history.</p>
+        </div>
+        <button type="button" class="btn btn--ghost" id="settings-export-data-btn">Export data</button>
+      </div>
+
+      <div class="settings-row">
+        <div>
+          <p class="settings-row__title settings-row__title--danger">Delete account</p>
+          <p class="settings-row__desc">Permanently deletes your account and all your data — scans, journal, broker connection. This can't be undone.</p>
+        </div>
+        <button type="button" class="btn btn--ghost btn--danger" id="settings-delete-account-toggle">Delete account</button>
+      </div>
+      <div id="settings-delete-account-confirm" class="settings-inline-form" hidden>
+        <p class="settings-row__desc">Type <strong>DELETE</strong> below to confirm. This is permanent.</p>
+        <div class="journal-form__row">
+          <input type="text" id="settings-delete-account-input" class="input" placeholder="Type DELETE" />
+          <button type="button" class="btn btn--ghost btn--danger" id="settings-delete-account-confirm-btn">Permanently delete</button>
+        </div>
+        <p id="settings-delete-account-status" class="credits-status" hidden></p>
+      </div>
+
+      <p class="settings-note"><a href="/terms" target="_blank" class="error-link">Terms of Service</a> · <a href="/privacy" target="_blank" class="error-link">Privacy Policy</a></p>
+    </div>
+  </section>
+
+  <!-- ============ HISTORY (own tab) ============ -->
+  <section class="view history" id="view-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Your past scans
+    </p>
+    <h1 class="hero__title">History</h1>
+    <p class="hero__lede">Every chart you've scanned, saved to your account.</p>
+
+    <div id="history-pins" class="history-pins" hidden></div>
+    <div id="history-search-wrap" class="history-search-wrap" hidden>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="history-search" class="input" placeholder="Filter by pair (e.g. XAUUSD, EURUSD)…" aria-label="Filter scan history by pair" style="flex:1;">
+        <select id="history-bias-filter" class="input" style="flex:0 0 auto; width:auto;" aria-label="Filter scan history by bias">
+          <option value="">All bias</option>
+          <option value="bullish">Bullish</option>
+          <option value="bearish">Bearish</option>
+          <option value="neutral">Neutral</option>
+        </select>
+        <label class="auth-remember-row" style="margin: 0; flex: 0 0 auto;" title="Starred only">
+          <input type="checkbox" id="history-starred-filter" class="auth-remember-check" />
+          <span style="font-size:13px; color: var(--text-faint);">★ Starred</span>
+        </label>
+      </div>
+      <button type="button" id="history-export-btn" class="support-item__tag support-item__tag--open" style="margin-top:10px; border:1px solid var(--border); cursor:pointer;" hidden>Download CSV</button>
+    </div>
+    <details id="currency-bias-wrap" class="confidence-why" hidden style="margin-top: 4px;">
+      <summary>Currency bias (from your own scan history)</summary>
+      <p class="hero__lede" style="font-size: 13px; margin-top: 10px;">Based only on your past scans here — not live market data.</p>
+      <div id="currency-bias-list" class="currency-bias-list"></div>
+    </details>
+
+    <div id="history-empty" class="history-empty">No scans yet — your results will show up here.</div>
+    <div id="history-no-match" class="history-empty" hidden>No scans match that pair.</div>
+    <div id="history-list" class="history-list" hidden></div>
+  </section>
+
+  <!-- ============ WATCHER (own tab) ============
+       The product's memory. Every other screen answers a question once; this
+       one keeps re-asking it and only speaks when the answer changes. -->
+  <section class="view watch" id="view-watch" role="tabpanel" aria-labelledby="tab-watch" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Always watching
+    </p>
+    <h1 class="hero__title">Watcher</h1>
+    <p class="hero__lede">Vertex re-reads the market on a schedule and only tells you when the read actually changes: a bias flip, a new plan, levels moving. Watching costs you no credits.</p>
+
+    <div class="watch-panel" id="watch-panel">
+      <div class="watch-panel__head">
+        <span class="watch-dot" id="watch-dot" data-state="idle" aria-hidden="true"></span>
+        <span class="watch-panel__state" id="watch-state">Checking the watcher…</span>
+      </div>
+      <p class="watch-panel__meta" id="watch-meta"></p>
+    </div>
+
+    <div class="watch-symbols" id="watch-symbols" hidden></div>
+
+    <div class="watch-head">
+      <h2 class="watch-head__title">What changed</h2>
+      <button type="button" class="watch-refresh" id="watch-refresh">Refresh</button>
+    </div>
+    <div id="watch-empty" class="history-empty">Nothing to report yet. The watcher records a change the first time a read differs from the one before it.</div>
+    <ul class="watch-feed" id="watch-feed" hidden></ul>
+  </section>
+
+  <!-- ============ JOURNAL (own tab) ============ -->
+  <section class="view journal is-retired" id="view-journal" role="tabpanel" aria-labelledby="tab-journal" hidden>
+    <div class="settings-card" id="broker-card" style="margin-bottom: 18px;">
+      <p class="settings-row__title" style="margin-bottom: 4px;">Broker connect</p>
+      <p class="settings-row__desc" id="broker-intro">Connect your real MT4/MT5 broker account and your trades log here automatically — no typing them in by hand. Your password is sent once to connect and is never stored.</p>
+
+      <div id="broker-paywall" hidden style="margin-top: 14px;">
+        <ul class="settings-row__desc" style="margin: 0 0 14px; padding-left: 18px;">
+          <li>Trades sync in automatically — no manual logging</li>
+          <li>Live connection status right here in Journal</li>
+          <li>One-time unlock, yours for good — no subscription</li>
+        </ul>
+        <button type="button" id="broker-unlock-btn" class="scan-btn">
+          <span class="scan-btn__label" id="broker-unlock-label">Unlock broker connect — R450</span>
+          <span class="scan-btn__spinner" aria-hidden="true"></span>
+        </button>
+        <p id="broker-unlock-status" class="credits-status" hidden></p>
+      </div>
+
+      <div id="broker-connected" class="settings-row" hidden style="margin-top: 14px;">
+        <div>
+          <p class="settings-row__title" style="margin-bottom: 0;" id="broker-connected-label">—</p>
+          <p class="settings-row__desc" id="broker-connected-status">—</p>
+        </div>
+        <button type="button" class="btn btn--ghost" id="broker-disconnect-btn">Disconnect</button>
+      </div>
+
+      <form id="broker-connect-form" style="margin-top: 14px;" hidden>
+        <div class="journal-form__row">
+          <select id="broker-platform" class="input" required>
+            <option value="mt5">MT5</option>
+            <option value="mt4">MT4</option>
+          </select>
+          <input type="text" id="broker-login" class="input" placeholder="Account number" required inputmode="numeric">
+        </div>
+        <div style="margin-top: 10px;">
+          <input type="text" id="broker-server" class="input" placeholder="Broker server (e.g. Exness-MT5Real8)" required list="broker-server-suggestions" autocomplete="off">
+          <datalist id="broker-server-suggestions">
+            <option value="Exness-MT5Real8">
+            <option value="Exness-MT5Real">
+            <option value="Exness-MT4Real8">
+            <option value="ICMarkets-Live01">
+            <option value="ICMarketsSC-Live01">
+            <option value="XMGlobal-Real 1">
+            <option value="XMGlobal-MT5">
+            <option value="Deriv-Server">
+            <option value="FBS-Real-4">
+            <option value="HFMarketsGlobal-Live">
+            <option value="Pepperstone-Live01">
+            <option value="FXTM-Live">
+          </datalist>
+          <button type="button" id="broker-server-help-toggle" class="error-link" style="background: none; border: none; padding: 0; margin-top: 6px; font-size: 12px; cursor: pointer; display: inline-block;">Don't know your server name?</button>
+          <p id="broker-server-help" class="settings-row__desc" hidden style="margin-top: 6px;">
+            It's shown on the login screen of your MT4/MT5 app (under "Server"), or in the welcome email your broker sent when you opened the account — something like <em>BrokerName-Live01</em> or <em>BrokerName-MT5Real</em>. Start typing your broker's name above and we'll suggest common ones.
+          </p>
+        </div>
+        <div style="position: relative; margin-top: 10px;">
+          <input type="password" id="broker-password" class="input" placeholder="Broker password" required autocomplete="off" style="width: 100%;">
+          <button type="button" id="broker-password-toggle" class="error-link" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; font-size: 12px; cursor: pointer;">Show</button>
+        </div>
+        <p class="settings-row__desc" style="margin-top: 8px; font-size: 12px;">This is your broker's trading password (not your MT4/MT5 investor/read-only password) — it's sent once to connect and we never store it.</p>
+        <button type="submit" id="broker-connect-btn" class="scan-btn" style="margin-top: 12px;">
+          <span class="scan-btn__label">Connect account</span>
+          <span class="scan-btn__spinner" aria-hidden="true"></span>
+        </button>
+        <p id="broker-status" class="credits-status" hidden></p>
+      </form>
+
+      <p id="broker-not-ready" class="settings-row__desc" hidden style="margin-top: 14px;">Broker connections aren't turned on yet — check back soon.</p>
+    </div>
+
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Your own record
+    </p>
+    <h1 class="hero__title">Trade journal</h1>
+    <p class="hero__lede">Log your own trades and track your real win rate over time. Private to you.</p>
+
+    <div class="journal-summary" id="journal-summary" hidden>
+      <div class="journal-summary__stat"><span id="journal-stat-count">0</span><label>Trades</label></div>
+      <div class="journal-summary__stat"><span id="journal-stat-winrate">—</span><label>Win rate</label></div>
+      <div class="journal-summary__stat"><span id="journal-stat-pnl">—</span><label>Total P&amp;L</label></div>
+    </div>
+    <button type="button" id="journal-export-btn" class="support-item__tag support-item__tag--open" style="margin-top:10px; border:1px solid var(--border); cursor:pointer;" hidden>Download CSV</button>
+
+    <p id="journal-stale-reminder" class="settings-row__desc" style="margin-top: 10px; color: var(--amber, #d97706);" hidden></p>
+
+    <div id="journal-search-wrap" class="history-search-wrap" hidden>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="journal-search" class="input" placeholder="Filter by pair…" aria-label="Filter journal by pair" style="flex:1;">
+        <select id="journal-result-filter" class="input" style="flex:0 0 auto; width:auto;" aria-label="Filter journal by result">
+          <option value="">All results</option>
+          <option value="open">Open</option>
+          <option value="win">Win</option>
+          <option value="loss">Loss</option>
+        </select>
+      </div>
+    </div>
+
+    <details id="journal-by-pair-wrap" class="confidence-why" hidden style="margin-top: 14px;">
+      <summary>Win rate by pair</summary>
+      <div id="journal-by-pair-list" class="currency-bias-list"></div>
+    </details>
+
+    <p id="journal-session-insight" class="hero__lede" style="font-size: 13px; margin-top: 10px;" hidden></p>
+
+    <form id="journal-form" class="settings-card" style="padding: 20px 22px; margin-top: 16px;">
+      <div class="journal-form__row">
+        <input type="text" id="journal-pair" class="input" placeholder="Pair (e.g. XAUUSD)" maxlength="20" required>
+        <select id="journal-direction" class="input" required>
+          <option value="buy">Buy</option>
+          <option value="sell">Sell</option>
+        </select>
+        <input type="number" id="journal-entry" class="input" placeholder="Entry price" step="any">
+      </div>
+      <textarea id="journal-notes" class="input" rows="2" maxlength="1000" placeholder="Notes (optional)" style="margin-top: 10px; resize: vertical; font-family: inherit;"></textarea>
+      <button type="submit" id="journal-submit-btn" class="scan-btn" style="margin-top: 12px;">
+        <span class="scan-btn__label">Log trade</span>
+        <span class="scan-btn__spinner" aria-hidden="true"></span>
+      </button>
+      <p id="journal-status" class="credits-status" hidden></p>
+    </form>
+
+    <div id="journal-empty" class="history-empty">No trades logged yet — add your first one above.</div>
+    <div id="journal-list" class="journal-list" hidden></div>
+  </section>
+
+  <!-- ============ WHAT'S NEW (own tab) ============ -->
+  <section class="view whats-new is-retired" id="view-whats-new" role="tabpanel" aria-labelledby="tab-whats-new" hidden>
+    <p class="eyebrow">
+      <span class="eyebrow__dot" aria-hidden="true"></span>
+      Shipped recently
+    </p>
+    <h1 class="hero__title">What's new in Vertex</h1>
+    <p class="hero__lede">Every upgrade lands here first.</p>
+
+    <div id="whats-new-list" class="whats-new-list"></div>
+  </section>
+
+</main>
+</div>
+
+<!-- Full-screen viewer for the marked-up chart. The labels live in a rail on
+     the right of the image, which is unreadable when the image is squeezed to
+     phone width — so the result card opens it here at fit-to-screen and lets
+     the trader zoom in on the rail without losing the chart. -->
+<div class="chart-lightbox" id="chart-lightbox" hidden>
+  <div class="chart-lightbox__bar">
+    <span class="chart-lightbox__title">Your chart, marked up</span>
+    <div class="chart-lightbox__actions">
+      <button type="button" id="chart-lightbox-out" aria-label="Zoom out">−</button>
+      <button type="button" id="chart-lightbox-fit" aria-label="Fit to screen">Fit</button>
+      <button type="button" id="chart-lightbox-in" aria-label="Zoom in">+</button>
+      <button type="button" id="chart-lightbox-close" aria-label="Close viewer">✕</button>
+    </div>
+  </div>
+  <div class="chart-lightbox__stage" id="chart-lightbox-stage">
+    <img id="chart-lightbox-img" alt="Your chart, marked up, enlarged" />
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/config.js"></script>
+<script src="/auth-client.js"></script>
+<script>
+(function(){
+  // Procedurally draw a gentle dip-then-rise candlestick wave behind the
+  // loading HUD, same look as the /welcome splash screen.
+  function drawHudCandles(){
+    var g = document.getElementById('scan-hud-candles');
+    var lineEl = document.getElementById('scan-hud-priceline');
+    if (!g || !lineEl) return;
+    var n = 34, w = 1000, h = 1000;
+    var colW = w / n;
+    var rand = (function(seed){
+      return function(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    })(7);
+
+    var closes = [];
+    var price = 0.55;
+    for (var i = 0; i < n; i++){
+      var t = i / (n - 1);
+      var wave = t < 0.3 ? -0.10 * (t / 0.3) : -0.10 + 0.55 * ((t - 0.3) / 0.7);
+      var noise = (rand() - 0.5) * 0.045;
+      closes.push(price + wave + noise);
+    }
+    var minP = Math.min.apply(null, closes);
+    var maxP = Math.max.apply(null, closes);
+    function norm(p){
+      var t = (p - minP) / (maxP - minP);
+      return h - 120 - t * (h * 0.4);
+    }
+
+    var svgns = "http://www.w3.org/2000/svg";
+    var linePts = [];
+    var prevClose = closes[0];
+    for (var j = 0; j < n; j++){
+      var cx = colW * j + colW * 0.5;
+      var open = norm(prevClose);
+      var close = norm(closes[j]);
+      var bodyTop = Math.min(open, close);
+      var bodyH = Math.max(Math.abs(close - open), 5);
+      var wickTop = bodyTop - (4 + rand() * 7);
+      var wickBot = bodyTop + bodyH + (4 + rand() * 7);
+      var bw = colW * 0.4;
+      var fill = (j % 5 === 0) ? '#2A5FA8' : 'url(#hud-green)';
+
+      var wick = document.createElementNS(svgns, 'line');
+      wick.setAttribute('x1', cx); wick.setAttribute('x2', cx);
+      wick.setAttribute('y1', wickTop); wick.setAttribute('y2', wickBot);
+      wick.setAttribute('stroke', '#3B7BDD');
+      wick.setAttribute('stroke-width', '1.8');
+      g.appendChild(wick);
+
+      var body = document.createElementNS(svgns, 'rect');
+      body.setAttribute('x', cx - bw/2);
+      body.setAttribute('y', bodyTop);
+      body.setAttribute('width', bw);
+      body.setAttribute('height', bodyH);
+      body.setAttribute('rx', 1.6);
+      body.setAttribute('fill', fill);
+      g.appendChild(body);
+
+      linePts.push(cx.toFixed(1) + ',' + close.toFixed(1));
+      prevClose = closes[j];
+    }
+    lineEl.setAttribute('d', 'M' + linePts.join(' L'));
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', drawHudCandles);
+  } else {
+    drawHudCandles();
+  }
+})();
+</script>
+<div id="onboard-tour" class="onboard-tour" hidden>
+  <div class="onboard-tour__backdrop"></div>
+  <div class="onboard-tour__card">
+    <p class="onboard-tour__step" id="onboard-tour-step"></p>
+    <h3 class="onboard-tour__title" id="onboard-tour-title"></h3>
+    <p class="onboard-tour__body" id="onboard-tour-body"></p>
+    <div class="onboard-tour__actions">
+      <button type="button" id="onboard-tour-skip" class="ghost-btn">Skip</button>
+      <button type="button" id="onboard-tour-next" class="scan-btn">Next</button>
+    </div>
+  </div>
+</div>
+
+<a class="dm-fab" id="dm-fab" href="https://wa.me/27679146550?text=Hi%20Vertex%20%E2%80%94%20I%20need%20help%20with%20a%20scan" target="_blank" rel="noopener" aria-label="Message Vertex on WhatsApp">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.2s-.8 1-.9 1.1c-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.3-.4.1-.2 0-.4 0-.5C10.4 9 10 8 9.8 7.6c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-1 1-1 2.3 0 1.4 1 2.7 1.1 2.9.1.2 2 3 4.8 4.2.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.8-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4z"/><path d="M12 2a10 10 0 00-8.5 15.2L2 22l4.9-1.5A10 10 0 1012 2zm0 18.2a8.2 8.2 0 01-4.2-1.1l-.3-.2-3 1 1-2.9-.2-.3A8.2 8.2 0 1112 20.2z"/></svg>
+  <span class="dm-fab__label">Message us</span>
+</a>
+
+<script src="/app.js"></script>
+</body>
+</html>

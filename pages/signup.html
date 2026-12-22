@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+  try {
+    if (localStorage.getItem("vertex-theme") === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+    var savedAccent = localStorage.getItem("vertex-accent-v2");
+    if (savedAccent) {
+      document.documentElement.setAttribute("data-accent", savedAccent);
+    }
+  } catch (e) {}
+</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0908" />
+<title>Sign up · Vertex Chart Scanner</title>
+<meta name="description" content="Create a free Vertex Chart Scanner account and get an AI read of bias, structure, key levels and trade zones from any forex chart screenshot." />
+<meta name="robots" content="noindex, follow" />
+<link rel="canonical" href="https://vertex-9s4c.onrender.com/signup" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Vertex Chart Scanner" />
+<meta property="og:url" content="https://vertex-9s4c.onrender.com/signup" />
+<meta property="og:title" content="Sign up · Vertex Chart Scanner" />
+<meta property="og:description" content="Create a free Vertex Chart Scanner account and get an AI read of bias, structure, key levels and trade zones from any forex chart screenshot." />
+<meta property="og:image" content="https://vertex-9s4c.onrender.com/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://vertex-9s4c.onrender.com/og-image.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="topbar__pill">
+    <a class="brand" href="/" aria-label="Vertex Scanner home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="20" height="20">
+          <defs>
+            <linearGradient id="vb-ring-signup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/></linearGradient>
+            <linearGradient id="vb-silver-signup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
+            <linearGradient id="vb-green-signup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/></linearGradient>
+            <linearGradient id="vb-sheen-signup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <radialGradient id="vb-bg-signup" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/></radialGradient>
+            <clipPath id="vb-clip-signup"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+          </defs>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-signup)"/>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#vb-ring-signup)" stroke-width="6"/>
+          <g clip-path="url(#vb-clip-signup)">
+            <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#vb-sheen-signup)" opacity="0.55"/>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#vb-silver-signup)" stroke-width="24" stroke-linecap="round"/>
+            <path d="M100,152 L144,50" fill="none" stroke="url(#vb-green-signup)" stroke-width="24" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </span>
+      <span class="brand__name">Vertex Scanner</span>
+    </a>
+    <div class="topbar__actions">
+      <a class="btn btn--ghost" href="/login">Log in</a>
+    </div>
+  </div>
+</header>
+
+<main class="auth">
+  <div class="auth-card">
+
+    <div id="signup-view">
+      <h1 class="auth-card__title">Create your account</h1>
+      <p class="auth-card__lede">Start reading your charts in under a minute.</p>
+
+      <p class="auth-alert auth-alert--info" id="setup-alert" hidden>Accounts are not connected yet. Add the Supabase keys to <code>server/.env</code> and restart, see SUPABASE_SETUP.md.</p>
+      <p class="auth-alert auth-alert--error" id="form-alert" role="alert" hidden></p>
+
+      <form id="signup-form" novalidate>
+        <div class="field">
+          <label class="field__label" for="name">Name</label>
+          <input class="input" id="name" name="name" type="text" autocomplete="name" required maxlength="80" placeholder="Your name" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="email">Email</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com" />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="password">Password</label>
+          <div class="field__wrap">
+            <input class="input input--pw" id="password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" />
+            <button type="button" class="pw-toggle" data-toggle="password" aria-label="Show password">Show</button>
+          </div>
+          <div id="password-strength" class="password-strength" hidden>
+            <div class="password-strength__bar"><span id="password-strength-fill"></span></div>
+            <ul class="password-strength__checks">
+              <li id="pw-check-length" data-met="false">8+ characters</li>
+              <li id="pw-check-case" data-met="false">Upper &amp; lowercase</li>
+              <li id="pw-check-number" data-met="false">A number</li>
+            </ul>
+          </div>
+        </div>
+
+        <button type="submit" class="scan-btn" id="submit-btn">
+          <span class="scan-btn__label">Create account</span>
+          <span class="scan-btn__spinner" aria-hidden="true"></span>
+        </button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a href="/login" id="login-link">Log in</a></p>
+      <p class="auth-fine">Vertex Chart Scanner gives technical analysis of chart images for education only. It is not financial advice.</p>
+      <p class="auth-fine">By creating an account, you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
+    </div>
+
+    <!-- Shown when Supabase requires the email to be confirmed first. -->
+    <div id="confirm-view" class="auth-done" hidden>
+      <div class="auth-done__icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+      </div>
+      <h1 class="auth-card__title">Check your email</h1>
+      <p class="auth-card__lede">We sent a confirmation link to <strong id="confirm-email"></strong>. Open it on this device to finish setting up your account.</p>
+      <p class="auth-fine">It usually arrives within a minute. If it hasn't, check your spam folder — then resend it below.</p>
+      <div class="auth-done__actions">
+        <button type="button" class="btn btn--ghost" id="confirm-resend">Resend email</button>
+        <a class="btn btn--ghost" href="/login">Back to log in</a>
+      </div>
+      <p class="auth-alert" id="confirm-status" role="status" hidden></p>
+    </div>
+
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/auth-client.js"></script>
+<script src="/auth-pages.js"></script>
+<script>
+  (async () => {
+    const { Auth } = window;
+    const next = Auth.safeNext(new URLSearchParams(location.search).get("next"));
+    document.getElementById("login-link").href = "/login" + location.search;
+
+    if (!AuthPage.guardSetup()) return;
+    if (await Auth.getSession()) return location.replace(next);
+
+    const form = document.getElementById("signup-form");
+    const name = document.getElementById("name");
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    let confirmedEmail = "";
+
+    const strengthWrap = document.getElementById("password-strength");
+    const strengthFill = document.getElementById("password-strength-fill");
+    const checkLength = document.getElementById("pw-check-length");
+    const checkCase = document.getElementById("pw-check-case");
+    const checkNumber = document.getElementById("pw-check-number");
+
+    function updatePasswordStrength() {
+      const value = password.value;
+      if (!value) {
+        strengthWrap.hidden = true;
+        return;
+      }
+      strengthWrap.hidden = false;
+      const hasLength = value.length >= 8;
+      const hasCase = /[a-z]/.test(value) && /[A-Z]/.test(value);
+      const hasNumber = /[0-9]/.test(value);
+      checkLength.dataset.met = String(hasLength);
+      checkCase.dataset.met = String(hasCase);
+      checkNumber.dataset.met = String(hasNumber);
+      const met = [hasLength, hasCase, hasNumber].filter(Boolean).length;
+      const pct = (met / 3) * 100;
+      strengthFill.style.width = pct + "%";
+      strengthFill.style.background = met <= 1 ? "var(--bear)" : met === 2 ? "#E2B13C" : "var(--bull)";
+    }
+    password.addEventListener("input", updatePasswordStrength);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      AuthPage.clearError();
+
+      if (!name.value.trim()) return AuthPage.showError("Please enter your name.", name);
+      if (!EMAIL_RE.test(email.value.trim())) return AuthPage.showError("Please enter a valid email address.", email);
+      if (password.value.length < 8) return AuthPage.showError("Password must be at least 8 characters.", password);
+
+      AuthPage.setBusy(true);
+      const { data, error } = await Auth.client.auth.signUp({
+        email: email.value.trim(),
+        password: password.value,
+        options: {
+          data: { full_name: name.value.trim() },
+          emailRedirectTo: location.origin + next
+        }
+      });
+      AuthPage.setBusy(false);
+
+      if (error) return AuthPage.showError(Auth.friendlyError(error), email);
+
+      // With email confirmation on, Supabase does not reveal whether an email
+      // is already registered: it returns a user with no identities instead.
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return AuthPage.showError("An account with that email already exists. Log in instead.", email);
+      }
+
+      // Confirmation off: signed in straight away.
+      if (data.session) return location.replace(next);
+
+      // Confirmation on: ask them to check their inbox.
+      confirmedEmail = email.value.trim();
+      document.getElementById("confirm-email").textContent = confirmedEmail;
+      document.getElementById("signup-view").hidden = true;
+      document.getElementById("confirm-view").hidden = false;
+    });
+
+    // Supabase rate-limits confirmation emails, so this is deliberately a
+    // one-click, then locked for a minute. Without it, anyone whose email
+    // lands in spam is a lost signup with no way back.
+    const resendBtn = document.getElementById("confirm-resend");
+    const confirmStatus = document.getElementById("confirm-status");
+
+    resendBtn.addEventListener("click", async () => {
+      if (!confirmedEmail || resendBtn.disabled) return;
+      resendBtn.disabled = true;
+      confirmStatus.hidden = true;
+
+      const { error } = await Auth.client.auth.resend({
+        type: "signup",
+        email: confirmedEmail,
+        options: { emailRedirectTo: location.origin + next }
+      });
+
+      confirmStatus.className = error ? "auth-alert auth-alert--error" : "auth-alert auth-alert--info";
+      confirmStatus.textContent = error
+        ? Auth.friendlyError(error)
+        : "Sent again. Check your inbox and your spam folder.";
+      confirmStatus.hidden = false;
+
+      setTimeout(() => { resendBtn.disabled = false; }, 45 * 1000);
+    });
+  })();
+</script>
+</body>
+</html>

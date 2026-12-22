@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Welcome to Vertex</title>
+<meta name="description" content="Welcome to Vertex Scanner.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#050302">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --gold:#E8A24A;
+    --gold-soft:#FFD9A0;
+    --ink:#F7EFE5;
+    --dim:#B9A58F;
+    --bg:#050302;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;background:var(--bg);}
+  body{
+    min-height:100dvh;
+    overflow:hidden;
+    font-family:'Inter','Helvetica Neue',Arial,sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .cover{
+    position:relative;
+    min-height:100dvh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    padding:calc(28px + env(safe-area-inset-top)) 24px calc(34px + env(safe-area-inset-bottom));
+    background:radial-gradient(circle at 50% 32%, #1B120B 0%, #0B0806 42%, #030202 100%);
+  }
+  .cover::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+    background:
+      radial-gradient(circle at 50% 45%, transparent 0%, rgba(0,0,0,.18) 55%, rgba(0,0,0,.55) 100%),
+      linear-gradient(180deg, rgba(0,0,0,.25), transparent 30%, transparent 70%, rgba(0,0,0,.45));
+  }
+  .cover__glow{
+    position:absolute;
+    inset:0;
+    margin:auto;
+    z-index:0;
+    width:min(760px,130vw);
+    aspect-ratio:1;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(232,162,74,.20) 0%, rgba(232,162,74,.07) 38%, transparent 70%);
+    filter:blur(22px);
+    animation:glowPulse 5.5s ease-in-out infinite;
+  }
+  .cover__orbit{
+    position:absolute;
+    inset:0;
+    margin:auto;
+    z-index:0;
+    border:1px solid rgba(232,162,74,.14);
+    border-radius:50%;
+    pointer-events:none;
+  }
+  .cover__orbit--one{
+    width:min(430px,92vw);
+    aspect-ratio:1;
+    border-style:dashed;
+    animation:orbitSpin 26s linear infinite;
+  }
+  .cover__orbit--two{
+    width:min(620px,128vw);
+    aspect-ratio:1;
+    border-color:rgba(232,162,74,.08);
+    animation:orbitSpinReverse 38s linear infinite;
+  }
+  .cover__inner{
+    position:relative;
+    z-index:2;
+    width:100%;
+    max-width:560px;
+    text-align:center;
+  }
+  .cover__mark{
+    position:relative;
+    width:clamp(142px, 30vw, 196px);
+    margin:0 auto 26px;
+    border-radius:32%;
+    overflow:hidden;
+    opacity:0;
+    transform:scale(.86);
+    filter:blur(8px) drop-shadow(0 0 0 rgba(232,162,74,0));
+    animation:markIn 1.15s cubic-bezier(.2,.7,.2,1) .1s forwards, markFloat 6s ease-in-out 1.5s infinite;
+  }
+  .cover__mark::before{
+    content:"";
+    position:absolute;
+    inset:-28%;
+    background:radial-gradient(circle, rgba(232,162,74,.38) 0%, rgba(232,162,74,.10) 45%, transparent 70%);
+    z-index:-1;
+  }
+  .cover__mark svg{
+    display:block;
+    width:100%;
+    height:auto;
+  }
+  .cover__sheen{
+    position:absolute;
+    inset:0;
+    background:linear-gradient(115deg, transparent 34%, rgba(255,255,255,.42) 47%, transparent 60%);
+    transform:translateX(-170%) skewX(-18deg);
+    mix-blend-mode:screen;
+    pointer-events:none;
+    animation:sheenSweep 3.8s ease-in-out 1.15s infinite;
+  }
+  .cover__eyebrow{
+    margin:0 0 10px;
+    font-family:'Inter Tight',sans-serif;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.34em;
+    text-transform:uppercase;
+    color:var(--gold);
+    opacity:0;
+    animation:fadeUp .8s ease .55s forwards;
+  }
+  .cover__title{
+    margin:0;
+    font-family:'Inter Tight',sans-serif;
+    font-size:clamp(32px,7.2vw,54px);
+    font-weight:800;
+    letter-spacing:-.025em;
+    line-height:1.04;
+    opacity:0;
+    animation:fadeUp .9s ease .75s forwards;
+  }
+  .cover__title span{
+    color:var(--gold);
+    text-shadow:0 0 34px rgba(232,162,74,.35);
+  }
+  .cover__tagline{
+    margin:14px 0 30px;
+    font-size:clamp(13px,2.8vw,15px);
+    color:var(--dim);
+    letter-spacing:.04em;
+    opacity:0;
+    animation:fadeUp .9s ease .95s forwards;
+  }
+  .cover__enter{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    padding:14px 28px;
+    border:1px solid rgba(232,162,74,.62);
+    border-radius:999px;
+    background:linear-gradient(135deg, rgba(232,162,74,.17), rgba(232,162,74,.03));
+    color:var(--gold-soft);
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:.04em;
+    text-decoration:none;
+    box-shadow:0 0 30px rgba(232,162,74,.12);
+    opacity:0;
+    animation:fadeUp .9s ease 1.15s forwards;
+    transition:background .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .cover__enter:hover,
+  .cover__enter:focus-visible{
+    background:linear-gradient(135deg, #F3B968, #D8892F);
+    color:#1A0F03;
+    box-shadow:0 0 38px rgba(232,162,74,.34);
+    transform:translateY(-1px);
+    outline:none;
+  }
+  .cover__enter svg{width:16px;height:16px;}
+  .cover__foot{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:calc(18px + env(safe-area-inset-bottom));
+    z-index:2;
+    margin:0;
+    text-align:center;
+    font-size:10px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:rgba(185,165,143,.45);
+  }
+  .cover__progress{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    height:2px;
+    background:rgba(232,162,74,.10);
+    z-index:3;
+  }
+  .cover__progress span{
+    display:block;
+    height:100%;
+    width:0;
+    background:linear-gradient(90deg, transparent, var(--gold), transparent);
+    animation:progress 3.5s linear .2s forwards;
+  }
+  @keyframes markIn{
+    to{opacity:1;transform:scale(1);filter:blur(0) drop-shadow(0 0 34px rgba(232,162,74,.42));}
+  }
+  @keyframes markFloat{
+    0%,100%{transform:translateY(0);}
+    50%{transform:translateY(-7px);}
+  }
+  @keyframes glowPulse{
+    0%,100%{opacity:.85;transform:scale(.98);}
+    50%{opacity:1;transform:scale(1.04);}
+  }
+  @keyframes orbitSpin{
+    to{transform:rotate(360deg);}
+  }
+  @keyframes orbitSpinReverse{
+    to{transform:rotate(-360deg);}
+  }
+  @keyframes fadeUp{
+    from{opacity:0;transform:translateY(14px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+  @keyframes sheenSweep{
+    0%{transform:translateX(-170%) skewX(-18deg);}
+    60%,100%{transform:translateX(170%) skewX(-18deg);}
+  }
+  @keyframes progress{
+    to{width:100%;}
+  }
+  @media (max-width:420px){
+    .cover__mark{width:132px;margin-bottom:20px;}
+    .cover__title{font-size:31px;}
+    .cover__tagline{margin-bottom:24px;}
+    .cover__enter{padding:13px 24px;font-size:13.5px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .cover__glow,.cover__orbit--one,.cover__orbit--two,
+    .cover__mark,.cover__sheen,.cover__eyebrow,.cover__title,
+    .cover__tagline,.cover__enter,.cover__progress span{
+      animation:none !important;
+    }
+    .cover__mark{opacity:1;transform:none;filter:drop-shadow(0 0 28px rgba(232,162,74,.4));}
+    .cover__eyebrow,.cover__title,.cover__tagline,.cover__enter{opacity:1;transform:none;}
+    .cover__progress{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover__glow" aria-hidden="true"></div>
+  <div class="cover__orbit cover__orbit--one" aria-hidden="true"></div>
+  <div class="cover__orbit cover__orbit--two" aria-hidden="true"></div>
+
+  <main class="cover__inner">
+    <div class="cover__mark" aria-hidden="true">
+      <svg viewBox="0 0 200 200" role="img" aria-label="Vertex">
+        <defs>
+          <linearGradient id="wv-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/>
+          </linearGradient>
+          <linearGradient id="wv-silver" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/>
+          </linearGradient>
+          <linearGradient id="wv-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/>
+          </linearGradient>
+          <linearGradient id="wv-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/>
+          </linearGradient>
+          <radialGradient id="wv-bg" cx="50%" cy="35%" r="75%">
+            <stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/>
+          </radialGradient>
+          <clipPath id="wv-clip"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+        </defs>
+        <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#wv-bg)"/>
+        <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#wv-ring)" stroke-width="6"/>
+        <g clip-path="url(#wv-clip)">
+          <g opacity="0.55" stroke="#E8A24A" stroke-width="1.2" fill="none">
+            <path d="M20,30 h25 v15 h20"/><path d="M20,170 h30 v-20 h15"/>
+            <path d="M180,40 h-22 v12 h-18"/><path d="M180,160 h-28 v-18 h-12"/>
+            <circle cx="45" cy="30" r="2" fill="#E8A24A"/><circle cx="155" cy="40" r="2" fill="#E8A24A"/>
+            <circle cx="50" cy="170" r="2" fill="#E8A24A"/><circle cx="152" cy="160" r="2" fill="#E8A24A"/>
+          </g>
+          <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#wv-sheen)" opacity="0.55"/>
+          <path d="M56,50 L100,152" fill="none" stroke="url(#wv-silver)" stroke-width="24" stroke-linecap="round"/>
+          <path d="M100,152 L144,50" fill="none" stroke="url(#wv-gold)" stroke-width="24" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <span class="cover__sheen"></span>
+    </div>
+
+    <img class="cover__art" src="/vertex-cover.png" alt="Vertex Chart Scanner: read any forex chart in seconds" style="display:block;width:min(560px,92vw);height:auto;border-radius:22px;margin:0 auto 22px;box-shadow:0 30px 80px -30px rgba(67,229,155,.45);" />
+    <p class="cover__eyebrow">Vertex Scanner</p>
+    <h1 class="cover__title">Welcome to <span>Vertex</span></h1>
+    <p class="cover__tagline">Your next trade, already mapped.</p>
+    <a class="cover__enter" id="enter-vertex" href="/">
+      Enter Vertex
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </main>
+
+  <p class="cover__foot">Technical read, not advice.</p>
+  <div class="cover__progress" aria-hidden="true"><span></span></div>
+</div>
+
+<script>
+(function(){
+  var ENTER_URL = "/";
+  var SEEN_KEY = "vx_welcome_seen";
+  try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {}
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var timer = setTimeout(function(){ location.replace(ENTER_URL); }, reduce ? 2200 : 3800);
+  var btn = document.getElementById("enter-vertex");
+  if (btn) {
+    btn.addEventListener("click", function(){
+      clearTimeout(timer);
+      try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {}
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
