@@ -5916,7 +5916,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
             code: "scan_expired"
           });
         }
-        scanSource = result?.source || "paid";
+        scanSource = result?.source || "paid"; require("./nudge").maybeNudge(req.user, result, supabaseRpc).catch((err) => console.error("Nudge failed:", err.message));
         scanChargeId = result?.charge_id || null;
         if (result?.low_credit_alert) {
           fetch(
