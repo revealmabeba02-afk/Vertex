@@ -2101,6 +2101,7 @@ const scanNetworkDayLimiter = rateLimit({
 // --- Routes -------------------------------------------------------------
 
 app.get("/api/health", (req, res) => {
+  const mem = process.memoryUsage();
   res.json({
     ok: true,
     provider: "vertex-feed",
@@ -2111,7 +2112,11 @@ app.get("/api/health", (req, res) => {
     commit: (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || null,
     // A low uptime means the process just restarted — useful when a deploy is
     // queued, and when a free instance has been asleep.
-    uptimeSec: Math.round(process.uptime())
+    uptimeSec: Math.round(process.uptime()),
+    // Real process facts for the System deep view — no estimates.
+    nodeVersion: process.version,
+    memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+    memoryHeapMb: Math.round(mem.heapUsed / (1024 * 1024))
   });
 });
 
@@ -6457,6 +6462,7 @@ app.get("/api/admin/agents", requireUser, async (req, res) => {
   res.json({
     bridgeOnline,
     providers: providerStatus(),
+    eventCount: getAgentEvents(80).length,
     agents: [
       { id: "001", label: "001 Operator", role: "ops · money · health", online: hasProvider() },
       { id: "002", label: "002 Intel", role: "research briefs", online: true },
@@ -6470,6 +6476,131 @@ app.get("/api/admin/agents", requireUser, async (req, res) => {
       { id: "follower", label: "Follower", role: "all hunters · follow-ups", online: hasProvider() }
     ]
   });
+});
+
+// --- Agent jobs board + activity feed --------------------------------------
+// Everything observed here comes from the in-memory event ring buffer
+// (getAgentEvents(80)). No event means lastRun=null, lastResult="No activity
+// yet" and durationMs=null — never a fabricated timestamp or zero duration.
+// nextRun is a declared schedule, not a measured next-execution time.
+const AGENT_JOB_DEFS = [
+  {
+    id: "job-001-hourly-report",
+    agent: "001",
+    title: "Hourly report",
+    description: "Hourly ops report emailed from real system signals.",
+    nextRun: "Hourly (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-002-daily-brief",
+    agent: "002",
+    title: "Daily brief",
+    description: "One daily research brief compiled from the watcher feed.",
+    nextRun: "Daily 06:00 UTC (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-003-fallback",
+    agent: "003",
+    title: "Fallback",
+    description: "Takes over text answers only when the primary provider fails.",
+    nextRun: "On demand (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-004-watcher",
+    agent: "004",
+    title: "Watcher",
+    description: "Deterministic market sweep: diffs bias and levels, alerts on change.",
+    nextRun: "Hourly (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-q2-drafts",
+    agent: "q2",
+    title: "Drafts",
+    description: "Owner-gated support and post drafts plus self-test checks.",
+    nextRun: "On demand (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-q3-explainer",
+    agent: "q3",
+    title: "Explainer",
+    description: "Single-scan explanation; disabled by policy.",
+    nextRun: "On demand (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-p1-digest",
+    agent: "p1",
+    title: "Digest",
+    description: "Read-only Gmail inbox digest and triage.",
+    nextRun: "On demand (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-opencode-relay",
+    agent: "opencode",
+    title: "Relay",
+    description: "Live OpenCode session relay through the bridge.",
+    nextRun: "On demand (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  },
+  {
+    id: "job-support-tickets",
+    agent: "support",
+    title: "Tickets",
+    description: "Support inbox triage and private reply drafts.",
+    nextRun: "On demand (schedule, not measured)",
+    source: "getAgentEvents(80)"
+  }
+];
+
+function buildAgentJobs() {
+  const events = getAgentEvents(80);
+  const now = Date.now();
+  return AGENT_JOB_DEFS.map((def) => {
+    const ev = events.find((e) => String(e.agent || "").toLowerCase() === def.agent.toLowerCase());
+    let status = "idle";
+    let lastRun = null;
+    let lastResult = "No activity yet";
+    let durationMs = null;
+    if (ev) {
+      lastRun = ev.at || null;
+      lastResult = ev.text || "No activity yet";
+      durationMs = Number.isFinite(ev.ms) ? ev.ms : null;
+      const ts = lastRun ? Date.parse(lastRun) : NaN;
+      const age = Number.isFinite(ts) ? (now - ts) : Infinity;
+      if (age < 60 * 1000) status = "running";
+      else if (age < 24 * 60 * 60 * 1000) status = "done";
+    }
+    return {
+      id: def.id,
+      agent: def.agent,
+      title: def.title,
+      description: def.description,
+      status,
+      lastRun,
+      lastResult,
+      durationMs,
+      nextRun: def.nextRun,
+      source: def.source
+    };
+  });
+}
+
+app.get("/api/admin/agent-jobs", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const jobs = buildAgentJobs();
+  res.json({ ok: true, jobs, count: jobs.length, source: "getAgentEvents(80)" });
+});
+
+app.get("/api/admin/agent-events", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const events = getAgentEvents(80);
+  res.json({ ok: true, events, count: events.length, source: "getAgentEvents(80)" });
 });
 
 // P1 inbox hunter. Read-only: it opens Gmail over IMAP, never sends or
