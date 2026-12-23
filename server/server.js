@@ -2555,6 +2555,15 @@ async function sendAdminInboxAlert(kind, fromEmail, message) {
   if (!RESEND_API_KEY || !LINK_ALERT_EMAIL) return;
   const label = kind === "feedback" ? "feedback" : "support message";
   const preview = message.length > 300 ? `${message.slice(0, 300)}…` : message;
+  // Owner request: every support/feedback message should also reach his
+  // WhatsApp. notify() redacts secrets and never blocks the customer's
+  // request; it is a no-op unless the WhatsApp channel is configured.
+  notify({
+    title: `New ${label} from ${fromEmail || "a user"}`,
+    text: `${fromEmail || "A user"} sent a new ${label} on Vertex Scanner:\n\n${preview}\n\nReply from the admin panel.`,
+    only: ["whatsapp"]
+  }).catch(() => {});
+
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
