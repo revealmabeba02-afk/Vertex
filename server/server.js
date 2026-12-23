@@ -694,6 +694,18 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 const { generateText, hasProvider, providerStatus, providerUsage, providerRuntime } = require("./aiText");
 const { signScanToken, verifyScanToken, q3RateLimited } = require("./q3Token");
 const { logAgentEvent, getAgentEvents } = require("./agentEvents");
+const { logError, getErrors } = require("./errorFeed");
+const { getAgents } = require("./agents");
+const intrusions = require("./intrusions");
+
+// Surface unexpected crashes and rejected promises in the live error feed and
+// in server logs, instead of letting them disappear into a silent process exit.
+process.on("uncaughtException", (err) => {
+  logError("error", "uncaughtException", err && (err.stack || err.message) ? (err.stack || err.message) : err);
+});
+process.on("unhandledRejection", (reason) => {
+  logError("error", "unhandledRejection", reason && (reason.stack || reason.message) ? (reason.stack || reason.message) : reason);
+});
 const q4 = require("./q4");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
 
@@ -1083,6 +1095,10 @@ app.use("/api/admin", (req, res, next) => {
     /^\/agents\/opencode\/[^/]+\/reply$/.test(p)
   ) {
     return next();
+  }
+  // Agent 004 watches admin routes hit without the admin gate as well.
+  if (!adminEntryOpen(req) || !adminPinCookieIsValid(req.headers.cookie)) {
+    detectIntrusion(req, "admin route hit without auth");
   }
   return requireAdminPin(req, res, next);
 });
@@ -2015,6 +2031,54 @@ app.use(
   })
 );
 
+// --- Agent 004 intrusion watch ----------------------------------------------
+// Real rejected auth / credit attempts are recorded in memory and reported to
+// the agent event buffer. No invented activity, and raw tokens are never saved.
+function clientIp(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const raw = fwd || String(req.ip || (req.socket && req.socket.remoteAddress) || "unknown");
+  return raw.replace(/^::ffff:/, "") || "unknown";
+}
+
+function isScanRoute(req) {
+  const p = String(req.path || "");
+  return p === "/api/scan" || p === "/api/analyze-image" || p.startsWith("/api/analyze-image/");
+}
+
+function intrusionUser(req) {
+  if (req.user && req.user.email) return String(req.user.email);
+  if (req.user && req.user.id) return String(req.user.id);
+  if (!/^Bearer\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
+  return "invalid-token";
+}
+
+function detectIntrusion(req, reason, action) {
+  const info = intrusions.recordIntrusion({
+    user: intrusionUser(req),
+    ip: clientIp(req),
+    route: String(req.originalUrl || req.path || "/").split("?")[0],
+    reason,
+    action: action || "logged"
+  });
+  logAgentEvent(
+    "004",
+    true,
+    `Intrusion (${info.entry.action}): ${reason} · ${info.entry.route} · ${info.entry.ip} · ${info.entry.user}`
+  );
+  if (info.autoKicked) {
+    logAgentEvent("004", true, `AUTO-KICK: ${info.entry.ip} after ${info.ipCount} intrusions`);
+  }
+  return info;
+}
+
+function isBannedScanRequest(req) {
+  return intrusions.isBanned({
+    user: req.user && req.user.email,
+    id: req.user && req.user.id,
+    ip: clientIp(req)
+  });
+}
+
 // --- Auth gate ---------------------------------------------------------------
 // The browser sends its Supabase access token; Supabase confirms who it
 // belongs to. A forged, expired or signed out token gets a 401, so nobody
@@ -2023,8 +2087,12 @@ async function requireUser(req, res, next) {
   if (!SUPABASE_READY) {
     return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   }
+  const onAdmin = String(req.path || "").startsWith("/api/admin/");
+  const onScan = isScanRoute(req);
   const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) {
+    if (onAdmin) detectIntrusion(req, "admin route hit without auth");
+    else if (onScan) detectIntrusion(req, "scan without auth token");
     return res.status(401).json({ error: "Please log in to scan charts." });
   }
   try {
@@ -2033,20 +2101,25 @@ async function requireUser(req, res, next) {
       signal: AbortSignal.timeout(8000)
     });
     if (r.status === 401 || r.status === 403) {
+      detectIntrusion(
+        req,
+        (onScan ? "scan with " : "") + "invalid or expired token" + (onAdmin ? " on admin route" : "")
+      );
       return res.status(401).json({ error: "Your session has expired. Please log in again." });
     }
     if (!r.ok) {
-      console.error("Supabase user check failed:", r.status);
+      logError("error", "auth", "Supabase user check failed: " + r.status);
       return res.status(502).json({ error: "Could not verify your account right now. Please try again." });
     }
     const user = await r.json();
     if (!user?.id) {
+      detectIntrusion(req, "invalid or expired token");
       return res.status(401).json({ error: "Please log in to scan charts." });
     }
     req.user = { id: user.id, email: user.email, token: match[1] };
     next();
   } catch (err) {
-    console.error("Supabase user check error:", err.message);
+    logError("error", "auth", err.message);
     res.status(502).json({ error: "Could not verify your account right now. Please try again." });
   }
 }
@@ -2101,6 +2174,7 @@ const scanNetworkDayLimiter = rateLimit({
 // --- Routes -------------------------------------------------------------
 
 app.get("/api/health", (req, res) => {
+  const mem = process.memoryUsage();
   res.json({
     ok: true,
     provider: "vertex-feed",
@@ -2111,7 +2185,11 @@ app.get("/api/health", (req, res) => {
     commit: (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || null,
     // A low uptime means the process just restarted — useful when a deploy is
     // queued, and when a free instance has been asleep.
-    uptimeSec: Math.round(process.uptime())
+    uptimeSec: Math.round(process.uptime()),
+    // Real process facts for the System deep view — no estimates.
+    nodeVersion: process.version,
+    memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+    memoryHeapMb: Math.round(mem.heapUsed / (1024 * 1024))
   });
 });
 
@@ -2552,9 +2630,19 @@ async function sendLinkClickEmail(platform) {
 // Resend wiring/address as the link-click alerts above; best-effort, never
 // blocks the user's message from saving.
 async function sendAdminInboxAlert(kind, fromEmail, message) {
-  if (!RESEND_API_KEY || !LINK_ALERT_EMAIL) return;
   const label = kind === "feedback" ? "feedback" : "support message";
   const preview = message.length > 300 ? `${message.slice(0, 300)}…` : message;
+
+  // Owner request: every support/feedback message should also reach his
+  // WhatsApp. notify() redacts secrets and never blocks the customer's
+  // request; it is a no-op unless the WhatsApp channel is configured.
+  notify({
+    title: `New ${label} from ${fromEmail || "a user"}`,
+    text: `${fromEmail || "A user"} sent a new ${label} on Vertex Scanner:\n\n${preview}\n\nReply from the admin panel.`,
+    only: ["whatsapp"]
+  }).catch(() => {});
+
+  if (!RESEND_API_KEY || !LINK_ALERT_EMAIL) return;
   try {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -5824,7 +5912,19 @@ setInterval(() => {
 // The POST returns 202 + scanId; GET /api/analyze-image/:id returns the result.
 // One scan is charged up front, a failure refunds it, and the job saves history.
 // If no vision key is present the route answers 503 before charging anything.
-app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
+function scanBanCheck(req, res, next) {
+  if (!isAdminRequest(req) && isBannedScanRequest(req)) {
+    logAgentEvent(
+      "004",
+      true,
+      "Blocked kicked user scan attempt: " + intrusionUser(req) + " · " + clientIp(req) + " · " + (req.path || "/")
+    );
+    return res.status(403).json({ error: "Access denied." });
+  }
+  next();
+}
+
+async function scanHandler(req, res) {
   if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
     return res.status(503).json({
       error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or try again later.",
@@ -5969,6 +6069,10 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       runImageJob(job).catch((err) => console.error("Image job crashed:", err.message));
     });
   } catch (err) {
+    logError("error", "scan", err && (err.stack || err.message) ? (err.stack || err.message) : err);
+    if (err.code === "no_credits" && !isAdminRequest(req)) {
+      detectIntrusion(req, "0 credits and free trial exhausted");
+    }
     if (job) {
       // The 202 response was already sent; the worker will report the failure.
       console.error("Image job start error:", err.message);
@@ -5981,7 +6085,27 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
       res.status(status).json({ error: err.message || "Could not start the image scan.", code: err.code });
     }
   }
-});
+}
+
+function scanRoute(req, res, next) {
+  Promise.resolve(scanHandler(req, res)).catch((err) => {
+    logError("error", "scan", err && (err.stack || err.message) ? (err.stack || err.message) : err);
+    next(err);
+  });
+}
+
+const scanChain = [
+  requireUser,
+  scanBanCheck,
+  scanNetworkHourLimiter,
+  scanNetworkDayLimiter,
+  analyzeLimiter,
+  upload.single("chart"),
+  scanRoute
+];
+app.post("/api/analyze-image", ...scanChain);
+// /api/scan is the short alias used by the intrusion watch and admin controls.
+app.post("/api/scan", ...scanChain);
 
 app.get("/api/analyze-image/:scanId", requireUser, async (req, res) => {
   const scanId = String(req.params.scanId || "");
@@ -6453,6 +6577,7 @@ app.get("/api/admin/agents", requireUser, async (req, res) => {
   res.json({
     bridgeOnline,
     providers: providerStatus(),
+    eventCount: getAgentEvents(80).length,
     agents: [
       { id: "001", label: "001 Operator", role: "ops · money · health", online: hasProvider() },
       { id: "002", label: "002 Intel", role: "research briefs", online: true },
@@ -6466,6 +6591,102 @@ app.get("/api/admin/agents", requireUser, async (req, res) => {
       { id: "follower", label: "Follower", role: "all hunters · follow-ups", online: hasProvider() }
     ]
   });
+});
+
+// --- Agent roles, jobs board + activity feed --------------------------------
+// Roles, jobs, schedules and permissions are declared in server/agents.js.
+// Everything observed here comes from the in-memory event ring buffer
+// (getAgentEvents(80)). No event means lastRun=null, lastResult="No activity
+// yet" and durationMs=null — never a fabricated timestamp or zero duration.
+// nextRun is a declared schedule, not a measured next-execution time.
+app.get("/api/admin/agent-roles", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const agents = getAgents();
+  res.json({ ok: true, agents, count: agents.length, source: "server/agents.js" });
+});
+
+function buildAgentJobs() {
+  const events = getAgentEvents(80);
+  const now = Date.now();
+  return getAgents().map((a) => {
+    const ev = events.find((e) => String(e.agent || "").toLowerCase() === a.id.toLowerCase());
+    let status = "idle";
+    let lastRun = null;
+    let lastResult = "No activity yet";
+    let durationMs = null;
+    if (ev) {
+      lastRun = ev.at || null;
+      lastResult = ev.text || "No activity yet";
+      durationMs = Number.isFinite(ev.ms) ? ev.ms : null;
+      const ts = lastRun ? Date.parse(lastRun) : NaN;
+      const age = Number.isFinite(ts) ? (now - ts) : Infinity;
+      if (age < 60 * 1000) status = "running";
+      else if (age < 24 * 60 * 60 * 1000) status = "done";
+    }
+    return {
+      id: "job-" + a.id + "-" + a.job.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      agent: a.id,
+      name: a.name,
+      role: a.role,
+      job: a.job,
+      permissions: a.permissions,
+      title: a.job,
+      description: a.name + " · " + a.role,
+      status,
+      lastRun,
+      lastResult,
+      durationMs,
+      nextRun: a.schedule,
+      source: "getAgentEvents(80)"
+    };
+  });
+}
+
+app.get("/api/admin/agent-jobs", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const jobs = buildAgentJobs();
+  res.json({ ok: true, jobs, count: jobs.length, source: "getAgentEvents(80)" });
+});
+
+app.get("/api/admin/agent-events", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const events = getAgentEvents(80);
+  res.json({ ok: true, events, count: events.length, source: "getAgentEvents(80)" });
+});
+
+// --- Error feed + intrusion watcher (agent 004) ------------------------------
+app.get("/api/admin/errors", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const errors = getErrors(200);
+  res.json({ ok: true, errors, count: errors.length, source: "server/errorFeed.js" });
+});
+
+app.get("/api/admin/intrusions", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const items = intrusions.getIntrusions(200);
+  res.json({
+    ok: true,
+    intrusions: items,
+    count: items.length,
+    autoKick: intrusions.getAutoKick(),
+    bannedCount: intrusions.getBanned().length,
+    source: "server/intrusions.js"
+  });
+});
+
+app.post("/api/admin/intrusions/:id/kick", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const entry = intrusions.kickIntrusion(req.params.id);
+  if (!entry) return res.status(404).json({ error: "Unknown intrusion." });
+  logAgentEvent("004", true, `KICK: ${entry.user} · ${entry.ip} · ${entry.route} (${entry.reason})`);
+  res.json({ ok: true, entry, bannedCount: intrusions.getBanned().length });
+});
+
+app.post("/api/admin/intrusions/auto-kick", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+  const enabled = intrusions.setAutoKick(req.body?.enabled === true || req.body?.enabled === "true");
+  logAgentEvent("004", true, "Auto-kick " + (enabled ? "ON" : "OFF"));
+  res.json({ ok: true, autoKick: enabled });
 });
 
 // P1 inbox hunter. Read-only: it opens Gmail over IMAP, never sends or
@@ -7140,7 +7361,7 @@ app.use((err, req, res, next) => {
   if (err && (err.type === "entity.parse.failed" || (err instanceof SyntaxError && err.status === 400))) {
     return res.status(400).json({ error: "That request wasn't valid. Please try again." });
   }
-  console.error("Unhandled error:", err);
+  logError("error", "express", err && (err.stack || err.message) ? (err.stack || err.message) : err);
   res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 

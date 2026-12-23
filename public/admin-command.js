@@ -13,6 +13,10 @@
     "004": "004 Watchman",
     q2: "Q2 Assistant",
     q3: "Q3 Scan explainer",
+    p1: "P1 Mail",
+    opencode: "OpenCode",
+    support: "Support",
+    follower: "Follower",
     system: "System"
   };
 
@@ -33,6 +37,35 @@
         month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
       });
     } catch (e) { return "—"; }
+  }
+
+  function relTime(iso) {
+    if (!iso) return "—";
+    var ts = Date.parse(iso);
+    if (!isFinite(ts)) return "—";
+    var sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    if (sec < 60) return sec + "s ago";
+    var min = Math.floor(sec / 60);
+    if (min < 60) return min + "m ago";
+    var hr = Math.floor(min / 60);
+    if (hr < 24) return hr + "h " + (min % 60) + "m ago";
+    return Math.floor(hr / 24) + "d ago";
+  }
+
+  function fmtUptime(sec) {
+    if (typeof sec !== "number" || !isFinite(sec) || sec < 0) return "—";
+    var s = Math.floor(sec);
+    var d = Math.floor(s / 86400);
+    var h = Math.floor((s % 86400) / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    if (d) return d + "d " + h + "h";
+    if (h) return h + "h " + m + "m";
+    if (m) return m + "m " + (s % 60) + "s";
+    return s + "s";
+  }
+
+  function fmtMs(ms) {
+    return typeof ms === "number" && isFinite(ms) ? ms + " ms" : "—";
   }
 
   // Owner-only view: show the full address so real accounts are recognisable.
@@ -91,7 +124,7 @@
     node.textContent = ev ? (ev.text + " · " + fmtTime(ev.at)) : fallback;
   }
 
-  function render(brainRes, healthRes, ordersRes, supportRes, statsRes, truthRes, auditRes) {
+  function render(brainRes, healthRes, ordersRes, supportRes, statsRes, truthRes, auditRes, eventsRes, agentsRes, rawHealthRes) {
     var brain = brainRes.ok ? brainRes.data : null;
     var health = healthRes.ok ? healthRes.data : null;
     var orders = ordersRes.ok && ordersRes.data && Array.isArray(ordersRes.data.orders) ? ordersRes.data.orders : null;
@@ -99,10 +132,15 @@
     var stats = statsRes.ok ? statsRes.data : null;
     var truth = truthRes.ok ? truthRes.data : null;
     var audit = auditRes.ok && auditRes.data && Array.isArray(auditRes.data.items) ? auditRes.data.items : null;
+    var agentsData = agentsRes && agentsRes.ok ? agentsRes.data : null;
 
     var checks = health && Array.isArray(health.checks) ? health.checks : [];
     var failing = checks.filter(function (c) { return !c.ok; });
-    var events = brain && Array.isArray(brain.events) ? brain.events : [];
+    // Primary source for hunter last-activity and the event count is the
+    // dedicated events endpoint; /api/brain is the fallback.
+    var events = eventsRes && eventsRes.ok && eventsRes.data && Array.isArray(eventsRes.data.events)
+      ? eventsRes.data.events
+      : (brain && Array.isArray(brain.events) ? brain.events : []);
     var watcher = brain && brain.watcher ? brain.watcher : null;
     var providers = brain && brain.providers ? brain.providers : (truth && truth.ai) || {};
     var pendingOrders = orders || [];
@@ -163,6 +201,49 @@
       ? alerts.slice(0, 5).map(function (a) { return row(esc(a), "", pill("alert", "warn")); }).join("")
       : empty("No active alerts.");
 
+    /* ---------------- System deep view ---------------- */
+    // /api/health for process facts, /api/admin/agents for bridge, providers
+    // and the agent-status strip. Only real values; missing data reads as "—".
+    var rawHealth = rawHealthRes && rawHealthRes.ok ? rawHealthRes.data : null;
+    var ag = agentsData || {};
+    setText("deep-uptime", rawHealth ? fmtUptime(rawHealth.uptimeSec) : "—");
+    setText("deep-uptime-hint", rawHealth && typeof rawHealth.uptimeSec === "number"
+      ? rawHealth.uptimeSec + "s · /api/health" : "Health endpoint unavailable");
+    setText("deep-node", rawHealth && rawHealth.nodeVersion ? rawHealth.nodeVersion : "—");
+    setText("deep-memory", rawHealth && typeof rawHealth.memoryRssMb === "number"
+      ? rawHealth.memoryRssMb + " MB" : "—");
+    setText("deep-memory-hint", rawHealth && typeof rawHealth.memoryHeapMb === "number"
+      ? "heap used " + rawHealth.memoryHeapMb + " MB · process.memoryUsage()" : "process.memoryUsage() unavailable");
+    var eventCount = typeof ag.eventCount === "number" ? ag.eventCount : events.length;
+    setText("deep-events", agentsData ? String(eventCount) : "—");
+    setText("deep-bridge", agentsData ? (ag.bridgeOnline ? "Online" : "Offline") : "—",
+      "cc-stat__value" + (ag.bridgeOnline ? " is-accent" : ""));
+    setText("deep-bridge-hint", agentsData
+      ? "bridgeOnline: " + (ag.bridgeOnline ? "true" : "false") : "Agents endpoint unavailable");
+    var pNames = {
+      gemini: "Gemini", groq: "Groq", anthropic: "Anthropic",
+      opencodeGo: "OpenCode Go", notrack: "NoTrack"
+    };
+    var pObj = ag.providers || {};
+    var configured = Object.keys(pNames).filter(function (k) { return !!pObj[k]; }).map(function (k) { return pNames[k]; });
+    setText("deep-providers", agentsData ? configured.length + " / " + Object.keys(pNames).length : "—");
+    setText("deep-providers-hint", agentsData
+      ? (configured.length ? configured.join(" · ") : "no providers configured") + " · key presence only"
+      : "Agents endpoint unavailable");
+    var agentList = Array.isArray(ag.agents) ? ag.agents : [];
+    var onlineCount = agentList.filter(function (a) { return !!a.online; }).length;
+    setText("deep-agent-count", agentList.length
+      ? onlineCount + " / " + agentList.length + " online" : "unavailable", "cc-pill cc-pill--muted");
+    if (el("deep-agent-strip")) {
+      el("deep-agent-strip").innerHTML = agentList.length
+        ? agentList.map(function (a) {
+            return '<span class="cc-sublink" title="' + esc(a.role || "") + '">' +
+              '<span class="cc-pill cc-pill--' + (a.online ? "ok" : "muted") + '">●</span> ' +
+              esc(a.label || a.id) + "</span>";
+          }).join("")
+        : empty("Agent status unavailable.");
+    }
+
     /* ---------------- Central Brain ---------------- */
     setText("cc-brain-event-count", events.length ? events.length + " events" : "no events", "cc-pill cc-pill--muted");
     el("cc-brain-events").innerHTML = events.length
@@ -212,7 +293,8 @@
     lastActivity("hl-q2", events, "q2", "On demand. No Q2 event since restart.");
 
     statusPill("hs-q3", "Disabled", "warn");
-    setText("hl-q3", "Disabled by policy. No scan-explainer requests are served.");
+    lastActivity("hl-q3", events, "q3", "Disabled by policy. No scan-explainer requests are served.");
+    lastActivity("hl-p1", events, "p1", "No P1 digest event since restart.");
 
     /* ---------------- Activity ---------------- */
     setText("cc-audit-count", audit ? audit.length + " entries" : "unavailable", "cc-pill cc-pill--muted");
@@ -288,9 +370,71 @@
       '<div class="cc-note">Presence only, read from /api/admin/truth. Key values are never exposed.</div>';
   }
 
+  function statusPillFor(status) {
+    if (status === "running") return pill("running", "info");
+    if (status === "done") return pill("done", "ok");
+    return pill("idle", "muted");
+  }
+
+  function renderJobs(jobsRes, eventsRes) {
+    var jobs = jobsRes && jobsRes.ok && jobsRes.data && Array.isArray(jobsRes.data.jobs) ? jobsRes.data.jobs : null;
+    var events = eventsRes && eventsRes.ok && eventsRes.data && Array.isArray(eventsRes.data.events) ? eventsRes.data.events : null;
+
+    setText("jobs-count", jobs ? jobs.length + " jobs" : "unavailable", "cc-pill cc-pill--muted");
+    if (el("jobs-list")) {
+      el("jobs-list").innerHTML = jobs && jobs.length
+        ? jobs.map(function (j) {
+            var badge = '<span class="cc-pill cc-pill--muted cc-mono">' + esc(j.agent) + "</span>";
+            var perms = Array.isArray(j.permissions) && j.permissions.length ? j.permissions.join(", ") : "none";
+            return '<div class="cc-row"><div class="cc-row__main">' +
+              '<div class="cc-row__title">' + badge + " " + esc(j.name ? j.name + " · " + (j.title || j.id) : (j.title || j.id)) + "</div>" +
+              '<div class="cc-row__meta">Role: ' + esc(j.role || "—") + " · Permissions: " + esc(perms) + "</div>" +
+              '<div class="cc-row__meta">' + esc(j.description || "") + "</div>" +
+              '<div class="cc-row__meta">Last run: ' + esc(j.lastRun ? relTime(j.lastRun) : "—") +
+              " (" + esc(fmtTime(j.lastRun)) + ") · Duration: " + esc(fmtMs(j.durationMs)) +
+              " · Next: " + esc(j.nextRun || "—") + " · Source: " + esc(j.source || "—") + "</div>" +
+              '<div class="cc-row__meta">Last result: ' + esc(j.lastResult || "No activity yet") + "</div>" +
+              "</div>" + '<div class="cc-row__side">' + statusPillFor(j.status) + "</div></div>";
+          }).join("")
+        : empty(jobs ? "No jobs defined." : "Job board unavailable.");
+    }
+
+    setText("jobs-events-count", events ? events.length + " events" : "unavailable", "cc-pill cc-pill--muted");
+    if (el("jobs-events-list")) {
+      el("jobs-events-list").innerHTML = events && events.length
+        ? events.map(function (ev) {
+            var dot = '<span class="cc-pill cc-pill--' + (ev.ok ? "ok" : "bad") + '">● ' + (ev.ok ? "ok" : "fail") + "</span>";
+            return row(
+              dot + " <strong>" + esc(AGENT_LABEL[String(ev.agent)] || ev.agent || "system") + "</strong> — " + esc(ev.text || ""),
+              esc(fmtTime(ev.at)) + " (" + esc(relTime(ev.at)) + ") · " + esc(ev.at || "") + " · Duration: " + esc(fmtMs(ev.ms)),
+              ""
+            );
+          }).join("")
+        : empty(events ? "No agent events since restart." : "Activity feed unavailable.");
+    }
+  }
+
+  // Refetches both /api/admin/agent-jobs and /api/admin/agent-events.
+  function loadJobs() {
+    var auth = window.__adminAuthHeader;
+    if (!auth) return false;
+    Promise.all([
+      api("/api/admin/agent-jobs", auth),
+      api("/api/admin/agent-events", auth)
+    ]).then(function (results) {
+      try {
+        renderJobs(results[0], results[1]);
+      } catch (err) {
+        if (window.console && console.warn) console.warn("Agent jobs render:", err);
+      }
+    });
+    return true;
+  }
+
   function start() {
     var auth = window.__adminAuthHeader;
     if (!auth) return false;
+    loadJobs();
     Promise.all([
       api("/api/brain", auth),
       api("/api/admin/health", auth),
@@ -298,7 +442,10 @@
       api("/api/admin/support", auth),
       api("/api/admin/stats", auth),
       api("/api/admin/truth", auth),
-      api("/api/admin/audit-log", auth)
+      api("/api/admin/audit-log", auth),
+      api("/api/admin/agent-events", auth),
+      api("/api/admin/agents", auth),
+      api("/api/health")
     ]).then(function (results) {
       try {
         render.apply(null, results);
@@ -309,7 +456,11 @@
     return true;
   }
 
+  var jobsRefreshBtn = el("s-jobs-refresh");
+  if (jobsRefreshBtn) jobsRefreshBtn.addEventListener("click", loadJobs);
+
   window.__ccRefresh = start;
+  window.__jobsRefresh = loadJobs;
 
   var tries = 0;
   var timer = setInterval(function () {

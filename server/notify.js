@@ -9,6 +9,9 @@
 //   • Discord  — one webhook URL from a server's channel settings.
 //   • Telegram — needs a bot token from @BotFather, which needs a Telegram
 //                account, which needs a phone number to register.
+//   • WhatsApp — Meta Cloud API (official). Needs a token, a phone number id
+//                and the owner's number; an approved template is required
+//                outside the 24-hour reply window.
 //
 // Nothing here decides *what* to say. It takes text and delivers it. That
 // separation is deliberate: the agents can be wrong, and a delivery layer that
@@ -32,6 +35,7 @@ function channels() {
   if (env("DISCORD_WEBHOOK_URL")) list.push("discord");
   if (env("NTFY_TOPIC")) list.push("ntfy");
   if (env("RESEND_API_KEY")) list.push("email");
+  if (env("WHATSAPP_TOKEN") && env("WHATSAPP_PHONE_NUMBER_ID") && env("WHATSAPP_TO")) list.push("whatsapp");
   return list;
 }
 
@@ -117,6 +121,42 @@ async function res2text(r) {
   return (await r.text().catch(() => "")).slice(0, 300);
 }
 
+async function sendWhatsApp(text, title) {
+  const token = env("WHATSAPP_TOKEN");
+  const phoneNumberId = env("WHATSAPP_PHONE_NUMBER_ID");
+  const to = env("WHATSAPP_TO");
+  const version = env("WHATSAPP_API_VERSION") || "v20.0";
+  const message = clamp(title ? `${title}\n\n${text}` : text, 3900);
+  const template = env("WHATSAPP_TEMPLATE_NAME");
+  const lang = env("WHATSAPP_TEMPLATE_LANG") || "en_US";
+  // Outside the 24-hour reply window Meta only accepts template messages, so
+  // when a pre-approved template with one body variable is configured it is
+  // used instead of plain text.
+  const body = template
+    ? {
+        messaging_product: "whatsapp",
+        to,
+        type: "template",
+        template: {
+          name: template,
+          language: { code: lang },
+          components: [{ type: "body", parameters: [{ type: "text", text: message }] }]
+        }
+      }
+    : {
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to,
+        type: "text",
+        text: { preview_url: false, body: message }
+      };
+  const r = await post(`https://graph.facebook.com/${version}/${phoneNumberId}/messages`, body, {
+    Authorization: `Bearer ${token}`
+  });
+  if (r.ok) return r;
+  throw new Error(`WhatsApp ${r.status}: ${r.body}`);
+}
+
 async function sendEmail(text, title) {
   const apiKey = env("RESEND_API_KEY");
   // onboarding@resend.dev is the only sender this account can use until a
@@ -156,7 +196,8 @@ const SENDERS = {
   telegram: sendTelegram,
   discord: sendDiscord,
   ntfy: sendNtfy,
-  email: sendEmail
+  email: sendEmail,
+  whatsapp: sendWhatsApp
 };
 
 // Deliver to every configured pipe. One broken pipe must not stop the others —
@@ -170,7 +211,7 @@ async function notify({ title = "001", text = "", only = null } = {}) {
     return {
       delivered: [],
       failed: [],
-      skipped: "No channel is configured. Set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID, DISCORD_WEBHOOK_URL, NTFY_TOPIC, or RESEND_API_KEY."
+      skipped: "No channel is configured. Set TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID, DISCORD_WEBHOOK_URL, NTFY_TOPIC, RESEND_API_KEY, or WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID + WHATSAPP_TO."
     };
   }
 

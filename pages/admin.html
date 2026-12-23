@@ -1414,6 +1414,7 @@
     <a href="#overview" data-panel-link="overview" title="Overview">Overview</a>
   <a href="#s-brain" data-panel-link="s-brain" title="Central Brain">Central Brain</a>
   <a href="#s-hunters" data-panel-link="s-hunters" title="Hunters &amp; AIs">Hunters &amp; AIs</a>
+  <a href="#s-jobs" data-panel-link="s-jobs" title="Agent Jobs">Agent Jobs</a>
   <a href="#s-approvals" data-panel-link="s-approvals" title="Approvals">Approvals</a>
   <a href="#s-activity" data-panel-link="s-activity" title="Activity &amp; Logs">Activity &amp; Logs</a>
   <a href="#users" data-panel-link="users" title="Users">Users</a>
@@ -1421,6 +1422,8 @@
   <a href="#s-intelligence" data-panel-link="s-intelligence" title="Intelligence">Intelligence</a>
   <a href="#s-support" data-panel-link="s-support" title="Support">Support</a>
   <a href="#s-settings" data-panel-link="s-settings" title="Settings &amp; Security">Settings &amp; Security</a>
+  <a href="#s-errors" data-panel-link="s-errors" title="Errors">Errors</a>
+  <a href="#s-intrusions" data-panel-link="s-intrusions" title="Intrusions">Intrusions</a>
 </nav>
 <main class="admin-wrap command-main">
 
@@ -1483,6 +1486,22 @@
       <div class="stat-card__label">Paying buyers</div>
       <div class="stat-card__value" id="ov-money-buyers">—</div>
     </div>
+  </div>
+
+  <!-- System deep view: real process and agent facts from /api/health +
+       /api/admin/agents. Existing overview cards above stay untouched. -->
+  <div class="cc-card" style="margin-top:24px;">
+    <div class="cc-card__head"><div class="cc-card__title">System deep view</div><span id="deep-sync" class="cc-pill cc-pill--muted">live</span></div>
+    <div class="cc-grid cc-grid--3">
+      <div class="cc-stat"><div class="cc-stat__label">Server uptime</div><div class="cc-stat__value" id="deep-uptime">—</div><div class="cc-stat__hint" id="deep-uptime-hint">From /api/health</div></div>
+      <div class="cc-stat"><div class="cc-stat__label">Node version</div><div class="cc-stat__value" id="deep-node">—</div><div class="cc-stat__hint">process.version</div></div>
+      <div class="cc-stat"><div class="cc-stat__label">Memory (RSS)</div><div class="cc-stat__value" id="deep-memory">—</div><div class="cc-stat__hint" id="deep-memory-hint">—</div></div>
+      <div class="cc-stat"><div class="cc-stat__label">Agent events</div><div class="cc-stat__value" id="deep-events">—</div><div class="cc-stat__hint">In-memory ring buffer</div></div>
+      <div class="cc-stat"><div class="cc-stat__label">OpenCode bridge</div><div class="cc-stat__value" id="deep-bridge">—</div><div class="cc-stat__hint" id="deep-bridge-hint">From /api/admin/agents</div></div>
+      <div class="cc-stat"><div class="cc-stat__label">Providers</div><div class="cc-stat__value" id="deep-providers">—</div><div class="cc-stat__hint" id="deep-providers-hint">Key presence only</div></div>
+    </div>
+    <div class="cc-card__head" style="margin-top:20px;"><div class="cc-card__title">Agent status</div><span id="deep-agent-count" class="cc-pill cc-pill--muted">—</span></div>
+    <div class="cc-sublinks" id="deep-agent-strip"><span class="cc-empty">Loading…</span></div>
   </div>
 </div>
 
@@ -1556,6 +1575,71 @@
       <div class="cc-fact cc-fact--wide"><span class="cc-fact__k">Limits</span><span class="cc-fact__v">Read-only IMAP · cannot send or delete · needs Gmail app password</span></div></div>
   </div>
   <div class="cc-inline-actions"><a class="cc-sublink" href="#p1" data-panel-link="p1">P1 inbox digest</a><a class="cc-sublink" href="#agentchat" data-panel-link="agentchat">Open agent chat</a><a class="cc-sublink" href="#q2chat" data-panel-link="q2chat">Talk to Q2</a><a class="cc-sublink" href="#watcher" data-panel-link="watcher">Watcher controls</a><a class="cc-sublink" href="#reach" data-panel-link="reach">002 daily intel</a><a class="cc-sublink" href="#growth" data-panel-link="growth">Growth agent</a><a class="cc-sublink" href="#ai" data-panel-link="ai">Q2 / Q3 insight</a></div>
+</div>
+
+<div class="command-panel" data-panel="s-jobs">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Agent Jobs</div>
+    <h1 class="cc-title">Job board &amp; activity feed</h1>
+    <p class="cc-sub">Last run, last result and duration come only from the live agent event buffer. nextRun is a declared schedule, not a measured execution time.</p>
+  </div>
+  <div class="cc-inline-actions" style="margin:0 0 16px;">
+    <button type="button" class="cc-btn cc-btn--ghost" id="s-jobs-refresh">Refresh</button>
+  </div>
+  <div class="cc-card">
+    <div class="cc-card__head"><div class="cc-card__title">Job board</div><span id="jobs-count" class="cc-pill cc-pill--muted">—</span></div>
+    <div class="cc-list" id="jobs-list"><div class="cc-empty">Loading…</div></div>
+    <div class="cc-note">Source: getAgentEvents(80) — in-memory ring buffer, resets on restart. No event means lastRun=null and "No activity yet". nextRun is a schedule label (Hourly, Daily 06:00 UTC, On demand), not measured.</div>
+  </div>
+  <div class="cc-card" style="margin-top:16px;">
+    <div class="cc-card__head"><div class="cc-card__title">Activity feed</div><span id="jobs-events-count" class="cc-pill cc-pill--muted">—</span></div>
+    <div class="cc-list" id="jobs-events-list"><div class="cc-empty">Loading…</div></div>
+    <div class="cc-note">Newest first from /api/admin/agent-events. Duration is shown only when the event measured it.</div>
+  </div>
+</div>
+
+<div class="command-panel" data-panel="s-errors">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Errors</div>
+    <h1 class="cc-title">Error feed</h1>
+    <p class="cc-sub">Real process errors, rejected promises and scan exceptions from the in-memory error ring buffer. Newest first; resets on restart.</p>
+  </div>
+  <div class="cc-inline-actions" style="margin:0 0 16px;">
+    <button type="button" class="cc-btn cc-btn--ghost" id="s-errors-refresh">Refresh</button>
+  </div>
+  <div class="cc-card">
+    <div class="cc-card__head"><div class="cc-card__title">Recent errors</div><span id="errors-count" class="cc-pill cc-pill--muted">—</span></div>
+    <div class="users-table-wrap">
+      <table class="users-table" id="errors-table">
+        <thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
+        <tbody id="errors-tbody"><tr><td colspan="4"><div class="cc-empty">Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+    <div class="cc-note">Source: /api/admin/errors (server/errorFeed.js, max 200). No invented errors.</div>
+  </div>
+</div>
+
+<div class="command-panel" data-panel="s-intrusions">
+  <div class="cc-page-head">
+    <div class="cc-eyebrow">Intrusions</div>
+    <h1 class="cc-title">Agent 004 · intrusion watch</h1>
+    <p class="cc-sub">Unauthorized scan and admin attempts observed by Watcher. KICK bans the user and IP from /api/scan; with auto-kick ON, 3+ intrusions from the same IP are banned automatically.</p>
+  </div>
+  <div class="cc-inline-actions" style="margin:0 0 16px;">
+    <button type="button" class="cc-btn cc-btn--ghost" id="s-intrusions-refresh">Refresh</button>
+    <button type="button" class="cc-btn cc-btn--ghost" id="auto-kick-toggle">Auto-kick: ON</button>
+    <span id="auto-kick-state" class="cc-pill cc-pill--ok">ON</span>
+  </div>
+  <div class="cc-card">
+    <div class="cc-card__head"><div class="cc-card__title">Intrusion log</div><span id="intrusions-count" class="cc-pill cc-pill--muted">—</span></div>
+    <div class="users-table-wrap">
+      <table class="users-table" id="intrusions-table">
+        <thead><tr><th>User</th><th>IP</th><th>Route</th><th>Reason</th><th>Time</th><th>Action</th></tr></thead>
+        <tbody id="intrusions-tbody"><tr><td colspan="6"><div class="cc-empty">Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+    <div class="cc-note">Source: /api/admin/intrusions (server/intrusions.js, max 200). Bans live in memory and reset on restart. Newest first.</div>
+  </div>
 </div>
 
 <div class="command-panel" data-panel="s-approvals">
@@ -2291,6 +2375,7 @@
 <script src="/config.js"></script>
 <script src="/auth-client.js"></script>
 <script src="/admin-command.js" defer></script>
+<script src="/admin-watch.js" defer></script>
 <script>
   (function () {
     const rail = document.getElementById("command-rail");
