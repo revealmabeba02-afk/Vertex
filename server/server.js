@@ -7100,6 +7100,10 @@ app.post("/api/admin/enter", requireUser, (req, res) => {
   res.json({ ok: true });
 });
 
+// Agent board routes ported from the Phase 1 line (roles, jobs, activity,
+// errors, intrusions). See server/agentsRoutes.js.
+require("./agentsRoutes")(app, { requireUser, ADMIN_EMAIL });
+
 // Unknown API routes get JSON; unknown pages go back to the landing page.
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
 
