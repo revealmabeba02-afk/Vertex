@@ -1219,3 +1219,21 @@
   line-height: 1.6;
   color: var(--text-dim);
 }
+
+/* ===========================================================
+   Phase 1 UI refinements (2026-12-22)
+   =========================================================== */
+.auth-card {
+  border-radius: 12px;
+  box-shadow: 0 30px 70px -50px color-mix(in srgb, var(--accent) 30%, transparent), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+}
+.field { margin-bottom: 18px; }
+.topbar__actions .btn { min-height: 44px; }
+.lhero__title,
+.lsection__title,
+.auth-card__title { text-wrap: balance; }
+
+@media (max-width: 480px) {
+  .auth { padding: 16px 12px 40px; }
+  .auth-card { padding: 22px 18px; }
+}

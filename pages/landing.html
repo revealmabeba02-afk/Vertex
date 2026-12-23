@@ -21,14 +21,6 @@
       document.documentElement.setAttribute("data-accent", savedAccent);
     }
   } catch (e) {}
-  // First visit in this browser session: show the welcome cover once.
-  // The cover sets this flag and returns to "/"; later visits go straight in.
-  try {
-    if (!sessionStorage.getItem("vx_welcome_seen")) {
-      sessionStorage.setItem("vx_welcome_seen", "1");
-      location.replace("/welcome");
-    }
-  } catch (e) {}
 </script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -143,11 +135,11 @@
   <!-- ============ HERO ============ -->
   <section class="lhero">
     <div class="lhero__copy">
-      <h1 class="lhero__title">Your next trade, <em>already mapped.</em></h1>
-      <p class="lhero__lede">Real levels from live prices. Upload a screenshot and get bias, entry, stop and target in seconds.</p>
+      <h1 class="lhero__title">Your chart, <em>read in seconds.</em></h1>
+      <p class="lhero__lede">Upload a chart screenshot. Get the direction, key levels, entry, stop and target — explained in plain language.</p>
       <div class="lhero__cta">
-        <a class="btn btn--primary btn--lg" href="/signup">Get my first scan — free</a>
-        <a class="lhero__link" href="#pricing">See pricing →</a>
+        <a class="btn btn--primary btn--lg" href="/signup">Scan a chart free</a>
+        <a class="lhero__link" href="#features">See what a read includes →</a>
       </div>
       <p class="lhero__small">2 free scans daily &middot; no card required</p>
     </div>
@@ -234,7 +226,7 @@
         <p class="tier__blurb">Try 10 full reads.</p>
         <p class="tier__price"><span class="tier__amount">R99</span><span class="tier__usd">$4.99</span></p>
         <p class="tier__scans"><strong>10 scans</strong> &middot; R9.90 per scan</p>
-        <a class="btn btn--ghost btn--lg tier__cta" href="/signup">Get 10 scans</a>
+        <a class="btn btn--ghost btn--lg tier__cta" href="/signup">Start with 10 scans</a>
       </li>
 
       <li class="tier">
@@ -242,12 +234,12 @@
         <p class="tier__blurb">20 reads for your own charts.</p>
         <p class="tier__price"><span class="tier__amount">R179</span><span class="tier__usd">$8.99</span></p>
         <p class="tier__scans"><strong>20 scans</strong> &middot; R8.95 per scan</p>
-        <a class="btn btn--ghost btn--lg tier__cta" href="/signup">Get Starter</a>
+        <a class="btn btn--ghost btn--lg tier__cta" href="/signup">Get 20 scans</a>
       </li>
 
     </ul>
 
-    <p class="tiers__note">Each scan uses one credit. Two free scans a day stay free, and every failed scan is refunded automatically.</p>
+    <p class="tiers__note">Each scan uses one credit. Two free scans a day stay free, every failed scan is refunded automatically, and credits never expire.</p>
 
     <div class="read-includes" aria-label="What a scan gives you">
       <p class="read-includes__title">What you get</p>
@@ -319,6 +311,7 @@
       <a href="/signup">Sign up</a>
       <a href="/privacy">Privacy</a>
       <a href="/terms">Terms</a>
+      <a href="/status">Status</a>
     </nav>
     <p class="footer__legal">Vertex Chart Scanner provides technical, AI generated analysis of charts and live price data for educational purposes only. It is not financial advice, not a recommendation to buy or sell, and not a guarantee of any market outcome. Trading forex carries a high risk of loss. © <span id="year"></span> Vertex Chart Scanner.</p>
   </footer>
