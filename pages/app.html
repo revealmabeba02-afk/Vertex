@@ -215,10 +215,14 @@
               <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
             </span>
             <span class="dropzone__text">Drop your chart screenshot here</span>
-            <span class="dropzone__hint">or click to choose · PNG, JPG or WEBP · up to 7 MB</span>
+            <span class="dropzone__hint">or click to choose · PNG, JPG or WEBP · up to 7 MB · paste with Ctrl+V</span>
           </span>
           <span class="dropzone__preview" id="chart-preview-wrap" hidden>
-            <img id="chart-preview" alt="Selected chart screenshot" />
+            <img id="chart-preview" alt="Selected chart screenshot"  src="images/img1.png"/>
+            <span class="dropzone__meta">
+              <span class="dropzone__filename" id="chart-filename"></span>
+              <span class="dropzone__size" id="chart-filesize"></span>
+            </span>
           </span>
           <button type="button" class="dropzone__remove" id="chart-remove" hidden>Remove</button>
           <span class="corner corner--tl" aria-hidden="true"></span>
@@ -274,6 +278,12 @@
       </div>
     </form>
 
+    <!-- Saved pairs strip: filled by app.js from localStorage, hidden when empty. -->
+    <section class="watchlist" id="watchlist-strip" aria-label="Saved pairs" hidden>
+      <p class="watchlist__title">Saved pairs</p>
+      <div class="watchlist__tiles" id="watchlist-tiles"></div>
+    </section>
+
     <figure class="motivation" id="motivation">
       <blockquote class="motivation__quote" id="motivation-quote"></blockquote>
       <figcaption class="motivation__author" id="motivation-author"></figcaption>
@@ -290,7 +300,7 @@
 
     <div id="state-loading" class="state state--loading" hidden>
       <div class="scan-hud">
-        <img id="scan-hud-bg" class="scan-hud__bg" alt="" aria-hidden="true" hidden />
+        <img id="scan-hud-bg" class="scan-hud__bg" alt="" aria-hidden="true" hidden  src="images/img2.png"/>
         <svg class="scan-hud__green-bg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
             <radialGradient id="hud-bg" cx="50%" cy="30%" r="80%">
@@ -385,7 +395,7 @@
           <div class="result__meta">
             <span class="result__tf" id="res-tf">—</span>
             <span class="result__sep" aria-hidden="true">·</span>
-            <span class="result__confidence-label">Bars</span>
+            <span class="result__confidence-label">Candles</span>
             <span id="res-confidence" class="result__confidence-value">—</span>
           </div>
         </div>
@@ -397,9 +407,13 @@
             </svg>
             <span id="res-confidence-pct" class="confidence-badge__pct"></span>
           </div>
-          <div id="res-signal" class="signal-tag signal-tag--none" hidden></div>
           <div id="res-bias" class="bias-tag bias-tag--neutral">Neutral</div>
         </div>
+      </div>
+
+      <div class="verdict" id="res-verdict">
+        <div id="res-signal" class="signal-tag signal-tag--none" hidden></div>
+        <p class="verdict__reason" id="res-verdict-reason"></p>
       </div>
 
       <p id="res-low-confidence-note" class="settings-row__desc" style="margin: -4px 0 14px; padding: 10px 12px; border: 1px solid var(--amber, #d97706); border-radius: 8px; color: var(--amber, #d97706);" hidden>⚠ Low confidence read — the chart doesn't show a clean setup right now. Consider waiting for a clearer signal rather than trading this one.</p>
@@ -432,74 +446,6 @@
           <span class="keyline__value" id="res-keyline-high">—</span>
         </div>
       </div>
-
-      <p class="chart-fallback" id="res-chart-fallback" hidden></p>
-
-      <div id="res-chart-wrap" class="chart-wrap" hidden>
-        <div class="chart-wrap__head">
-          <span class="chart-wrap__title">Scanned candles — snapshot, not a live feed</span>
-          <button type="button" class="chart-wrap__expand" id="res-chart-expand" aria-expanded="false">Expand</button>
-          <button type="button" class="chart-wrap__expand" id="res-chart-fullscreen" aria-pressed="false">Full screen</button>
-          <span class="chart-wrap__legend">
-            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--entry"></i>Entry</span>
-            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--sl"></i>Stop</span>
-            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--tp"></i>Target</span>
-            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--level"></i>Key level</span>
-            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--low"></i>Low</span>
-            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--high"></i>High</span>
-          </span>
-        </div>
-        <div class="chart-wrap__meta mono" id="res-chart-meta"></div>
-        <div id="res-chart" class="chart-wrap__canvas"></div>
-      </div>
-
-      <div class="result__grid">
-        <section class="result-section result-section--wide marked-section" id="res-marked-wrap" hidden>
-          <div class="marked-head">
-            <div>
-              <h2 class="result-section__title">Your chart, marked up</h2>
-              <p class="result-section__body" id="res-marked-caption">Shaded zones are order blocks and fair value gaps. Every line is named in the panel on the right, with the price it sits at.</p>
-            </div>
-            <button type="button" class="marked-expand" id="res-marked-zoom-btn">Expand</button>
-          </div>
-          <figure class="marked-figure">
-            <img
-              id="res-marked-img"
-              alt="Your uploaded chart with the detected concepts marked on it"
-              class="result-marked-img"
-              role="button"
-              tabindex="0"
-              aria-label="Open the marked chart full screen"
-            />
-            <figcaption class="marked-figure__hint">Tap the chart to open it full screen</figcaption>
-          </figure>
-          <ul class="marked-legend" aria-label="What the colours on the chart mean">
-            <li><i class="marked-legend__dot" style="--dot:#b388ff"></i>Order block</li>
-            <li><i class="marked-legend__dot" style="--dot:#ffc46b"></i>Fair value gap</li>
-            <li><i class="marked-legend__dot" style="--dot:#ff8a9b"></i>Liquidity sweep</li>
-            <li><i class="marked-legend__dot" style="--dot:#4dd4c1"></i>Break of structure</li>
-            <li><i class="marked-legend__dot" style="--dot:#5ee6a8"></i>Entry</li>
-            <li><i class="marked-legend__dot" style="--dot:#ff6b81"></i>Stop</li>
-            <li><i class="marked-legend__dot" style="--dot:#6cb8ff"></i>Target</li>
-          </ul>
-        </section>
-
-        <details class="result-section result-section--wide result-details">
-          <summary class="result-section__title">Why this read</summary>
-          <p id="res-trend" class="result-section__body"></p>
-          <div id="res-pattern-wrap" class="chip-row" hidden>
-            <span class="chip">Pattern <strong id="res-pattern"></strong></span>
-          </div>
-          <ul id="res-levels" class="level-list"></ul>
-        </details>
-
-        <details class="result-section result-section--wide strategy-breakdown" id="res-strategies-wrap">
-          <summary class="strategy-breakdown__summary">
-            <h2 class="result-section__title">Strategy breakdown</h2>
-            <span class="strategy-breakdown__hint" id="res-strategies-summary"></span>
-          </summary>
-          <div id="res-strategies" class="strategy-grid"></div>
-        </details>
 
         <section class="result-section result-section--wide trade-plan">
           <div class="trade-plan__head">
@@ -560,6 +506,7 @@
             <ul id="res-confidence-why-list" class="confidence-why__list"></ul>
           </details>
 
+          <p class="trade-plan__label">When this idea is wrong</p>
           <p id="res-invalidation" class="trade-plan__invalidation"></p>
 
           <div id="res-news-wrap" class="result-news" hidden>
@@ -588,18 +535,90 @@
           </details>
         </section>
 
+      <p class="chart-fallback" id="res-chart-fallback" hidden></p>
+
+      <div id="res-chart-wrap" class="chart-wrap" hidden>
+        <div class="chart-wrap__head">
+          <span class="chart-wrap__title">Scanned candles — snapshot, not a live feed</span>
+          <button type="button" class="chart-wrap__expand" id="res-chart-expand" aria-expanded="false">Expand</button>
+          <button type="button" class="chart-wrap__expand" id="res-chart-fullscreen" aria-pressed="false">Full screen</button>
+          <span class="chart-wrap__legend">
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--entry"></i>Entry</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--sl"></i>Stop</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--tp"></i>Target</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--level"></i>Key level</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--low"></i>Low</span>
+            <span class="chart-wrap__legend-item"><i class="chart-wrap__swatch chart-wrap__swatch--high"></i>High</span>
+          </span>
+        </div>
+        <div class="chart-wrap__meta mono" id="res-chart-meta"></div>
+        <div id="res-chart" class="chart-wrap__canvas"></div>
+      </div>
+
+      <div class="result__grid">
+        <section class="result-section result-section--wide marked-section" id="res-marked-wrap" hidden>
+          <div class="marked-head">
+            <div>
+              <h2 class="result-section__title">Your chart, marked up</h2>
+              <p class="result-section__body" id="res-marked-caption">Shaded zones are order blocks and fair value gaps. Every line is named in the panel on the right, with the price it sits at.</p>
+            </div>
+            <button type="button" class="marked-expand" id="res-marked-zoom-btn">Expand</button>
+          </div>
+          <figure class="marked-figure">
+            <img
+              id="res-marked-img"
+              alt="Your uploaded chart with the detected concepts marked on it"
+              class="result-marked-img"
+              role="button"
+              tabindex="0"
+              aria-label="Open the marked chart full screen"
+             src="images/img3.png"/>
+            <figcaption class="marked-figure__hint">Tap the chart to open it full screen</figcaption>
+          </figure>
+          <ul class="marked-legend" aria-label="What the colours on the chart mean">
+            <li><i class="marked-legend__dot" style="--dot:#b388ff"></i>Order block</li>
+            <li><i class="marked-legend__dot" style="--dot:#ffc46b"></i>Fair value gap</li>
+            <li><i class="marked-legend__dot" style="--dot:#ff8a9b"></i>Liquidity sweep</li>
+            <li><i class="marked-legend__dot" style="--dot:#4dd4c1"></i>Break of structure</li>
+            <li><i class="marked-legend__dot" style="--dot:#5ee6a8"></i>Entry</li>
+            <li><i class="marked-legend__dot" style="--dot:#ff6b81"></i>Stop</li>
+            <li><i class="marked-legend__dot" style="--dot:#6cb8ff"></i>Target</li>
+          </ul>
+        </section>
+
+        <h2 class="result-advanced__title">Advanced breakdown</h2>
+
+        <details class="result-section result-section--wide result-details">
+          <summary class="result-section__title">What the read is based on</summary>
+          <p id="res-trend" class="result-section__body"></p>
+          <div id="res-pattern-wrap" class="chip-row" hidden>
+            <span class="chip">Pattern <strong id="res-pattern"></strong></span>
+          </div>
+          <ul id="res-levels" class="level-list"></ul>
+        </details>
+
+        <details class="result-section result-section--wide strategy-breakdown" id="res-strategies-wrap">
+          <summary class="strategy-breakdown__summary">
+            <h2 class="result-section__title">How each check scored</h2>
+            <span class="strategy-breakdown__hint" id="res-strategies-summary"></span>
+          </summary>
+          <div id="res-strategies" class="strategy-grid"></div>
+        </details>
+
+
+
         <details class="result-section result-section--wide result-details" id="res-concepts-wrap" hidden>
-          <summary class="result-section__title">Detected concepts</summary>
+          <summary class="result-section__title">Detected chart concepts</summary>
           <ul id="res-concepts" class="level-list"></ul>
         </details>
 
         <details class="result-section result-section--wide result-details" id="res-notes-wrap">
-          <summary class="result-section__title">Notes</summary>
+          <summary class="result-section__title">Notes and caveats</summary>
           <p id="res-notes" class="result-section__body"></p>
         </details>
 
         <details class="result-section result-section--wide result-details" id="res-topdown-wrap" hidden>
-          <summary class="result-section__title">Top-down bias</summary>
+          <summary class="result-section__title">Higher timeframe context</summary>
           <div id="res-topdown" class="topdown-list"></div>
         </details>
 
@@ -807,53 +826,6 @@
         <button type="button" class="scan-btn bundle-card__btn" id="custom-amount-btn">Get scans</button>
       </div>
       <p class="custom-amount-card__hint" id="custom-amount-hint"></p>
-    </div>
-
-    <div class="pay-panel" id="pay-panel" hidden>
-      <div class="pay-panel__head">
-        <p class="settings-row__title">Complete your payment</p>
-        <button type="button" class="ghost-btn pay-panel__cancel" id="pay-cancel-btn">Cancel</button>
-      </div>
-      <p class="pay-panel__amount" id="pay-amount">$0.00</p>
-      <p class="pay-panel__desc">Send this amount via <strong>Binance Pay</strong> to:</p>
-      <div class="pay-panel__id-row">
-        <span class="pay-panel__id" id="pay-binance-id">—</span>
-        <button type="button" class="ghost-btn pay-panel__copy" id="pay-copy-btn">Copy ID</button>
-      </div>
-      <p class="pay-panel__hint">In the Binance app: Pay → Send → Pay/Transfer to User → paste this Binance ID → enter the exact amount above.</p>
-
-      <!-- PayPal.Me: no webhook, no API key, no store review — the buyer pays,
-           taps "I've paid", and the owner confirms it in /admin. Shown only when
-           PAYPAL_ME_HANDLE is set on the server. -->
-      <div id="pay-paypal" hidden>
-        <p class="pay-panel__desc" style="margin-top:16px;">Or pay with <strong>PayPal</strong>:</p>
-        <p class="pay-panel__hint" id="pay-paypal-hint">Open the link, send the exact amount, and put your Vertex login email in the PayPal note.</p>
-        <a class="btn btn--primary" id="pay-paypal-link" href="#" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;">Pay with PayPal</a>
-        <div style="margin-top:10px;">
-          <button type="button" class="ghost-btn" id="pay-paypal-sent">I've paid</button>
-        </div>
-        <p class="pay-panel__hint" id="pay-paypal-status" hidden></p>
-      </div>
-      <div class="pay-panel__waiting" id="pay-waiting">
-        <svg class="pay-panel__brainmark" viewBox="0 0 100 100" aria-hidden="true">
-          <circle class="pay-brainmark__ring" cx="50" cy="50" r="22" fill="none" stroke-width="1.4"/>
-          <g class="pay-brainmark__rays">
-            <line x1="50" y1="50" x2="50" y2="18" /><circle class="pay-brainmark__node" cx="50" cy="18" r="2.4"/>
-            <line x1="50" y1="50" x2="74" y2="34" /><circle class="pay-brainmark__node" cx="74" cy="34" r="2.4"/>
-            <line x1="50" y1="50" x2="78" y2="60" /><circle class="pay-brainmark__node" cx="78" cy="60" r="2.4"/>
-            <line x1="50" y1="50" x2="60" y2="82" /><circle class="pay-brainmark__node" cx="60" cy="82" r="2.4"/>
-            <line x1="50" y1="50" x2="30" y2="80" /><circle class="pay-brainmark__node" cx="30" cy="80" r="2.4"/>
-            <line x1="50" y1="50" x2="20" y2="58" /><circle class="pay-brainmark__node" cx="20" cy="58" r="2.4"/>
-            <line x1="50" y1="50" x2="26" y2="32" /><circle class="pay-brainmark__node" cx="26" cy="32" r="2.4"/>
-          </g>
-          <circle class="pay-brainmark__core" cx="50" cy="50" r="7"/>
-        </svg>
-        <span id="pay-waiting-text">Waiting for payment — this updates automatically once it's detected.</span>
-      </div>
-      <div class="pay-panel__done" id="pay-done" hidden>
-        <span class="pay-panel__check" aria-hidden="true">✓</span>
-        <span>Payment received — credits added!</span>
-      </div>
     </div>
 
     <p class="disclaimer-note">Bank payments are checked and added by hand, usually the same day.</p>
@@ -1332,7 +1304,7 @@
     </div>
   </div>
   <div class="chart-lightbox__stage" id="chart-lightbox-stage">
-    <img id="chart-lightbox-img" alt="Your chart, marked up, enlarged" />
+    <img id="chart-lightbox-img" alt="Your chart, marked up, enlarged"  src="images/img4.png"/>
   </div>
 </div>
 

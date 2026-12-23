@@ -8,7 +8,7 @@
 
 const RESEND_API_KEY = (process.env.RESEND_API_KEY || "").trim();
 const FROM = (process.env.LINK_ALERT_FROM || "Vertex Scanner <onboarding@resend.dev>").trim();
-const SELF_URL = (process.env.PUBLIC_BASE_URL || process.env.SELF_URL || "https://vertex-9s4c.onrender.com").trim().replace(/\/+$/, "");
+const SELF_URL = (process.env.SELF_URL || "https://vertex-9s4c.onrender.com").trim().replace(/\/+$/, "");
 
 async function sendEmail(toEmail) {
   const r = await fetch("https://api.resend.com/emails", {

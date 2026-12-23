@@ -847,6 +847,15 @@
     });
   }
 
+  // Paste a screenshot straight from the clipboard (Ctrl+V / Cmd+V) so the
+  // image path is as quick as dragging a file.
+  document.addEventListener("paste", (e) => {
+    const pasted = e.clipboardData && e.clipboardData.files && e.clipboardData.files[0];
+    if (!pasted || !/^image\//i.test(pasted.type)) return;
+    e.preventDefault();
+    setChartFile(pasted);
+  });
+
   setScanMode();
   window.addEventListener("pageshow", () => setScanMode());
 
@@ -906,8 +915,7 @@
     watchlistStripEl.hidden = false;
     watchlistTilesEl.innerHTML = "";
     list.forEach((sym) => {
-      const tile = document.createElement("button");
-      tile.type = "button";
+      const tile = document.createElement("span");
       tile.className = "watchlist__tile";
       tile.dataset.symbol = sym;
 
@@ -915,9 +923,9 @@
       label.textContent = sym;
       tile.appendChild(label);
 
-      const remove = document.createElement("span");
+      const remove = document.createElement("button");
+      remove.type = "button";
       remove.className = "watchlist__tile-remove";
-      remove.setAttribute("role", "button");
       remove.setAttribute("aria-label", `Remove ${sym} from watchlist`);
       remove.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       remove.addEventListener("click", (e) => {
@@ -3243,6 +3251,16 @@
     }
     signalEl.hidden = false;
 
+    // Plain-language one-liner under the verdict. It only restates what the
+    // read already decided above — it never adds a signal of its own.
+    const verdictReason = document.getElementById("res-verdict-reason");
+    if (verdictReason) {
+      verdictReason.textContent =
+        side === "long" || side === "short"
+          ? `${side === "long" ? "Long" : "Short"} setup — wait for the entry trigger before acting.`
+          : "No clean entry on this chart right now. Wait for a better setup.";
+    }
+
     document.getElementById("res-confidence").textContent = a.bars ? String(a.bars) : "—";
 
     renderConfidence(typeof a.confidence === "number" ? a.confidence : null);
@@ -4165,19 +4183,6 @@
   const freeScansValue = document.getElementById("free-scans-value");
   const creditsStatus = document.getElementById("credits-status");
   const bundleGrid = document.getElementById("bundle-grid");
-  const payPanel = document.getElementById("pay-panel");
-  const payAmount = document.getElementById("pay-amount");
-  const payBinanceId = document.getElementById("pay-binance-id");
-  const payCopyBtn = document.getElementById("pay-copy-btn");
-  const payPaypal = document.getElementById("pay-paypal");
-  const payPaypalLink = document.getElementById("pay-paypal-link");
-  const payPaypalSent = document.getElementById("pay-paypal-sent");
-  const payPaypalStatus = document.getElementById("pay-paypal-status");
-  let activePaypalOrder = null;
-  const payCancelBtn = document.getElementById("pay-cancel-btn");
-  const payWaiting = document.getElementById("pay-waiting");
-  const payWaitingText = document.getElementById("pay-waiting-text");
-  const payDone = document.getElementById("pay-done");
 
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
@@ -4230,8 +4235,6 @@
   });
 
   let currentBalance = null;
-  let orderPollTimer = null;
-  let activeOrderId = null;
 
   function setCreditPill(balance, freeRemaining, unlimited) {
     if (!creditPillText) return;
@@ -4378,10 +4381,10 @@
     creditsStatus.classList.toggle("credits-status--error", Boolean(isError));
   }
 
-  // Card checkout is hosted by Yoco: one static payment link per bundle,
-  // created in the Yoco dashboard. The links arrive through /config.js, so the
-  // URLs never live in this file. If a link hasn't been created yet the button
-  // says so and points at PayPal / bank transfer instead of opening a dead page.
+  // Card checkout: Peach Payment Links is the primary provider; legacy Yoco
+  // static links remain only as a fallback from /config.js. The URLs never
+  // live in this file. If no card route exists the button falls back to
+  // PayPal / bank transfer instead of opening a dead page.
   const CHECKOUT_LINKS = (window.APP_CONFIG && window.APP_CONFIG.yoco) || {};
 
   async function openPeachCheckout(bundle) {
@@ -5403,137 +5406,6 @@
         balanceWatchTimer = null;
       }
     }, 5000);
-  }
-
-  function openPayPanel(data) {
-    activeOrderId = data.order.id;
-    activePaypalOrder = data.order;
-    payAmount.textContent = `$${Number(data.order.amount_usd).toFixed(2)}`;
-    payBinanceId.textContent = data.payTo.binancePayId;
-
-    // PayPal is optional and off unless the server has a handle configured, so
-    // the panel never shows a dead button.
-    if (payPaypal) {
-      if (data.paypal && data.paypal.meUrl) {
-        payPaypal.hidden = false;
-        if (payPaypalLink) {
-          payPaypalLink.href = data.paypal.meUrl;
-          payPaypalLink.textContent = `Pay $${Number(data.order.amount_usd).toFixed(2)} with PayPal`;
-        }
-        if (payPaypalStatus) {
-          payPaypalStatus.hidden = true;
-          payPaypalStatus.textContent = "";
-        }
-        if (payPaypalSent) {
-          payPaypalSent.disabled = false;
-          payPaypalSent.textContent = "I've paid";
-        }
-      } else {
-        payPaypal.hidden = true;
-      }
-    }
-
-    payDone.hidden = true;
-    payWaiting.hidden = false;
-    payWaitingText.textContent = "Waiting for payment — this updates automatically once it's detected.";
-    payPanel.hidden = false;
-    payPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-    startOrderPoll();
-  }
-
-  function closePayPanel() {
-    payPanel.hidden = true;
-    activeOrderId = null;
-    stopOrderPoll();
-  }
-
-  if (payCancelBtn) payCancelBtn.addEventListener("click", closePayPanel);
-
-  if (payCopyBtn) {
-    payCopyBtn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(payBinanceId.textContent || "");
-        payCopyBtn.textContent = "Copied!";
-        setTimeout(() => { payCopyBtn.textContent = "Copy ID"; }, 1500);
-      } catch {
-        // Clipboard permission denied or unavailable — the ID is still
-        // visible on screen for the user to select manually.
-      }
-    });
-  }
-
-  if (payPaypalSent) {
-    payPaypalSent.addEventListener("click", async () => {
-      payPaypalSent.disabled = true;
-      payPaypalSent.textContent = "Telling the owner…";
-      try {
-        const session = await Auth.getSession();
-        const res = await fetch("/api/credits/paypal-claim", {
-          method: "POST",
-          headers: {
-            ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            orderId: activePaypalOrder ? activePaypalOrder.id : "",
-            amount: activePaypalOrder ? Number(activePaypalOrder.amount_usd) : null,
-            idempotencyKey: getPaymentClaimKey("paypal-order", activePaypalOrder?.id || "manual")
-          })
-        });
-        const out = await res.json().catch(() => null);
-        if (payPaypalStatus) {
-          payPaypalStatus.hidden = false;
-          payPaypalStatus.textContent = res.ok
-            ? (out && out.message) || "The owner has been told."
-            : (out && out.error) || "Could not send that just now.";
-        }
-        if (res.ok) clearPaymentClaimKey("paypal-order", activePaypalOrder?.id || "manual");
-        payPaypalSent.textContent = "Sent";
-      } catch {
-        if (payPaypalStatus) {
-          payPaypalStatus.hidden = false;
-          payPaypalStatus.textContent = "Could not reach the server. Your payment is still recorded on PayPal's side.";
-        }
-        payPaypalSent.disabled = false;
-        payPaypalSent.textContent = "I've paid";
-      }
-    });
-  }
-
-  function startOrderPoll() {
-    stopOrderPoll();
-    orderPollTimer = setInterval(checkOrderStatus, 5000);
-    checkOrderStatus();
-  }
-
-  function stopOrderPoll() {
-    if (orderPollTimer) {
-      clearInterval(orderPollTimer);
-      orderPollTimer = null;
-    }
-  }
-
-  async function checkOrderStatus() {
-    if (!activeOrderId) return;
-    try {
-      const session = await Auth.getSession();
-      if (!session) return;
-      const res = await fetch("/api/credits/orders", {
-        headers: { Authorization: `Bearer ${session.access_token}` }
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const order = (data.orders || []).find((o) => o.id === activeOrderId);
-      if (order && order.status === "paid") {
-        stopOrderPoll();
-        payWaiting.hidden = true;
-        payDone.hidden = false;
-        refreshBalance();
-        setTimeout(closePayPanel, 3000);
-      }
-    } catch {
-      // Keep polling — a single failed check is not worth surfacing.
-    }
   }
 
   window.__vertexRefreshCredits = refreshBalance;

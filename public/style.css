@@ -1614,11 +1614,12 @@ body.scanning .mobile-topbar {
   background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--neutral) 20%, transparent), transparent 70%);
 }
 /* Driven off the signal-tag's own class (set by app.js) rather than a new
-   attribute on the header, so no JS changes were needed for this tint. */
-.result__head:has(.signal-tag--buy) {
+   attribute, so no JS changes are needed for this tint. The tag lives in the
+   verdict block, so the tint is applied there. */
+.verdict:has(.signal-tag--buy) {
   background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--bull) 24%, transparent), transparent 70%);
 }
-.result__head:has(.signal-tag--sell) {
+.verdict:has(.signal-tag--sell) {
   background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--bear) 24%, transparent), transparent 70%);
 }
 
@@ -3394,4 +3395,145 @@ html.lightbox-open body { overflow: hidden; }
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* ===========================================================
+   Phase 1 UI refinements (2026-12-22)
+   Presentation only: flatter surfaces, clearer hierarchy and
+   mobile spacing. No behaviour or layout logic changes.
+   =========================================================== */
+
+/* Flatter, calmer cards: hairline border, less radius, no drop shadow. */
+.result-section,
+.scan-panel,
+.credit-balance-card,
+.settings-card,
+.paypal-panel {
+  border-radius: 12px;
+}
+.result-section {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* More room for the scan workspace on desktop. */
+@media (min-width: 900px) {
+  .hero { max-width: 720px; }
+  #view-scan { max-width: 1180px; margin-inline: auto; }
+}
+
+/* Verdict: the decision first, then one plain sentence. */
+.verdict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 16px 0 6px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.verdict .signal-tag { margin: 0; }
+.verdict__reason {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+/* Advanced breakdown divider. */
+.result-advanced__title {
+  grid-column: 1 / -1;
+  margin: 28px 0 2px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* Invalidation label. */
+.trade-plan__label {
+  margin: 14px 0 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* Saved-pairs strip: the markup and styles the watchlist JS already expected. */
+.watchlist { margin-top: 20px; text-align: left; }
+.watchlist__title {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.watchlist__tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.watchlist__tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-alt);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.watchlist__tile-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.watchlist__tile-remove:hover { color: var(--bear); background: color-mix(in srgb, var(--bear) 12%, transparent); }
+
+/* Mobile: keep the floating WhatsApp button above the tab bar and off the
+   content, and leave room under the last card. */
+@media (max-width: 760px) {
+  .dm-fab { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .page { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  .bottom-tabbar__item { font-size: 11px; }
+  /* The app already has Help + WhatsApp support inside its own tabs; a
+     floating button over the scanner only hides content on small screens. */
+  body.page-app .dm-fab { display: none; }
+}
+@media (max-width: 480px) {
+  .dm-fab { padding: 0; width: 52px; justify-content: center; }
+  .dm-fab__label { display: none; }
+}
+
+/* Mobile tap targets: the drawer and small controls were 34–40px tall. */
+@media (max-width: 760px) {
+  .mobile-nav-btn { width: 44px; height: 44px; }
+  .sidenav .navpill,
+  .sidenav__more summary,
+  .sidenav__back { min-height: 44px; display: flex; align-items: center; }
+  .pw-toggle { min-height: 44px; }
+  .auth-forgot-link,
+  .auth-switch a { padding: 10px 0; }
+}
+
+/* Touch targets at every width (tablets included, not just phones): the
+   sidebar brand (36px), credit pill (38px) and inline "Buy credits" link
+   (16px) reach 44px using min-height and negative margins only. */
+#sidebar .brand { min-height: 44px; }
+#credit-pill { min-height: 44px; }
+.scan-credit-line a {
+  display: inline-block;
+  padding: 14px 4px;
+  margin: -14px -4px;
 }
