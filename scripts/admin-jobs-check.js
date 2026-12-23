@@ -9,7 +9,7 @@ const path = require("path");
 const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
-const server = read("server/server.js");
+const server = read("server/server.js") + "\n" + read("server/agentsRoutes.js");
 const admin = read("pages/admin.html");
 const commandJs = read("public/admin-command.js");
 const agentEvents = read("server/agentEvents.js");

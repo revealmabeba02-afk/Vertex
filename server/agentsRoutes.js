@@ -15,10 +15,8 @@ const { getErrors } = require("./errorFeed");
 const intrusions = require("./intrusions");
 
 module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL }) {
-  const isAdmin = (req) => (req.user.email || "").toLowerCase() === ADMIN_EMAIL;
-
   app.get("/api/admin/agent-roles", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const agents = getAgents();
     res.json({ ok: true, agents, count: agents.length, source: "server/agents.js" });
   });
@@ -61,25 +59,25 @@ module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL })
   }
 
   app.get("/api/admin/agent-jobs", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const jobs = buildAgentJobs();
     res.json({ ok: true, jobs, count: jobs.length, source: "getAgentEvents(80)" });
   });
 
   app.get("/api/admin/agent-events", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const events = getAgentEvents(80);
     res.json({ ok: true, events, count: events.length, source: "getAgentEvents(80)" });
   });
 
   app.get("/api/admin/errors", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const errors = getErrors(200);
     res.json({ ok: true, errors, count: errors.length, source: "server/errorFeed.js" });
   });
 
   app.get("/api/admin/intrusions", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const items = intrusions.getIntrusions(200);
     res.json({
       ok: true,
@@ -92,7 +90,7 @@ module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL })
   });
 
   app.post("/api/admin/intrusions/:id/kick", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const entry = intrusions.kickIntrusion(req.params.id);
     if (!entry) return res.status(404).json({ error: "Unknown intrusion." });
     logAgentEvent("004", true, `KICK: ${entry.user} · ${entry.ip} · ${entry.route} (${entry.reason})`);
@@ -100,7 +98,7 @@ module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL })
   });
 
   app.post("/api/admin/intrusions/auto-kick", requireUser, async (req, res) => {
-    if (!isAdmin(req)) return res.status(403).json({ error: "Not authorized." });
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const enabled = intrusions.setAutoKick(req.body?.enabled === true || req.body?.enabled === "true");
     logAgentEvent("004", true, "Auto-kick " + (enabled ? "ON" : "OFF"));
     res.json({ ok: true, autoKick: enabled });
