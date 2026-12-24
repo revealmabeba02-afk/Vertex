@@ -56,12 +56,18 @@ select 'TABLES' as section,
      from required_tbl r where not exists (select 1 from present_tbl p where p.name = r.name)) as missing_names;
 
 -- Config sanity WITHOUT printing any secret value.
+-- to_regclass guards keep this query runnable even if a config table is absent.
 select 'CONFIG' as section,
-  (select count(*) from public.agent_config) as agent_config_rows,
-  (select count(*) from public.support_config) as support_config_rows,
-  (select coalesce(min(length(money_secret)), 0) >= 24 from public.agent_config) as money_secret_long_enough,
-  (select coalesce(bool_or(admin_email is not null and admin_email <> ''), false) from public.agent_config) as admin_email_set,
-  (select coalesce(min(length(support_secret)), 0) >= 24 from public.support_config) as support_secret_long_enough;
+  (to_regclass('public.agent_config') is not null) as agent_config_exists,
+  (to_regclass('public.support_config') is not null) as support_config_exists,
+  case when to_regclass('public.agent_config') is not null
+       then (select count(*) from public.agent_config) else 0 end as agent_config_rows,
+  case when to_regclass('public.agent_config') is not null
+       then (select coalesce(min(length(money_secret)), 0) >= 24 from public.agent_config) else false end as money_secret_long_enough,
+  case when to_regclass('public.agent_config') is not null
+       then (select coalesce(bool_or(admin_email is not null and admin_email <> ''), false) from public.agent_config) else false end as admin_email_set,
+  case when to_regclass('public.support_config') is not null
+       then (select coalesce(min(length(support_secret)), 0) >= 24 from public.support_config) else false end as support_secret_long_enough;
 
 -- Auth user count only (no emails, no IDs, no personal data).
 select 'AUTH' as section, (select count(*) from auth.users) as user_count;
