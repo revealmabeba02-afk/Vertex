@@ -3,6 +3,7 @@
 Date: 2026-12-24
 Branch: `reconcile/phase1` (`C:\Users\respo\Documents\Vertex-Reconcile`)
 Status: research + read-only tooling done. **No project connected, no migration applied, no secrets handled, no deploy.**
+Owner decision: **use the existing Supabase project**. Next action is the read-only audit (section 5); no writes until that result is reviewed and a backup/PITR is confirmed.
 
 ---
 
@@ -16,7 +17,11 @@ Status: research + read-only tooling done. **No project connected, no migration 
 | `cloudflared` | **Installed** (`C:\Program Files (x86)\cloudflared\cloudflared.exe`) — usable later for a public HTTPS tunnel if webhooks are tested. |
 | SQL migrations in repo | 44 `.sql` files, 81 function definitions, 26 tables. |
 | Server code requirements | 51 RPC names + 8 direct REST table paths. |
-| **Real defect found** | `has_broker_access` is called in `server/server.js` (lines 3647, 3678 of the reconcile copy) but **does not exist in any SQL migration** in either branch. One call catches errors; the other (`await supabaseRpc("has_broker_access", ...)`) does not, so `/app` broker gating can throw once Supabase is live. Also `spend_credits_for_news_unlock` exists in `news_signals.sql` (not in `FINAL_MIGRATION_ORDER.md`), so the runbook alone is not a complete bootstrap. |
+| **Real defect found #1** | `has_broker_access` is called in `server/server.js` (lines 3647, 3678 of the reconcile copy) but **does not exist in any SQL migration** in either branch. One call catches errors; the other (`await supabaseRpc("has_broker_access", ...)`) does not, so `/app` broker gating can throw once Supabase is live. |
+| **Real defect found #2** | `self_delete_account.sql` line 25 deletes from `public.broker_access`, a table that **does not exist in any SQL migration** here — self-delete would error on a DB built purely from these files. |
+| **Runbook gap** | `spend_credits_for_news_unlock` exists in `news_signals.sql` (not in `FINAL_MIGRATION_ORDER.md`), so the runbook alone is not a complete bootstrap. |
+
+These may already exist in your existing project (from earlier production history). The read-only catalog check below answers that without guessing or writing anything.
 
 Conclusion: **we cannot connect or test "the one you have" until you supply its URL + anon/publishable key, or create a fresh sandbox.** Nothing about your existing project is visible from this machine.
 
