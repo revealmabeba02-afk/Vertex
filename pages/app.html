@@ -691,7 +691,7 @@
 
     <a class="ghost-btn how__back" href="#scan" data-view="scan">Back to scanner</a>
 
-    <p class="disclaimer-note">Output is technical, AI generated analysis of live price data. It is not financial advice and not a guarantee of any market outcome.</p>
+    <p class="disclaimer-note">PayPal is the only payment method. Payments are checked and credits added by hand, usually the same day.</p>
   </section>
 
   <!-- ============ CREDITS (own tab) ============ -->
@@ -723,12 +723,7 @@
         <p class="bundle-card__price">R99 <span class="bundle-card__usd">$4.99</span></p>
         <p class="bundle-card__scans">10 scans · R9.90 per scan</p>
         <p class="bundle-card__best">Best for one or two charts.</p>
-        <button type="button" class="scan-btn bundle-card__btn" data-bundle="quick">Buy Taster</button>
-        <div class="bundle-card__pay-options">
-          <button type="button" class="bundle-card__paypal" data-paypal-bundle="quick" hidden>PayPal</button>
-          <span aria-hidden="true">·</span>
-          <button type="button" class="bundle-card__bank" data-bank-bundle="quick">Bank transfer</button>
-        </div>
+        <button type="button" class="scan-btn bundle-card__btn" data-bundle="quick">Pay $4.99 with PayPal</button>
       </div>
       <div class="bundle-card" data-bundle="starter">
         <p class="bundle-card__name">Starter</p>
@@ -736,12 +731,7 @@
         <p class="bundle-card__price">R179 <span class="bundle-card__usd">$8.99</span></p>
         <p class="bundle-card__scans">20 scans · R8.95 per scan</p>
         <p class="bundle-card__best">Best if you scan a few times a week.</p>
-        <button type="button" class="scan-btn bundle-card__btn" data-bundle="starter">Buy Starter</button>
-        <div class="bundle-card__pay-options">
-          <button type="button" class="bundle-card__paypal" data-paypal-bundle="starter" hidden>PayPal</button>
-          <span aria-hidden="true">·</span>
-          <button type="button" class="bundle-card__bank" data-bank-bundle="starter">Bank transfer</button>
-        </div>
+        <button type="button" class="scan-btn bundle-card__btn" data-bundle="starter">Pay $8.99 with PayPal</button>
       </div>
 
     </div>
@@ -781,10 +771,7 @@
         <p class="paypal-panel__title">Pay with PayPal</p>
         <p class="paypal-panel__amount" id="paypal-panel-amount">$0.00</p>
       </div>
-      <p class="paypal-panel__hint">
-        Send the exact amount to <strong id="paypal-panel-handle">—</strong>. Put your Vertex email in the PayPal note:
-        <strong id="paypal-panel-email">—</strong>.
-      </p>
+      <p class="paypal-panel__hint">Pay the exact amount at <strong id="paypal-panel-handle">-</strong> and put your Vertex email in the PayPal note: <strong id="paypal-panel-email">-</strong>.</p>
       <div class="paypal-panel__actions">
         <a class="btn btn--primary" id="paypal-panel-link" href="#" target="_blank" rel="noopener noreferrer">Open PayPal</a>
         <button type="button" class="btn btn--ghost" id="paypal-panel-paid">I've paid</button>
@@ -793,42 +780,7 @@
       <p class="credits-status" id="paypal-panel-status" hidden></p>
     </div>
 
-    <div class="paypal-panel" id="bank-panel" hidden>
-      <div class="paypal-panel__head">
-        <p class="paypal-panel__title">Pay by bank transfer</p>
-        <p class="paypal-panel__amount" id="bank-panel-amount">$0.00</p>
-      </div>
-      <p class="paypal-panel__hint" id="bank-panel-hint">
-        Request the bank details, pay in rand, then tap I've paid.
-      </p>
-      <div class="bank-details" id="bank-details" hidden>
-        <div class="bank-details__row"><span>Bank</span><strong id="bank-detail-bank">—</strong></div>
-        <div class="bank-details__row"><span>Account name</span><strong id="bank-detail-name">—</strong></div>
-        <div class="bank-details__row"><span>Account number</span><strong id="bank-detail-number">—</strong></div>
-        <div class="bank-details__row"><span>Branch code</span><strong id="bank-detail-branch">—</strong></div>
-        <div class="bank-details__row"><span>Reference</span><strong id="bank-detail-reference">—</strong></div>
-        <button type="button" class="btn btn--ghost bank-details__copy" id="bank-copy-btn">Copy details</button>
-      </div>
-      <div class="paypal-panel__actions">
-        <button type="button" class="btn btn--primary" id="bank-request-btn">Request bank details</button>
-        <button type="button" class="btn btn--ghost" id="bank-paid-btn">I've paid</button>
-        <button type="button" class="ghost-btn" id="bank-cancel-btn">Cancel</button>
-      </div>
-      <p class="credits-status" id="bank-panel-status" hidden></p>
-    </div>
-
-    <div class="custom-amount-card is-retired" id="custom-amount-card">
-      <p class="bundle-card__name">Name your price</p>
-      <p class="bundle-card__desc">Any amount from $5, credited at the same rate as Taster (~$0.50 per scan).</p>
-      <div class="custom-amount-card__row">
-        <span class="custom-amount-card__prefix">$</span>
-        <input type="number" id="custom-amount-input" class="custom-amount-card__input" min="5" max="500" step="1" placeholder="5" inputmode="decimal" />
-        <button type="button" class="scan-btn bundle-card__btn" id="custom-amount-btn">Get scans</button>
-      </div>
-      <p class="custom-amount-card__hint" id="custom-amount-hint"></p>
-    </div>
-
-    <p class="disclaimer-note">Bank payments are checked and added by hand, usually the same day.</p>
+    <p class="disclaimer-note">PayPal is the only payment method. Payments are checked and credits added by hand, usually the same day.</p>
   </section>
 
   <!-- ============ NEWS (own tab) ============ -->

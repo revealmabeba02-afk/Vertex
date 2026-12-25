@@ -17,72 +17,165 @@
 </div>
 <div class="vx-page">
   <div class="vx-container">
-    <h2 style="margin-bottom:16px">Buy Credits</h2>
-    <div class="vx-alert" style="background:rgba(212,168,83,0.1);border:1px solid var(--vx-gold);border-radius:var(--vx-radius-sm);padding:12px;margin-bottom:16px;font-size:13px;color:var(--vx-gold)">
-      ⚠️ Testing mode: No real payments will be processed. All payment providers are disabled.
-    </div>
+    <h2 style="margin-bottom:6px">Buy Credits</h2>
+    <p style="color:var(--vx-text-muted);font-size:13px;margin-bottom:16px">
+      PayPal is the only payment method. Choose a pack, pay with PayPal, then tap "I've paid".
+      Your credits are added by hand after the payment is checked, usually the same day.
+    </p>
 
-    <div class="vx-package vx-package--featured">
+    <div id="pay-status" class="vx-error" hidden style="margin-bottom:12px"></div>
+
+    <div class="vx-package vx-package--featured" data-bundle="quick">
       <div class="vx-package-name">Taster</div>
-      <div class="vx-package-price">R99</div>
+      <div class="vx-package-price">$4.99 <span style="font-size:12px;opacity:.7">/ R99</span></div>
       <div class="vx-package-scans">10 scans</div>
-      <button class="vx-btn vx-btn--gold" onclick="selectPackage('taster')">Select</button>
+      <button class="vx-btn vx-btn--gold" data-buy="quick">Pay with PayPal</button>
     </div>
 
-    <div class="vx-package">
+    <div class="vx-package" data-bundle="starter">
       <div class="vx-package-name">Starter</div>
-      <div class="vx-package-price">R179</div>
+      <div class="vx-package-price">$8.99 <span style="font-size:12px;opacity:.7">/ R179</span></div>
       <div class="vx-package-scans">20 scans</div>
-      <button class="vx-btn vx-btn--outline" onclick="selectPackage('starter')">Select</button>
-    </div>
-
-    <div class="vx-package">
-      <div class="vx-package-name">Pro</div>
-      <div class="vx-package-price">R349</div>
-      <div class="vx-package-scans">50 scans</div>
-      <button class="vx-btn vx-btn--outline" onclick="selectPackage('pro')">Select</button>
-    </div>
-
-    <div class="vx-package">
-      <div class="vx-package-name">Trader</div>
-      <div class="vx-package-price">R599</div>
-      <div class="vx-package-scans">100 scans</div>
-      <button class="vx-btn vx-btn--outline" onclick="selectPackage('trader')">Select</button>
+      <button class="vx-btn vx-btn--outline" data-buy="starter">Pay with PayPal</button>
     </div>
 
     <div id="checkout" style="display:none" class="vx-card">
-      <h3>Checkout</h3>
+      <h3 id="checkout-title">Pay with PayPal</h3>
       <p id="checkout-detail" style="margin:8px 0;color:var(--vx-text-muted)"></p>
-      <div class="vx-error" id="checkout-error" hidden style="margin-bottom:8px"></div>
-      <button class="vx-btn vx-btn--gold" onclick="completePurchase()">Complete Purchase</button>
-      <p style="font-size:11px;color:var(--vx-text-muted);margin-top:8px;text-align:center">In testing mode, this will create a pending order only. No payment will be processed.</p>
+      <p style="font-size:12px;color:var(--vx-text-muted);margin-bottom:10px">
+        Put your Vertex account email in the PayPal note so the payment can be matched to your account.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a id="paypal-link" class="vx-btn vx-btn--gold" href="#" target="_blank" rel="noopener noreferrer">Open PayPal</a>
+        <button id="paid-btn" class="vx-btn vx-btn--outline">I've paid</button>
+        <button id="cancel-btn" class="vx-btn vx-btn--outline">Cancel</button>
+      </div>
+      <div class="vx-error" id="checkout-error" hidden style="margin-top:10px"></div>
+      <p class="credits-status" id="checkout-status" hidden style="margin-top:10px;font-size:12px;color:var(--vx-text-muted)"></p>
     </div>
   </div>
 </div>
 
 <nav class="vx-bottom-nav">
   <a href="/app"><span>📊</span>Scan</a>
-  <a href="/history"><span>📋</span>History</a>
   <a href="/pay" class="active"><span>💰</span>Credits</a>
-  <a href="/news"><span>📰</span>News</a>
-  <a href="/settings"><span>⚙️</span>Settings</a>
+  <a href="/app"><span>⚙️</span>Settings</a>
 </nav>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>
+<script src="/config.js"></script>
+<script src="/auth-client.js"></script>
 <script>
-  (function() {
-    var selectedPkg = null;
-    window.selectPackage = function(pkg) {
-      selectedPkg = pkg;
-      var names = { taster: "Taster (10 scans, R99)", starter: "Starter (20 scans, R179)", pro: "Pro (50 scans, R349)", trader: "Trader (100 scans, R599)" };
-      document.getElementById("checkout-detail").textContent = "Selected: " + names[pkg];
-      document.getElementById("checkout").style.display = "block";
+  (function () {
+    "use strict";
+    var BUNDLES = {
+      quick: { amount: 4.99, zar: 99, scans: 10, label: "Taster (10 scans)" },
+      starter: { amount: 8.99, zar: 179, scans: 20, label: "Starter (20 scans)" }
     };
-    window.completePurchase = function() {
-      var errEl = document.getElementById("checkout-error");
-      errEl.hidden = true;
-      errEl.textContent = "Purchase requires Supabase connection. In isolation mode, orders cannot be created.";
-      errEl.hidden = false;
-    };
+    var cfg = window.APP_CONFIG || {};
+    var checkoutLinks = cfg.paypalCheckout || {};
+    var handle = cfg.paypalHandle || "";
+    var selected = null;
+    var statusEl = document.getElementById("pay-status");
+    var checkout = document.getElementById("checkout");
+    var checkoutError = document.getElementById("checkout-error");
+    var checkoutStatus = document.getElementById("checkout-status");
+    var paypalLink = document.getElementById("paypal-link");
+    var paidBtn = document.getElementById("paid-btn");
+
+    function say(el, msg, isError) {
+      el.hidden = false;
+      el.textContent = msg;
+      el.classList.toggle("vx-error", Boolean(isError));
+      el.classList.toggle("credits-status", !isError);
+    }
+    function clear(el) { el.hidden = true; el.textContent = ""; }
+
+    function paypalUrl(bundle) {
+      if (checkoutLinks[bundle]) return checkoutLinks[bundle];
+      if (handle) return "https://paypal.me/" + encodeURIComponent(handle) + "/" + BUNDLES[bundle].amount.toFixed(2);
+      return "";
+    }
+
+    function claimKey(bundle) {
+      var key = "vertex_paypal_claim_" + bundle;
+      try {
+        var existing = sessionStorage.getItem(key);
+        if (existing) return existing;
+      } catch (e) {}
+      var fresh = "paypal-" + bundle + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      try { sessionStorage.setItem(key, fresh); } catch (e) {}
+      return fresh;
+    }
+
+    document.querySelectorAll("[data-buy]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var bundle = btn.getAttribute("data-buy");
+        var info = BUNDLES[bundle];
+        var url = paypalUrl(bundle);
+        clear(statusEl);
+        if (!info) return;
+        if (!url) {
+          say(statusEl, "PayPal isn't configured yet. Please contact support and we'll send a payment link.", true);
+          return;
+        }
+        selected = bundle;
+        document.getElementById("checkout-title").textContent = "Pay with PayPal — " + info.label;
+        document.getElementById("checkout-detail").textContent =
+          "Amount: $" + info.amount.toFixed(2) + " (about R" + info.zar + ").";
+        paypalLink.href = url;
+        clear(checkoutError);
+        clear(checkoutStatus);
+        paidBtn.disabled = false;
+        paidBtn.textContent = "I've paid";
+        checkout.style.display = "block";
+        checkout.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
+
+    document.getElementById("cancel-btn").addEventListener("click", function () {
+      checkout.style.display = "none";
+      selected = null;
+    });
+
+    paidBtn.addEventListener("click", async function () {
+      var info = BUNDLES[selected];
+      if (!info) return;
+      clear(checkoutError);
+      clear(checkoutStatus);
+      var session = null;
+      try { session = await window.Auth.getSession(); } catch (e) { session = null; }
+      if (!session) {
+        location.href = "/login?next=" + encodeURIComponent("/pay");
+        return;
+      }
+      paidBtn.disabled = true;
+      paidBtn.textContent = "Sending...";
+      try {
+        var res = await fetch("/api/credits/paypal-claim", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + session.access_token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            bundle: selected,
+            amount: info.amount,
+            idempotencyKey: claimKey(selected),
+            note: "PayPal " + info.label + " \u2014 $" + info.amount.toFixed(2)
+          })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error((data && data.error) || "Could not send that just now.");
+        try { sessionStorage.removeItem("vertex_paypal_claim_" + selected); } catch (e) {}
+        say(checkoutStatus, (data && data.message) || "Claim received. Credits are added after the payment is checked.", false);
+        paidBtn.textContent = "Claim sent";
+      } catch (err) {
+        say(checkoutError, err.message || "Could not send that just now.", true);
+        paidBtn.disabled = false;
+        paidBtn.textContent = "I've paid";
+      }
+    });
   })();
 </script>
 </body>

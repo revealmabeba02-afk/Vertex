@@ -18,21 +18,21 @@ function deterministicSupportReply(message) {
     return {
       confidence: "high",
       reply:
-        "PayPal.Me custom top-ups are handled manually at paypal.me/jthanos. Send the amount (from $5) and put your Vertex email in the PayPal note, then message support with your Vertex email and receipt. The owner verifies the payment and adds credits by hand, usually the same day. Bank transfer is also available under Credits → “Bank transfer” → “Request bank details”."
+        "PayPal is the only payment method. PayPal.Me custom top-ups are handled manually at paypal.me/jthanos: send the amount (from $5) and put your Vertex email in the PayPal note. For fixed packs, use the PayPal button under Credits. Then message support with your Vertex email and receipt; the owner verifies the payment and adds credits by hand, usually the same day."
     };
   }
   if (has("bank transfer", "bank details", "bank pay", "pay by bank")) {
     return {
       confidence: "high",
       reply:
-        "Bank transfer is available. Open Credits, pick a pack, tap “Bank transfer”, then “Request bank details”. The owner sends the account details privately, and you use your Vertex email as the reference. Vertex never stores bank numbers."
+        "Bank transfer is no longer available — PayPal is the only payment method now. Open Credits and tap the PayPal button for your pack. Use your Vertex email as the reference on the payment, and the owner verifies it and adds your credits by hand."
     };
   }
   if (has("credit", "credits", "price", "pricing", "bundle", "how much", "cost")) {
     return {
       confidence: "high",
       reply:
-        "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20. Credits are added to your account after payment. Bank transfer and PayPal.Me are available; card and branded fixed PayPal bundle links appear only when configured, and every payment is credited by hand, usually the same day."
+        "You get 2 free scans every day. Bundles: Taster R99 (about $4.99) for 10 scans, Starter R179 (about $8.99) for 20. PayPal is the only payment method: use the PayPal button under Credits for fixed packs, or PayPal.Me custom top-ups handled manually. Every payment is verified and credited by hand, usually the same day."
     };
   }
   if (has("how do i scan", "how to scan", "how does it work", "upload", "chart", "timeframe")) {

@@ -4175,8 +4175,8 @@
   }
 
   // --------------------------------------------------------------
-  // Credits: balance display, buying a bundle, and the Binance Pay panel
-  // that polls until the server's background job detects the payment.
+  // Credits: balance display and buying a bundle through PayPal (the only
+  // payment method). Claiming records a pending order for manual confirmation.
   // --------------------------------------------------------------
   const creditPillText = document.getElementById("credit-pill-text");
   const creditBalanceValue = document.getElementById("credit-balance-value");
@@ -4186,15 +4186,12 @@
 
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
-  const PEACH_ENABLED = Boolean(window.APP_CONFIG && window.APP_CONFIG.peachEnabled);
-  const BANK_TRANSFER_READY = Boolean(window.APP_CONFIG && window.APP_CONFIG.bankTransferReady);
   const PAYPAL_BUNDLES = {
     quick: { amount: 4.99, zar: 99, label: "Taster · 10 scans" },
     starter: { amount: 8.99, zar: 179, label: "Starter · 20 scans" }
   };
-  // Branded checkout links are preferred. If there are none and bank details
-  // are not configured either, PayPal.Me is the last working route: it needs
-  // only the public handle, so buyers are not left with a dead Buy button.
+  // PayPal is the only payment method. Branded fixed-price checkout links
+  // come first; PayPal.Me is the fallback when only the public handle is set.
   function paypalCheckoutFor(bundle) {
     const branded = PAYPAL_CHECKOUT[bundle] || "";
     if (branded) return branded;
@@ -4210,29 +4207,6 @@
   const paypalPanelPaid = document.getElementById("paypal-panel-paid");
   const paypalPanelCancel = document.getElementById("paypal-panel-cancel");
   const paypalPanelStatus = document.getElementById("paypal-panel-status");
-  const bankPanel = document.getElementById("bank-panel");
-  const bankPanelAmount = document.getElementById("bank-panel-amount");
-  const bankPanelHint = document.getElementById("bank-panel-hint");
-  const bankRequestBtn = document.getElementById("bank-request-btn");
-  const bankPaidBtn = document.getElementById("bank-paid-btn");
-  const bankCancelBtn = document.getElementById("bank-cancel-btn");
-  const bankPanelStatus = document.getElementById("bank-panel-status");
-  const bankDetails = document.getElementById("bank-details");
-  const bankDetailBank = document.getElementById("bank-detail-bank");
-  const bankDetailName = document.getElementById("bank-detail-name");
-  const bankDetailNumber = document.getElementById("bank-detail-number");
-  const bankDetailBranch = document.getElementById("bank-detail-branch");
-  const bankDetailReference = document.getElementById("bank-detail-reference");
-  const bankCopyBtn = document.getElementById("bank-copy-btn");
-  let bankDetailsData = null;
-
-  // Prefer branded checkout. If that is not configured, PayPal.Me remains a
-  // real payment route when bank details are also missing; otherwise the Buy
-  // button would have nowhere to go.
-  document.querySelectorAll(".bundle-card__paypal").forEach((btn) => {
-    const bundle = btn.dataset.paypalBundle;
-    btn.hidden = !(bundle && (PAYPAL_CHECKOUT[bundle] || (!BANK_TRANSFER_READY && paypalCheckoutFor(bundle))));
-  });
 
   let currentBalance = null;
 
@@ -4381,40 +4355,12 @@
     creditsStatus.classList.toggle("credits-status--error", Boolean(isError));
   }
 
-  // Card checkout: Peach Payment Links is the primary provider; legacy Yoco
-  // static links remain only as a fallback from /config.js. The URLs never
-  // live in this file. If no card route exists the button falls back to
-  // PayPal / bank transfer instead of opening a dead page.
-  const CHECKOUT_LINKS = (window.APP_CONFIG && window.APP_CONFIG.yoco) || {};
-
-  async function openPeachCheckout(bundle) {
-    const session = await Auth.getSession();
-    if (!session) return toLogin();
-    showCreditsStatus("Opening the secure card checkout…", false);
-    try {
-      const res = await fetch("/api/credits/peach-link", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ bundle })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) throw new Error(data.error || "Could not open the card checkout.");
-      // Same-tab redirect: mobile Safari blocks pop-ups opened after an await.
-      window.location.href = data.url;
-    } catch (err) {
-      showCreditsStatus(err.message || "Card checkout isn't available — use bank transfer below.", true);
-    }
-  }
-
   async function openPaypalPanel(bundle) {
     const info = PAYPAL_BUNDLES[bundle];
     const checkout = paypalCheckoutFor(bundle);
     if (!info || !paypalPanel) return;
     if (!checkout) {
-      openBankPanel(bundle);
+      showCreditsStatus("PayPal isn't configured yet. Please contact support and we'll send a payment link.", true);
       return;
     }
     const session = await Auth.getSession();
@@ -4426,7 +4372,7 @@
     paypalPanel.dataset.bundle = bundle;
     paypalPanel.dataset.amount = amount;
     paypalPanelAmount.textContent = `$${amount}`;
-    paypalPanelHandle.textContent = "the Vertex checkout";
+    paypalPanelHandle.textContent = "the secure PayPal checkout";
     paypalPanelEmail.textContent = session.user?.email || "your Vertex email";
     paypalPanelLink.href = checkout;
     paypalPanelStatus.hidden = true;
@@ -4443,154 +4389,6 @@
       paypalPanel.hidden = true;
     });
   }
-
-  async function openBankPanel(bundle) {
-    const info = PAYPAL_BUNDLES[bundle];
-    if (!info || !bankPanel) return;
-    bankPanel.dataset.bundle = bundle;
-    bankPanel.dataset.amount = info.amount.toFixed(2);
-    bankPanel.dataset.zar = String(info.zar);
-    bankPanelAmount.textContent = `R${info.zar}`;
-    bankPanelStatus.hidden = true;
-    bankPanelStatus.textContent = "";
-    bankPanelStatus.classList.remove("credits-status--error");
-    bankRequestBtn.disabled = false;
-    bankPaidBtn.disabled = false;
-    bankRequestBtn.textContent = "Request bank details";
-    bankPaidBtn.textContent = "I've paid";
-    bankRequestBtn.hidden = false;
-    bankDetailsData = null;
-    if (bankDetails) bankDetails.hidden = true;
-    if (bankPanelHint) bankPanelHint.textContent = "Request the bank details, pay in rand, then tap I've paid.";
-    bankPanel.hidden = false;
-    bankPanel.scrollIntoView({ behavior: "smooth", block: "center" });
-
-    // The owner's bank details live behind login, not in the public config.
-    // If they are set on the server, show them here and hide the request
-    // button. If not, the old request-a-ticket flow stays.
-    try {
-      const session = await Auth.getSession();
-      if (!session) return;
-      const res = await fetch("/api/credits/bank-details", {
-        headers: { Authorization: `Bearer ${session.access_token}` }
-      });
-      if (!res.ok) return;
-      const data = await res.json().catch(() => null);
-      if (!data || !data.configured) return;
-      bankDetailsData = data;
-      const zar = Number(data.zar && data.zar[bundle]);
-      if (zar > 0) {
-        bankPanel.dataset.zar = String(zar);
-        bankPanelAmount.textContent = `R${zar}`;
-      }
-      if (bankDetailBank) bankDetailBank.textContent = data.bankName;
-      if (bankDetailName) bankDetailName.textContent = data.accountName;
-      if (bankDetailNumber) bankDetailNumber.textContent = data.accountNumber;
-      if (bankDetailBranch) bankDetailBranch.textContent = data.branchCode;
-      if (bankDetailReference) bankDetailReference.textContent = session.user?.email || data.referenceHint;
-      if (bankDetails) bankDetails.hidden = false;
-      bankRequestBtn.hidden = true;
-      if (bankPanelHint) {
-        bankPanelHint.textContent = zar > 0
-          ? `Rand price for the $${info.amount.toFixed(2)} pack. Pay into the account below, then tap I've paid.`
-          : "Pay the amount above into this account, then tap I've paid. The owner checks the bank and adds your credits.";
-      }
-    } catch {
-      // Leave the request button in place; the ticket path still works.
-    }
-  }
-
-  async function sendBankTicket(kind) {
-    const amount = Number(bankPanel.dataset.amount);
-    const bundle = bankPanel.dataset.bundle || "bundle";
-    const zar = Number(bankPanel.dataset.zar);
-    const label = PAYPAL_BUNDLES[bundle]?.label || bundle;
-    const session = await Auth.getSession();
-    if (!session) {
-      bankPanelStatus.hidden = false;
-      bankPanelStatus.textContent = "Please log in first.";
-      bankPanelStatus.classList.add("credits-status--error");
-      return;
-    }
-    const btn = kind === "request" ? bankRequestBtn : bankPaidBtn;
-    btn.disabled = true;
-    btn.textContent = "Sending…";
-    bankPanelStatus.hidden = true;
-    try {
-      if (kind === "paid") {
-        const res = await fetch("/api/credits/bank-claim", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            bundle,
-            amount,
-            idempotencyKey: getPaymentClaimKey("bank", bundle),
-            note: `Bank transfer ${label} · ${zar > 0 ? "R" + zar : "$" + amount.toFixed(2)}`
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data?.error || "Could not send that just now.");
-        bankPanelStatus.hidden = false;
-        bankPanelStatus.textContent = data.message || "Claim sent. The owner will check the bank and add your credits.";
-        bankPanelStatus.classList.remove("credits-status--error");
-        clearPaymentClaimKey("bank", bundle);
-        btn.textContent = "Claim sent";
-        return;
-      }
-
-      const message = `BANK TRANSFER REQUEST\nBundle: ${label}\nAmount: ${zar > 0 ? "R" + zar : "$" + amount.toFixed(2)}\nPlease send the bank details.`;
-      const res = await fetch("/api/support", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ message })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "Could not send that just now.");
-      bankPanelStatus.hidden = false;
-      bankPanelStatus.textContent = "Request sent. Check Help for the bank details.";
-      bankPanelStatus.classList.remove("credits-status--error");
-      btn.textContent = "Request sent";
-    } catch (err) {
-      bankPanelStatus.hidden = false;
-      bankPanelStatus.textContent = err.message || "Could not send that just now.";
-      bankPanelStatus.classList.add("credits-status--error");
-      btn.disabled = false;
-      btn.textContent = kind === "request" ? "Request bank details" : "I've paid";
-    }
-  }
-
-  if (bankCopyBtn) {
-    bankCopyBtn.addEventListener("click", async () => {
-      if (!bankDetailsData) return;
-      const reference = bankDetailReference ? bankDetailReference.textContent : "";
-      const amount = bankPanelAmount.textContent;
-      const text = [
-        `Bank: ${bankDetailsData.bankName}`,
-        `Account name: ${bankDetailsData.accountName}`,
-        `Account number: ${bankDetailsData.accountNumber}`,
-        `Branch code: ${bankDetailsData.branchCode}`,
-        `Amount: ${amount}`,
-        `Reference: ${reference}`
-      ].join("\n");
-      try {
-        await navigator.clipboard.writeText(text);
-        bankCopyBtn.textContent = "Copied";
-        setTimeout(() => { bankCopyBtn.textContent = "Copy details"; }, 1800);
-      } catch {
-        bankCopyBtn.textContent = "Select the details above";
-      }
-    });
-  }
-
-  if (bankRequestBtn) bankRequestBtn.addEventListener("click", () => sendBankTicket("request"));
-  if (bankPaidBtn) bankPaidBtn.addEventListener("click", () => sendBankTicket("paid"));
-  if (bankCancelBtn) bankCancelBtn.addEventListener("click", () => { bankPanel.hidden = true; });
 
   if (paypalPanelPaid) {
     paypalPanelPaid.addEventListener("click", async () => {
@@ -4637,73 +4435,13 @@
     });
   }
 
+  // Every Buy button opens the PayPal panel. PayPal is the only payment
+  // method; no other provider is offered from the Credits tab.
   if (bundleGrid) {
     bundleGrid.addEventListener("click", (e) => {
-      const paypalBtn = e.target.closest(".bundle-card__paypal");
-      if (paypalBtn) {
-        openPaypalPanel(paypalBtn.dataset.paypalBundle);
-        return;
-      }
-      const bankBtn = e.target.closest(".bundle-card__bank");
-      if (bankBtn) {
-        openBankPanel(bankBtn.dataset.bankBundle);
-        return;
-      }
       const btn = e.target.closest(".bundle-card__btn");
       if (!btn) return;
-      const bundle = btn.dataset.bundle;
-      if (PEACH_ENABLED) {
-        // Card / Capitec Pay through Peach. The webhook credits automatically.
-        openPeachCheckout(bundle);
-        return;
-      }
-      const link = CHECKOUT_LINKS[bundle];
-      if (!link) {
-        // No card link. Use a branded PayPal checkout if one exists, then bank
-        // transfer if its details are configured, then PayPal.Me. Only when
-        // none of those exist do we explain that checkout is not set up yet.
-        if (PAYPAL_CHECKOUT[bundle]) openPaypalPanel(bundle);
-        else if (BANK_TRANSFER_READY) openBankPanel(bundle);
-        else if (paypalCheckoutFor(bundle)) openPaypalPanel(bundle);
-        else showCreditsStatus("Checkout isn't configured yet. Please contact support and we'll send a payment link.", true);
-        return;
-      }
-      window.open(link, "_blank", "noopener");
-      showCreditsStatus(
-        "Card checkout opened in a new tab. Keep the receipt, then message support with your Vertex email — card payments are credited by hand, usually the same day.",
-        false
-      );
-      startBalanceWatch();
-    });
-  }
-
-  // "Name your price" — PayPal.Me accepts a custom amount in the URL, so this
-  // needs no backend at all. (The legacy one-off checkout flow is gone.)
-  // Credits are added by hand when the payment shows up, exactly like the other
-  // PayPal and bank-transfer claims.
-  const customAmountInput = document.getElementById("custom-amount-input");
-  const customAmountBtn = document.getElementById("custom-amount-btn");
-  const customAmountHint = document.getElementById("custom-amount-hint");
-
-  if (customAmountBtn) {
-    customAmountBtn.addEventListener("click", async () => {
-      const amount = Number(customAmountInput?.value);
-      if (!Number.isFinite(amount) || amount < 5) {
-        if (customAmountHint) customAmountHint.textContent = "Enter at least $5.";
-        return;
-      }
-      const handle = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
-      if (!handle) {
-        if (customAmountHint) customAmountHint.textContent = "PayPal isn't set up right now — use bank transfer below.";
-        return;
-      }
-
-      const scans = Math.max(1, Math.round(amount / 0.5));
-      window.open(`https://paypal.me/${encodeURIComponent(handle)}/${encodeURIComponent(amount)}`, "_blank", "noopener");
-      showCreditsStatus(
-        `PayPal opened for $${amount.toFixed(2)} — about ${scans} scans at $0.50 each. Put your Vertex email in the PayPal note, then tap “I've paid” so it gets credited.`,
-        false
-      );
+      openPaypalPanel(btn.dataset.bundle);
     });
   }
 

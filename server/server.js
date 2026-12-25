@@ -524,6 +524,15 @@ const PAYPAL_CHECKOUT_LINKS = {
   trader: (process.env.PAYPAL_CHECKOUT_TRADER || "").trim(),
   pro: (process.env.PAYPAL_CHECKOUT_PRO || "").trim()
 };
+// Payment mode: PayPal is the one customer-facing payment method. Peach card
+// links, Yoco static links, bank transfer claims and the Binance Pay poller
+// are disconnected (PAYPAL_ONLY) so customers can only reach PayPal. The
+// dormant code stays in place so old pending orders, admin "Mark as paid" and
+// manual fulfilment keep working; it is simply never offered or routed.
+// Set PAYPAL_ONLY to false only when the owner deliberately re-enables a
+// different provider and its credentials.
+const PAYPAL_ONLY = true;
+const PAYPAL_READY = Boolean(PAYPAL_ME_HANDLE || Object.values(PAYPAL_CHECKOUT_LINKS).some(Boolean));
 // The agent's own key to the money numbers. It is not a database key: it only
 // unlocks agent_money(), a read-only summary function. That is deliberate —
 // the alternative (service_role on the server) would let one process read and
@@ -540,7 +549,7 @@ const BINANCE_READY = Boolean(BINANCE_API_KEY && BINANCE_API_SECRET);
 // The Binance poller is now opt-in: it cannot persist a transaction ID, so it
 // must not auto-credit until that is fixed. Bank/PayPal/manual paths remain.
 const BINANCE_PAYMENTS_ENABLED =
-  (process.env.BINANCE_PAYMENTS_ENABLED || "false").trim().toLowerCase() === "true";
+  !PAYPAL_ONLY && (process.env.BINANCE_PAYMENTS_ENABLED || "false").trim().toLowerCase() === "true";
 const CREDITS_READY = Boolean(CREDIT_FULFILL_SECRET);
 if (!CREDIT_FULFILL_SECRET) {
   console.warn(
@@ -587,7 +596,7 @@ const BANK_TRANSFER = {
   branchCode: (process.env.BANK_TRANSFER_BRANCH_CODE || "").trim(),
   referenceHint: (process.env.BANK_TRANSFER_REFERENCE_HINT || "Use your Vertex email as the reference").trim()
 };
-const BANK_TRANSFER_READY = Boolean(
+const BANK_TRANSFER_READY = !PAYPAL_ONLY && Boolean(
   BANK_TRANSFER.bankName &&
   BANK_TRANSFER.accountName &&
   BANK_TRANSFER.accountNumber &&
@@ -610,7 +619,7 @@ const PEACH_CLIENT_SECRET = (process.env.PEACH_CLIENT_SECRET || "").trim();
 const PEACH_MERCHANT_ID = (process.env.PEACH_MERCHANT_ID || "").trim();
 const PEACH_ENTITY_ID = (process.env.PEACH_ENTITY_ID || "").trim();
 const PEACH_WEBHOOK_SECRET = (process.env.PEACH_WEBHOOK_SECRET || "").trim();
-const PEACH_READY = Boolean(
+const PEACH_READY = !PAYPAL_ONLY && Boolean(
   PEACH_CLIENT_ID && PEACH_CLIENT_SECRET && PEACH_MERCHANT_ID && PEACH_ENTITY_ID && PEACH_WEBHOOK_SECRET
 );
 const PEACH_AUTH_URL = PEACH_ENV === "sandbox" ? "https://sandbox-dashboard.peachpayments.com" : "https://dashboard.peachpayments.com";
@@ -739,7 +748,7 @@ const SUPPORT_AI_SYSTEM_PROMPT = `You are the support triage assistant for Verte
 
 What Vertex does: users upload a chart screenshot, pick a timeframe, and get back a technical read of that chart — market bias, structure, key levels, a BUY/SELL/No-trade signal, stop loss, take-profit targets, and a confidence % (shown as an animated ring by the instrument name and an animated bar in the trade stats — it reflects how aligned the plan, risk/reward and top-down timeframes are, not a win-rate promise). Each scan uses one scan credit. It is a technical read, not financial advice.
 
-Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans). Bank transfer is the main live path; PayPal.Me top-ups are handled manually when configured, and card (Yoco) or branded fixed PayPal bundle links appear only when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
+Billing: every signed-in user gets 2 free scans a day, resetting at midnight UTC. Beyond that, pay-per-scan credits are bought under Credits as a fixed bundle (Taster R99 / about $4.99 for 10 scans, Starter R179 / about $8.99 for 20 scans). PayPal is the only payment method: use the PayPal button under Credits, where branded fixed-price PayPal bundle links are the main checkout, and PayPal.Me top-ups are handled manually when configured. Every payment is credited by hand, usually the same day. A failed scan automatically refunds whatever it used (a free scan or a paid credit).
 
 News tab: a live economic calendar (NFP, CPI, PMIs, etc.) with a BUY/SELL tag per event once a clear bias shows. Small/medium events are fully free and unlimited, actual result included. Big ("High" importance) events are free to see on the calendar (time, forecast, previous) but the actual-vs-forecast result only unlocks after the event releases — 2 unlocks are free per user per calendar month, and after that each extra unlock costs 2 credits from the same balance used for scans.
 
@@ -933,6 +942,9 @@ app.use(
 // the exact bytes Peach sent. Peach retries non-200 responses for 30 days, so
 // a temporary database error is allowed to retry instead of losing a payment.
 app.post("/api/webhooks/peach", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
+  if (PAYPAL_ONLY) {
+    return res.status(503).json({ error: "Peach Payments is disabled. PayPal is the only payment method." });
+  }
   if (!PEACH_READY) return res.status(503).json({ error: "Peach is not configured." });
   if (!PEACH_WEBHOOK_SECRET) return res.status(503).json({ error: "Peach webhook secret is not set." });
 
@@ -2015,16 +2027,17 @@ app.get("/config.js", (req, res) => {
         // Optional branded checkout links, one per bundle. Payment URLs are
         // meant to be public; the buyer is sent straight to PayPal.
         paypalCheckout: PAYPAL_CHECKOUT_LINKS,
-        // Whether bank details are ready, so the app can pick a working
-        // fallback instead of opening an empty bank panel.
+        // PayPal is the only payment method. Flag makes that explicit so the
+        // UI never falls through to a disabled provider.
+        paypalEnabled: PAYPAL_READY,
+        paypalPrimary: PAYPAL_ONLY,
+        paymentMode: PAYPAL_ONLY ? "paypal" : "multi",
+        // Disconnected providers stay off for older cached clients. When
+        // PAYPAL_ONLY is false these reflect their normal configuration.
         bankTransferReady: BANK_TRANSFER_READY,
-        // Peach Payment Links: when configured, the main Buy button creates a
-        // secure card/Capitec Pay link on the server and credits via webhook.
         peachEnabled: PEACH_READY,
-        // Card checkout links (Yoco). Empty until the owner creates them in the
-        // Yoco dashboard, so the app can say "card checkout isn't live yet"
-        // instead of opening a checkout that doesn't exist.
-        yoco: YOCO_CHECKOUT_LINKS,
+        // Card checkout links (Yoco). Disconnected while PayPal is primary.
+        yoco: PAYPAL_ONLY ? {} : YOCO_CHECKOUT_LINKS,
         isolation: ISOLATED_TEST_MODE
       }) +
       ";"
@@ -3068,6 +3081,7 @@ app.get("/api/credits/orders", requireUser, async (req, res) => {
 // app can keep the old request-the-details flow.
 app.get("/api/credits/bank-details", requireUser, (req, res) => {
   res.set("Cache-Control", "no-store");
+  if (PAYPAL_ONLY) return res.json({ configured: false, disabled: true });
   if (!BANK_TRANSFER_READY) return res.json({ configured: false });
   const zar = {};
   for (const [key, value] of Object.entries(BANK_TRANSFER_ZAR)) {
@@ -3088,8 +3102,11 @@ app.get("/api/credits/bank-details", requireUser, (req, res) => {
 // which opens it in a new tab. Peach sends the webhook that credits the buyer;
 // nothing is credited from this request.
 app.post("/api/credits/peach-link", requireUser, async (req, res) => {
+  if (PAYPAL_ONLY) {
+    return res.status(503).json({ error: "Card checkout is disabled. PayPal is the only payment method." });
+  }
   if (!PEACH_READY) {
-    return res.status(503).json({ error: "Card checkout is not set up yet — use bank transfer." });
+    return res.status(503).json({ error: "Card checkout is not set up yet — use PayPal." });
   }
   const bundleKey = String(req.body?.bundle || "").trim().toLowerCase();
   const bundle = CREDIT_BUNDLES[bundleKey];
@@ -3141,7 +3158,7 @@ app.post("/api/credits/peach-link", requireUser, async (req, res) => {
     const linkData = await linkRes.json().catch(() => ({}));
     if (!linkRes.ok || !linkData.url) {
       console.error("Peach link error:", linkRes.status, JSON.stringify(linkData).slice(0, 600));
-      return res.status(502).json({ error: "Could not open the card checkout — use bank transfer below." });
+      return res.status(502).json({ error: "Could not open the card checkout — use PayPal." });
     }
 
     res.json({
@@ -3153,7 +3170,7 @@ app.post("/api/credits/peach-link", requireUser, async (req, res) => {
     });
   } catch (err) {
     console.error("Peach link error:", err.message);
-    res.status(502).json({ error: "Could not open the card checkout — use bank transfer below." });
+    res.status(502).json({ error: "Could not open the card checkout — use PayPal." });
   }
 });
 
@@ -3218,17 +3235,19 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
     const amount = Number(order.amount_usd);
     res.json({
       order,
-      payTo: { binancePayId: BINANCE_PAY_ID },
-      paypal: PAYPAL_ME_HANDLE
+      payTo: PAYPAL_ONLY ? {} : { binancePayId: BINANCE_PAY_ID },
+      paypal: PAYPAL_READY
         ? {
             handle: PAYPAL_ME_HANDLE,
-            meUrl: `https://paypal.me/${encodeURIComponent(PAYPAL_ME_HANDLE)}/${amount.toFixed(2)}`,
+            meUrl: PAYPAL_ME_HANDLE ? `https://paypal.me/${encodeURIComponent(PAYPAL_ME_HANDLE)}/${amount.toFixed(2)}` : "",
+            brandedCheckout: PAYPAL_CHECKOUT_LINKS[bundle] || "",
             email: ADMIN_EMAIL
           }
         : null,
-      instructions:
-        `Send exactly $${amount.toFixed(2)} using the bank or PayPal details shown. ` +
-        "Keep your receipt, then use the I've paid button. The owner verifies the payment before credits are added."
+      instructions: PAYPAL_ONLY
+        ? `Pay exactly $${amount.toFixed(2)} with PayPal using the button shown. Keep your receipt, then use the I've paid button. The owner verifies the payment before credits are added.`
+        : `Send exactly $${amount.toFixed(2)} using the bank or PayPal details shown. ` +
+          "Keep your receipt, then use the I've paid button. The owner verifies the payment before credits are added."
     });
   } catch (err) {
     console.error("Create order error:", err.message);
@@ -3241,8 +3260,8 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
 // not credit anything — it only rings the bell, loudly enough that the buyer
 // isn't left waiting. Crediting still happens by a human in /admin.
 app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
-  if (!PAYPAL_ME_HANDLE && !Object.values(PAYPAL_CHECKOUT_LINKS).some(Boolean)) {
-    return res.status(503).json({ error: "PayPal isn't switched on yet — use bank transfer for now." });
+  if (!PAYPAL_READY) {
+    return res.status(503).json({ error: "PayPal isn't switched on yet. Please contact support." });
   }
   const orderId = String(req.body?.orderId || "").trim();
   const bundle = String(req.body?.bundle || "").trim();
@@ -3323,6 +3342,9 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
 // pending order at the database's price and rings the owner's bell. Nothing is
 // credited until the owner confirms the money landed in the bank.
 app.post("/api/credits/bank-claim", requireUser, async (req, res) => {
+  if (PAYPAL_ONLY) {
+    return res.status(503).json({ error: "Bank transfer is disabled. PayPal is the only payment method." });
+  }
   if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   const bundle = String(req.body?.bundle || "").trim().toLowerCase();
   if (!CREDIT_BUNDLES[bundle]) {
@@ -4794,6 +4816,11 @@ async function checkPaymentsConfigured() {
   if (!CREDITS_READY) {
     return { ok: false, detail: "CREDIT_FULFILL_SECRET is missing." };
   }
+  if (PAYPAL_ONLY) {
+    return PAYPAL_READY
+      ? { ok: true, detail: "Credit secret is set; PayPal is the only payment method. No other provider is enabled." }
+      : { ok: false, detail: "PayPal is not configured (no branded checkout link or PayPal.Me handle)." };
+  }
   if (!BINANCE_PAYMENTS_ENABLED || !BINANCE_READY) {
     return { ok: true, detail: "Credit secret is set; bank/PayPal manual credits are active. No automatic provider crediting is enabled." };
   }
@@ -4801,10 +4828,16 @@ async function checkPaymentsConfigured() {
 }
 
 async function checkPaymentsReachable() {
-  // Bank transfer and PayPal.Me are manual, so there is no provider endpoint to
-  // ping. The meaningful readiness signal is the server's credit secret.
+  // PayPal checkout is a hosted link and claims are confirmed by hand, so
+  // there is no provider endpoint to ping. The meaningful readiness signal is
+  // the server's credit secret plus PayPal being configured.
   if (!CREDITS_READY) {
     return { ok: false, detail: "CREDIT_FULFILL_SECRET is not configured." };
+  }
+  if (PAYPAL_ONLY) {
+    return PAYPAL_READY
+      ? { ok: true, detail: "PayPal is the only payment method; claims are verified and credited manually." }
+      : { ok: false, detail: "PayPal is not configured." };
   }
   return { ok: true, detail: "Manual bank/PayPal payments are active; no automatic provider is enabled." };
 }
@@ -6375,7 +6408,7 @@ async function buildAgentFacts({ money }) {
       bundles: Object.entries(CREDIT_BUNDLES)
         .filter(([key]) => ACTIVE_BUNDLE_KEYS.includes(key))
         .map(([key, b]) => ({ key, scans: b.scans, usd: b.amount })),
-      paypalEnabled: Boolean(PAYPAL_ME_HANDLE),
+      paypalEnabled: Boolean(PAYPAL_READY),
       mentorshipPageLive: true
     }
   };

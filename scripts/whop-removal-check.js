@@ -96,6 +96,7 @@ const allowedHistorical = new Set([
   "supabase/F19_SECRET_ROTATION.md",
   "supabase/f22_whop_removal.sql",
   "supabase/tests/f23_whop_removal_test.sql",
+  "supabase/vertex-lockdown/06_f22_whop_removal.sql",
   // Migration docs that point at f22_whop_removal.sql by filename.
   "supabase/PASTE-1-admin-users.sql",
   "supabase/admin_user_enrichment.sql",
@@ -107,6 +108,8 @@ const allowedHistorical = new Set([
   "scripts/whop-removal-check.js",
   "docs/SANDBOX_SETUP.md",
   "docs/SUPABASE_RESEARCH.md",
+  "docs/VERTEX_REBUILD_ARCHITECTURE.md",
+  "supabase/VERTEX_ADDITIVE_UPGRADE.sql",
   "scripts/isolation-test.js",
   "server/isolation.js",
   "supabase/admin_user_enrichment.sql",
