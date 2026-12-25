@@ -1,0 +1,2904 @@
+{
+  "admin_audit_log": [
+    {
+      "action": "maintenance_on",
+      "actor_email": "revealmabeba02@gmail.com",
+      "created_at": "2026-11-18T20:18:39.953279+00:00",
+      "detail": null,
+      "id": "1de482ed-7301-450e-9028-c7d6e93a7928"
+    },
+    {
+      "action": "maintenance_off",
+      "actor_email": "revealmabeba02@gmail.com",
+      "created_at": "2026-11-18T20:18:51.13248+00:00",
+      "detail": null,
+      "id": "69c877be-a920-4134-a516-0e32b8d2abfe"
+    },
+    {
+      "action": "adjust_credits",
+      "actor_email": "revealmabeba02@gmail.com",
+      "created_at": "2026-12-21T00:23:19.407219+00:00",
+      "detail": "+1 credits for revealmabeba02@gmail.com (new balance: 1) - verify manual sale",
+      "id": "79f383ac-852f-41a9-af6a-a55b8a3f153c"
+    },
+    {
+      "action": "adjust_credits",
+      "actor_email": "revealmabeba02@gmail.com",
+      "created_at": "2026-12-21T00:23:20.22268+00:00",
+      "detail": "-1 credits for revealmabeba02@gmail.com (new balance: 0) - verify manual sale",
+      "id": "0b099a93-0a18-4c6d-80e8-b685aa4b385f"
+    }
+  ],
+  "agent_config": [
+    {
+      "admin_email": "revealmabeba02@gmail.com",
+      "id": 1,
+      "money_secret": "[REDACTED]"
+    }
+  ],
+  "app_config": [
+    {
+      "id": 1,
+      "maintenance_message": null,
+      "maintenance_mode": false,
+      "q2_autopilot": false,
+      "q3_insight": false,
+      "updated_at": "2026-12-12T06:39:06.146847+00:00",
+      "weekly_recap_last_sent": "2026-12-19T21:25:19.633422+00:00"
+    }
+  ],
+  "broker_access": [],
+  "broker_accounts": [],
+  "content_posts": [
+    {
+      "caption": "",
+      "created_at": "2026-10-17T06:38:10.097437+00:00",
+      "id": "497f9e0d-d575-4edc-8973-5dda790ea976",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "scheduled"
+    },
+    {
+      "caption": "",
+      "created_at": "2026-10-17T06:37:54.544704+00:00",
+      "id": "a3692a03-47af-40d0-8a2a-7220ff368506",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "scheduled"
+    },
+    {
+      "caption": "",
+      "created_at": "2026-10-20T18:18:24.030277+00:00",
+      "id": "63e92f8d-1f42-4d84-803f-96cd4bf5c46d",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "planned"
+    },
+    {
+      "caption": "Gold",
+      "created_at": "2026-10-21T03:23:41.908248+00:00",
+      "id": "3f8aa449-dfa8-4683-aeb5-bee1ccc0f1a1",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "scheduled"
+    },
+    {
+      "caption": "",
+      "created_at": "2026-10-20T18:18:24.892405+00:00",
+      "id": "032873e8-cf0f-444d-ae9a-8c48938b52c8",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "scheduled"
+    },
+    {
+      "caption": "",
+      "created_at": "2026-10-21T03:24:19.342443+00:00",
+      "id": "5a38d4f6-3753-4823-88e7-fbf3de569368",
+      "platform": "tiktok",
+      "scheduled_for": "2026-10-22",
+      "status": "planned"
+    },
+    {
+      "caption": "",
+      "created_at": "2026-10-21T03:24:20.837351+00:00",
+      "id": "3170e0f3-fd4e-4d19-ab4d-a5c3ad9289d1",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "planned"
+    },
+    {
+      "caption": "Ai",
+      "created_at": "2026-10-17T06:38:03.680346+00:00",
+      "id": "8d53ca56-617a-4d03-8948-417d87ddeb15",
+      "platform": "tiktok",
+      "scheduled_for": null,
+      "status": "posted"
+    }
+  ],
+  "credit_balances": [
+    {
+      "balance": 0,
+      "low_alert_sent": false,
+      "updated_at": "2026-12-21T00:23:20.22268+00:00",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "credit_orders": [
+    {
+      "amount_usd": 12.99,
+      "bundle": "trader",
+      "created_at": "2026-10-04T01:37:27.028164+00:00",
+      "external_id": null,
+      "id": "d5329625-9222-44bc-be79-ade069209e3e",
+      "paid_at": null,
+      "scans": 60,
+      "source": "binance",
+      "status": "pending",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "amount_usd": 12.99,
+      "bundle": "trader",
+      "created_at": "2026-10-04T02:25:41.717783+00:00",
+      "external_id": null,
+      "id": "10fd1292-e64e-4545-b25f-83dcd51a8d6e",
+      "paid_at": null,
+      "scans": 60,
+      "source": "binance",
+      "status": "pending",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "amount_usd": 12.99,
+      "bundle": "trader",
+      "created_at": "2026-10-04T03:10:13.37786+00:00",
+      "external_id": null,
+      "id": "2377c2fe-569b-41ea-b801-8e0c47580b56",
+      "paid_at": null,
+      "scans": 60,
+      "source": "binance",
+      "status": "pending",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "amount_usd": 12.99,
+      "bundle": "trader",
+      "created_at": "2026-12-13T03:50:19.548194+00:00",
+      "external_id": null,
+      "id": "2f31b98b-6ca7-4ff3-8df1-1860d8928fe3",
+      "paid_at": null,
+      "scans": 60,
+      "source": "binance",
+      "status": "pending",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "amount_usd": 8.99,
+      "bundle": "starter",
+      "created_at": "2026-12-20T00:22:50.058043+00:00",
+      "external_id": null,
+      "id": "003c5275-7bf8-4db4-8367-c4d4b3e6bb47",
+      "paid_at": null,
+      "scans": 20,
+      "source": "binance",
+      "status": "expired",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "feedback_messages": [
+    {
+      "created_at": "2026-10-22T22:20:29.03356+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "aa91369c-5379-4a91-b4dd-80ac9ebd8200",
+      "message": "I LIKE IT",
+      "replied_at": null,
+      "reply": null,
+      "status": "dismissed",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-30T11:38:52.009545+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "38b02fc7-24b1-4edf-9d7a-4513dbaba551",
+      "message": "[Bad signal report] Euro / Dollar (EURUSD) (1 minute) \u2014 bias: Bearish, confidence: 84%\n\n(No additional comment from user.)",
+      "replied_at": "2026-11-30T11:38:53.788725+00:00",
+      "reply": "Thanks for flagging that EURUSD 1-minute bearish signal. We know how critical short-timeframe accuracy is, and I've logged this review directly for the team to look into the data behind it. We really appreciate you helping us sharpen the scanner.",
+      "status": "new",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "free_scan_log": [
+    {
+      "count": 2,
+      "scan_date": "2026-11-19",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 4,
+      "scan_date": "2026-10-05",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-06",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-13",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-14",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 4,
+      "scan_date": "2026-10-15",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 0,
+      "scan_date": "2026-11-20",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 3,
+      "scan_date": "2026-10-16",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-17",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-18",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-18",
+      "user_id": "557c540b-783d-4dc8-81af-571850bc137f"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-19",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-20",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-21",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-21",
+      "user_id": "907f341e-c95c-4ba6-ad7d-d7d05750ba9f"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-11-21",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-22",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-23",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-24",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-25",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-27",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-10-28",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-11-22",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-10-30",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-02",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-11-03",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-04",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-12",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 1,
+      "scan_date": "2026-11-13",
+      "user_id": "83fe51d1-058d-453e-9baf-8b2b3c69c70b"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-13",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-14",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 0,
+      "scan_date": "2026-11-15",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-18",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 0,
+      "scan_date": "2026-11-23",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 0,
+      "scan_date": "2026-11-24",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-25",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-26",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-27",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "count": 2,
+      "scan_date": "2026-11-27",
+      "user_id": "bab1b1fb-ed7d-42db-a257-b3a549a1de50"
+    }
+  ],
+  "link_clicks": [
+    {
+      "created_at": "2026-10-15T21:16:34.498398+00:00",
+      "id": "ba47adda-f621-41fb-9697-b86f3f2a287e",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:34.864577+00:00",
+      "id": "f3446a20-2c1b-4d92-9634-f9329e54a1db",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:36.001192+00:00",
+      "id": "0dcb4683-0a30-4bc8-8059-81fef1652a8f",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:36.903881+00:00",
+      "id": "66518c73-1782-4ed8-8ec9-623e5e7a3218",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:37.128244+00:00",
+      "id": "9976704f-761e-4db8-9b48-ef5b24ec2393",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:37.160704+00:00",
+      "id": "d37c08d5-d879-4da6-9cb1-b1155551da6c",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:37.305885+00:00",
+      "id": "72afcbcb-55a7-40b3-ab23-d354bf2a2e36",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:37.620571+00:00",
+      "id": "25011c09-07fc-449c-b1fe-09592cb77a2e",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:37.692421+00:00",
+      "id": "75c726f0-bfa0-477c-a473-f735ef4dbb5b",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:38.256007+00:00",
+      "id": "1de3bc9c-4269-4be2-b9ec-120defa5d469",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:38.633771+00:00",
+      "id": "cccfcf5c-8a08-4661-9031-db2fb9d3057a",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:38.734129+00:00",
+      "id": "ea74ec50-8e80-4d5d-a741-3c1a50f9739a",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:38.878973+00:00",
+      "id": "c6707e17-1cca-4333-8015-bb31f6659e68",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:39.875795+00:00",
+      "id": "a972149c-9243-4160-a63e-8021723833f1",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:41.750968+00:00",
+      "id": "d385527e-23d5-417e-bcb1-80577c00fd03",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:16:44.642874+00:00",
+      "id": "a8f090f5-95f7-4cb6-b3b8-9e2bb58d7fdb",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:17:13.322658+00:00",
+      "id": "adf07428-ee39-4949-8c0f-48e0fb5c6369",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:17:33.496982+00:00",
+      "id": "2f1a8f0d-b43d-4fd4-81ac-8d9e1ba64daa",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:17:36.699162+00:00",
+      "id": "38cf5295-622c-483e-8c7f-dc2821d07623",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:18:00.551115+00:00",
+      "id": "5eaab932-16fd-48e6-893d-f5fd926c8632",
+      "platform": "youtube"
+    },
+    {
+      "created_at": "2026-10-15T21:18:01.791011+00:00",
+      "id": "cfd7e6a2-9aea-4ff0-a48e-b94ac7bf18a5",
+      "platform": "youtube"
+    },
+    {
+      "created_at": "2026-10-15T21:18:05.017636+00:00",
+      "id": "0f3baf00-e450-4a98-861c-c3a30953ad13",
+      "platform": "youtube"
+    },
+    {
+      "created_at": "2026-10-15T21:18:13.725813+00:00",
+      "id": "ad610ad6-f5b4-4939-b2d2-13306928b6d5",
+      "platform": "youtube"
+    },
+    {
+      "created_at": "2026-10-15T21:18:45.34966+00:00",
+      "id": "b2f19dd8-1562-4b56-85c5-3c691aeb26ae",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:19:04.611239+00:00",
+      "id": "baf66f9a-e492-4134-b043-40d9367481b7",
+      "platform": "facebook"
+    },
+    {
+      "created_at": "2026-10-15T21:19:04.662784+00:00",
+      "id": "0f86bc73-ea11-4408-b70e-10438d3d07a3",
+      "platform": "facebook"
+    },
+    {
+      "created_at": "2026-10-15T21:19:19.186187+00:00",
+      "id": "f8b32779-e8e4-486e-99ca-a7289e135845",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-15T21:20:02.167335+00:00",
+      "id": "1c99fc82-18a4-4a32-addc-ce87fd963ee9",
+      "platform": "facebook"
+    },
+    {
+      "created_at": "2026-10-15T21:20:27.971395+00:00",
+      "id": "8c50b672-f2b1-4cef-a6a5-477d1ad58aac",
+      "platform": "facebook"
+    },
+    {
+      "created_at": "2026-10-15T21:20:28.021388+00:00",
+      "id": "42221ed1-e1df-47ee-8c3a-07032a51eeb0",
+      "platform": "facebook"
+    },
+    {
+      "created_at": "2026-10-16T23:26:53.701163+00:00",
+      "id": "4a51dbe7-21c5-4ac0-8abe-e314f36cf983",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-21T15:44:58.33428+00:00",
+      "id": "1af40f45-6d30-4d47-a4ac-a49f04415f4d",
+      "platform": "youtube"
+    },
+    {
+      "created_at": "2026-10-22T02:37:28.742344+00:00",
+      "id": "58b3f1ab-f099-435b-b3d5-27abe392fb07",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-22T14:41:33.209264+00:00",
+      "id": "f58f28e5-915c-4b46-82b7-a66766214bb1",
+      "platform": "youtube"
+    },
+    {
+      "created_at": "2026-10-24T08:58:17.801104+00:00",
+      "id": "08725dde-99c6-482b-850a-aa9d6df577a4",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-24T08:58:18.471563+00:00",
+      "id": "28a27e95-84ad-4b03-8139-0056b9de5f4d",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-27T21:22:13.005073+00:00",
+      "id": "ea8ae058-c2a3-42f0-bd96-9b87936a7144",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-28T17:42:14.860388+00:00",
+      "id": "9fb94505-198f-4c85-835b-ddd3d946badc",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-28T17:42:15.255938+00:00",
+      "id": "3b5747d5-c3d6-4355-b9d7-194956b155cf",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-28T17:42:15.323517+00:00",
+      "id": "8be4e6c3-27f5-43ba-a0b3-633c511e0f06",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-28T17:42:15.685447+00:00",
+      "id": "b90143e1-6aec-4fd6-8a39-5689e372f7c6",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-29T14:59:29.070172+00:00",
+      "id": "74f6361f-4aa8-4d63-9304-9d62878f19d8",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:31:26.319864+00:00",
+      "id": "a85dd0d5-b9e3-44f0-b2b7-5739b0271825",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:31:26.604528+00:00",
+      "id": "caebc8c7-3c5e-4142-a2ca-d0beed1cd7dd",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:31:29.645497+00:00",
+      "id": "e146acdd-e20a-4ad4-bbdd-18ced35db838",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:31:30.107099+00:00",
+      "id": "e79bca65-2678-41bd-827b-1e9ac604d5ec",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:31:30.182668+00:00",
+      "id": "fa5c67f5-107a-493e-a332-8df6468f6c2d",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:32:15.241221+00:00",
+      "id": "14f57640-5913-459a-9e9e-0125c99d5c7e",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T16:32:42.760516+00:00",
+      "id": "2d7a6016-d0df-4e5c-a7a3-1505005d1461",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T19:14:18.740981+00:00",
+      "id": "d623e18c-135a-4a5b-bd1f-9e358d6b8967",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-10-30T19:14:20.85957+00:00",
+      "id": "919df5a2-1830-4447-b04b-73c0bada9f68",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-02T18:47:34.239162+00:00",
+      "id": "921d1965-f947-45a6-81d3-c4bc117a8093",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-03T17:59:59.856976+00:00",
+      "id": "7dc46eeb-afa7-4b39-bfe1-f921271df723",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-03T18:00:00.277953+00:00",
+      "id": "ce17f23e-3e9d-469d-b5e1-a428c602e3a7",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-03T18:00:00.369401+00:00",
+      "id": "87d3efec-290a-430b-a421-06baa4d8fd00",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-03T18:00:00.937762+00:00",
+      "id": "f00adc92-93a5-4075-875d-7e7fda378123",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-18T18:54:51.763174+00:00",
+      "id": "a8030e6b-f8cf-488c-8ad2-a34d31dcf797",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-18T18:54:51.763498+00:00",
+      "id": "e7617236-db60-4a12-996b-a02979a41513",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-18T18:54:54.3701+00:00",
+      "id": "46f9a857-89d5-42eb-bafe-40ce6a907c02",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-18T18:55:03.291033+00:00",
+      "id": "001b8618-6c65-4a09-b70b-d22311b6c7a5",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-18T18:59:54.182949+00:00",
+      "id": "318b1924-2390-464f-9ce3-1f8f3e89fbaf",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-18T19:01:45.176412+00:00",
+      "id": "89f72377-7ef0-4fbe-8347-ef828141a47a",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-25T10:15:46.429262+00:00",
+      "id": "37cb5b5b-b5a8-42f2-b787-1a45c2a3cd48",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-11-30T20:25:27.400586+00:00",
+      "id": "804bbe6e-2958-4021-be99-da93b46a0767",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-05T08:10:49.182471+00:00",
+      "id": "52489dcc-3cf6-4fee-be51-48973c2391fd",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-13T06:38:23.246794+00:00",
+      "id": "6a81889c-90fe-435a-98a2-87698f47068b",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-13T14:19:15.059669+00:00",
+      "id": "03eb0ce6-1a93-421d-a835-0cbf5c96d966",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-14T12:55:28.599445+00:00",
+      "id": "b3ee23c9-26c1-435d-a343-1bd028154b1a",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-14T12:55:28.60048+00:00",
+      "id": "e5def8a3-fd27-4b57-8a12-0af5b8c41aa1",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-14T12:55:28.729056+00:00",
+      "id": "ec655f30-632d-40bb-90ea-9a49c2949f99",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-14T12:55:29.112465+00:00",
+      "id": "ffcbd161-c205-4300-8398-536891dab696",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-17T14:55:03.543097+00:00",
+      "id": "0cf679a0-1a1e-4f0d-98cf-e25e46814d97",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-17T14:55:03.955187+00:00",
+      "id": "f8fdde38-3819-44e3-8d3c-a84585d6969d",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-17T14:55:05.580265+00:00",
+      "id": "11f633a8-88ec-4ce2-a97a-9b4687ccfd6e",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-17T14:55:09.042538+00:00",
+      "id": "e15d77fd-79db-4c95-94ea-97e7f58a51b6",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-17T14:56:42.929858+00:00",
+      "id": "329d79c9-1db1-471b-b8b5-e31c3b15348f",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-17T14:58:37.25067+00:00",
+      "id": "77dc5a2e-d726-43d1-8249-1948afa37336",
+      "platform": "instagram"
+    }
+  ],
+  "news_signal_unlocks": [],
+  "nudge_log": [],
+  "referral_codes": [],
+  "referrals": [],
+  "scan_charge_log": [],
+  "scan_failures": [
+    {
+      "created_at": "2026-11-15T08:50:15.74644+00:00",
+      "id": "a2312daa-42f3-45a8-adf9-f6af8625ddf9",
+      "pair": "chart image",
+      "reason": "The image reader is not authorized right now. Please try the pair scanner, or contact support.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-19T15:19:17.72866+00:00",
+      "id": "7b5d8984-8298-4e0a-8e16-19245a0c7b1b",
+      "pair": "chart image",
+      "reason": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-19T15:21:14.519103+00:00",
+      "id": "0eaffdb4-9dcb-4146-86a6-e45abc0efdd6",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-19T15:32:14.402051+00:00",
+      "id": "2d82b0fd-1a1c-4355-ba55-e3785440cf6f",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-20T12:14:53.832395+00:00",
+      "id": "2cfe0512-a398-48a9-946a-c036bc9a6747",
+      "pair": "chart image",
+      "reason": "The image reader sent back something unreadable. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-20T12:15:38.154247+00:00",
+      "id": "f214deb5-55da-43de-b602-24f15ab175af",
+      "pair": "chart image",
+      "reason": "The image reader sent back something unreadable. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-21T18:32:22.52149+00:00",
+      "id": "f4b11098-d6c8-4f80-b6a9-c67f90609364",
+      "pair": "chart image",
+      "reason": "The image reader sent back something unreadable. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-21T18:34:23.200743+00:00",
+      "id": "d370c398-83df-4ac5-bc4b-4617815657ee",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-22T17:19:22.343979+00:00",
+      "id": "cb9bed1a-a3fe-41b4-a968-145d05935ffc",
+      "pair": "chart image",
+      "reason": "The image reader sent back something unreadable. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-23T01:50:01.892311+00:00",
+      "id": "fab4c580-e9a7-4cf6-90d7-bab6934d72bb",
+      "pair": "chart image",
+      "reason": "The image reader sent back something unreadable. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-23T03:52:10.89942+00:00",
+      "id": "50274f2e-5ef9-43a0-8a35-d02b7335e12b",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-23T11:55:02.766622+00:00",
+      "id": "08420183-48be-4b77-8c94-9ff9b87118a9",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-23T22:03:33.27177+00:00",
+      "id": "4a644370-02b7-47c0-a0fb-af77161c908f",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-23T22:15:12.412273+00:00",
+      "id": "b01de813-7b4f-4066-9217-9e814ffe7f6d",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-23T22:20:22.187711+00:00",
+      "id": "b316893e-a68f-4394-b7e5-83eb345945f5",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-24T16:08:54.918207+00:00",
+      "id": "d30082a1-b1dc-496d-907b-590d1908b388",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-25T04:53:18.532453+00:00",
+      "id": "f1560726-8ca9-4473-836e-7f4b0101e47f",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-11-25T09:54:33.221554+00:00",
+      "id": "02f20234-d345-4922-be84-ecc0f2247fef",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-01T00:08:25.329112+00:00",
+      "id": "e20fb02d-f400-43a1-a1b6-a3de70719bba",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-03T15:30:04.72322+00:00",
+      "id": "5af57477-5c00-45ec-8c5c-913009e6c531",
+      "pair": "chart image",
+      "reason": "The free image reader has hit its limit for now. Use the pair scanner, or try again later.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-03T17:03:35.262383+00:00",
+      "id": "de970f55-7cc9-4e5c-be34-331ff6bcb8f2",
+      "pair": "chart image",
+      "reason": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-04T10:41:30.965094+00:00",
+      "id": "93b5b7d2-6247-4ec2-becc-ab66b29e36ee",
+      "pair": "XAUUSD",
+      "reason": "FXSynapse 402: Out of credits: this call needs up to 3; your plan has 0 left this period and you have 1 top-up credits. Top up or upgrade at https://fxsynapseai.com/developers#pricing.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-04T10:42:53.31254+00:00",
+      "id": "6978b2a5-54d5-4107-b612-af93e442fa54",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-06T09:05:10.841253+00:00",
+      "id": "abc407d0-0e26-4d5e-a190-b38aeff93937",
+      "pair": ".USTECH.MIC",
+      "reason": "FXSynapse 402: Out of credits: this call needs up to 3; your plan has 0 left this period and you have 1 top-up credits. Top up or upgrade at https://fxsynapseai.com/developers#pricing.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-06T09:05:14.720904+00:00",
+      "id": "9e884200-7edf-464a-9023-10ce1933a953",
+      "pair": "XAUUSD",
+      "reason": "FXSynapse 402: Out of credits: this call needs up to 3; your plan has 0 left this period and you have 1 top-up credits. Top up or upgrade at https://fxsynapseai.com/developers#pricing.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-06T21:21:13.352088+00:00",
+      "id": "3c6ddc7f-9fdb-4d7e-aaae-bd182e978ec1",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-06T21:31:16.754257+00:00",
+      "id": "0f64d842-d294-4d5c-886f-64af0f4eaaf2",
+      "pair": "chart image",
+      "reason": "The image reader took too long or could not be reached. Please try again.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-07T08:23:21.723102+00:00",
+      "id": "f3bb6ac8-5a99-4a69-aeaf-ee9722607756",
+      "pair": "chart image",
+      "reason": "SubQ returned an empty read.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-07T09:14:01.220057+00:00",
+      "id": "f71580e7-995c-4a84-95b3-23e262f0f0fa",
+      "pair": "chart image",
+      "reason": "SubQ took too long or could not be reached. Please try again.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-07T10:18:24.062436+00:00",
+      "id": "286e6a9a-2f0e-4fa3-95b7-b2cca969b5c2",
+      "pair": "chart image",
+      "reason": "The image reader couldn't read that screenshot. Use Pick a pair for an instant read, or try a clearer screenshot.",
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-08T19:52:11.929009+00:00",
+      "id": "b986bf87-cc02-4dfa-b07c-ec6de030873c",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-08T19:52:25.474136+00:00",
+      "id": "b38f19e6-6a24-443c-a8ca-7dd79fa66c9f",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-13T20:24:59.18049+00:00",
+      "id": "477ba183-10b4-4bc9-b31e-1b4e86a355ab",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-13T20:25:09.723833+00:00",
+      "id": "8240525d-140e-455d-932c-32b171f34dc6",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-13T20:26:53.60666+00:00",
+      "id": "348eebf8-e049-476c-8611-80cdb1e2465f",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-13T20:26:59.902776+00:00",
+      "id": "ca1e2e7f-bf6d-431e-bda0-b66a73aed977",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-13T20:27:06.529262+00:00",
+      "id": "ad1a78b3-1989-460a-8c45-de6941d6f543",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-13T20:27:12.218203+00:00",
+      "id": "e1e77c9e-c465-4f2d-b3b3-c35facf2e7e5",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "created_at": "2026-12-17T09:55:18.693698+00:00",
+      "id": "3bfae537-8378-4fd9-94b2-7d8adf8b32cf",
+      "pair": "chart image",
+      "reason": "Groq is rate limited. Please try again shortly.",
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "scan_history": [
+    {
+      "bias": "Neutral / Ranging",
+      "created_at": "2026-10-03T18:34:15.095237+00:00",
+      "id": "96292187-0be2-41b7-a440-b22adb2cb15b",
+      "pair": null,
+      "signal": null,
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Neutral / Ranging",
+      "created_at": "2026-10-03T19:00:53.889006+00:00",
+      "id": "df5aad8c-d655-4a9d-b25d-8b256858d02d",
+      "pair": null,
+      "signal": null,
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-04T21:48:33.675337+00:00",
+      "id": "de363d14-1ec4-45dc-9962-ba04a109729b",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-04T22:11:19.235134+00:00",
+      "id": "d7282cbc-1852-4a8e-ae70-1b7de928f532",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-04T22:24:46.69376+00:00",
+      "id": "b9433009-61ba-4fab-936b-65d095070b6d",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-04T22:40:30.57259+00:00",
+      "id": "09d9b660-90db-468e-8776-8496832bb29b",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-04T23:12:14.670088+00:00",
+      "id": "b827e708-2bae-4db3-b2ae-bd3fad4b743f",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-04T23:35:23.19609+00:00",
+      "id": "142fb795-700a-4bfa-918e-f9087f4d78a2",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T00:31:26.34063+00:00",
+      "id": "48eb0ee0-c4d3-4bef-bcef-833fe9bec066",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T00:44:27.309652+00:00",
+      "id": "64eb5fac-77fc-41d6-b2a1-f6c0c103e97d",
+      "pair": "US Tech 100",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T06:51:06.412201+00:00",
+      "id": "a9171fca-6abb-4326-a82c-06cecd22a8a6",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T17:47:32.757398+00:00",
+      "id": "0eb4ae3a-d1c8-4b4f-86a4-d4d7b1f172af",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T21:26:37.744156+00:00",
+      "id": "3e13034c-68e3-4976-aa56-ce57c4f5ce9d",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T21:28:36.195107+00:00",
+      "id": "e2c68d48-ad6c-41dc-a739-2d3af1c92daf",
+      "pair": "EURUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T21:29:39.733806+00:00",
+      "id": "664bf447-249f-4875-b541-54ba99c4683d",
+      "pair": "US Tech 100",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T22:36:32.325824+00:00",
+      "id": "1cce5498-63e3-438c-a50f-08221a2f4012",
+      "pair": "Wall Street 30",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-05T22:36:48.266224+00:00",
+      "id": "18981b71-4ce1-4564-bac6-bac1e276f759",
+      "pair": "Wall Street 30",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-05T22:37:22.866001+00:00",
+      "id": "811a7eba-3cc8-40af-aa06-534e6ecd062f",
+      "pair": "US Tech 100",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-05T22:39:01.112915+00:00",
+      "id": "569b7a9d-78bc-4cdf-91bd-55d52f623929",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-05T23:44:13.412489+00:00",
+      "id": "45e1940d-d835-4922-a35d-086e9d7fef11",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-06T13:07:27.011659+00:00",
+      "id": "974aef5e-c8ab-417a-ba58-764f2881a13d",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-13T05:22:47.795473+00:00",
+      "id": "234bad05-94a4-4904-84c5-5ba695a14276",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-14T22:31:44.993328+00:00",
+      "id": "6c4116df-7949-4879-8b2b-8a553dedfef3",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-14T22:32:16.195159+00:00",
+      "id": "a7a329e8-8ce9-48c5-82e5-246bf91a4283",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T05:40:02.40925+00:00",
+      "id": "feaa725f-cbc5-409f-9d7e-3b2a9e21906f",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T05:40:32.010126+00:00",
+      "id": "caeb9a1f-4a18-4369-9d10-e0b706ee2c38",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-15T06:28:18.417923+00:00",
+      "id": "8c788ea0-1cc3-4632-bb80-fdf191e4347c",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-15T20:53:07.047625+00:00",
+      "id": "59d2efee-5b5b-4d5b-b46f-25dab4d1d6bd",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T20:53:50.794838+00:00",
+      "id": "c276ae90-e688-4080-afef-16c7c6d7661e",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T20:54:07.978969+00:00",
+      "id": "9ad2ba23-a0a3-4b35-ad46-b0d20588c611",
+      "pair": "GBPUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T21:02:54.619994+00:00",
+      "id": "413817f5-fc71-4c5b-87a9-4ce202a32c19",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T21:21:39.298198+00:00",
+      "id": "3d87295b-f3c5-4d97-bbb1-964cad5304d2",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-15T22:07:03.686707+00:00",
+      "id": "21180399-a738-4105-a221-bb58f3499e60",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-16T22:47:59.340579+00:00",
+      "id": "7a5c3583-ecd5-4531-b1d1-d28ddbe9b108",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-16T22:53:33.872949+00:00",
+      "id": "27310b58-2126-45ae-b86d-0e732c422e9c",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-16T23:09:47.604771+00:00",
+      "id": "0737f57b-e684-4657-9cff-03462055e852",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-17T06:19:33.193354+00:00",
+      "id": "2cc3fdc9-3f2a-44ec-b2d6-cd7b828c7695",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-17T06:20:29.57868+00:00",
+      "id": "3464ff50-e36e-421a-886f-2451bf02a586",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-17T12:36:07.840743+00:00",
+      "id": "7bc8d5c3-dba9-45cf-8f3a-cdc10c322513",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T11:04:55.439996+00:00",
+      "id": "387f53a6-56a8-4779-9918-e67b88f4a3c6",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T11:43:01.527715+00:00",
+      "id": "a50e5a13-50d7-459c-9a86-f81e3ed0e9b6",
+      "pair": "Wall Street 30",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T11:43:23.508673+00:00",
+      "id": "57a0f09a-ef73-4c10-b322-7b51feab9a76",
+      "pair": "Wall Street 30",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T14:49:39.136174+00:00",
+      "id": "8eb7a54f-f81a-47a2-ba7b-9a3035989159",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T15:39:03.029211+00:00",
+      "id": "7a554750-ee2d-4100-8c96-4cd86a35fc0e",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "557c540b-783d-4dc8-81af-571850bc137f"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T23:56:56.030055+00:00",
+      "id": "5bc7c048-ae0e-4b9f-82fe-4ab38473a84c",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-18T23:57:54.363951+00:00",
+      "id": "726b3358-8816-4c82-b809-d1bd0a4da8d3",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-19T04:15:17.230927+00:00",
+      "id": "916a86b0-2db5-4c94-841b-bd689d938bb2",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-19T15:34:22.617666+00:00",
+      "id": "e2eb9991-e3ed-4af7-b3af-4a05703c7ae4",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-19T15:37:09.115431+00:00",
+      "id": "c1a7f451-2aba-415d-827c-5e2f37c21699",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-19T18:25:45.124316+00:00",
+      "id": "1ecd1fa5-0766-4c60-bf1c-7c40543cc7c3",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-19T22:39:39.684968+00:00",
+      "id": "23b385a2-5953-4d89-937e-592e8674b774",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-20T13:38:10.955254+00:00",
+      "id": "2eae8afb-3984-46c2-99ca-8ac7f1a1b5ab",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-21T03:21:05.172839+00:00",
+      "id": "7f9109d8-4de3-4a01-98d1-f8636e0512d7",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-21T15:51:19.672054+00:00",
+      "id": "3f19188c-640e-4ac6-88e5-26dfb632f884",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "907f341e-c95c-4ba6-ad7d-d7d05750ba9f"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-21T15:53:13.34331+00:00",
+      "id": "1da2442f-ae41-4c96-aca4-4586e26f6334",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "907f341e-c95c-4ba6-ad7d-d7d05750ba9f"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T02:06:04.075004+00:00",
+      "id": "5d1469c6-d32a-4558-aff5-ed49c5341e82",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T02:22:19.146336+00:00",
+      "id": "729a76ab-765b-4bca-840c-f190fa017afb",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T02:23:26.690097+00:00",
+      "id": "c54227c8-dc79-4422-86e9-6cd10cff9a8b",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T03:34:53.609759+00:00",
+      "id": "0b1047ed-1489-4be6-82f3-216e09c8c523",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-22T03:51:29.160584+00:00",
+      "id": "4eb17164-7ffb-4418-8032-da23084a4e47",
+      "pair": "EURUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-22T03:51:42.40823+00:00",
+      "id": "84ef0ae4-d331-4a29-86b7-0bc49316cd60",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T22:31:47.766373+00:00",
+      "id": "cc68d607-77de-4605-823c-e8f447f15a2d",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T22:37:50.288972+00:00",
+      "id": "18099975-0bf4-4cf2-8fd2-15196b9a49c1",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T22:38:23.526958+00:00",
+      "id": "0b3836e4-50a2-4628-9ec4-1f3445c31c61",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-22T22:47:41.649865+00:00",
+      "id": "cd6fd4ee-0951-4cf6-a57a-aa5508b37807",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-22T22:47:52.970651+00:00",
+      "id": "a7997a53-5bf1-48f0-84fd-c632512a1ee5",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T23:31:07.900647+00:00",
+      "id": "11dc2b9a-0908-4a46-b22c-4d417f7d8d89",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-22T23:31:38.236583+00:00",
+      "id": "44614a50-7148-4e1d-9ef2-bb23df1c3c2c",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-23T12:37:42.323597+00:00",
+      "id": "62d7f432-757f-4ed3-a7c6-d198a46194d0",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-23T13:28:23.220484+00:00",
+      "id": "71104ead-ff44-48f2-8dd9-63db0c92eb3c",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-23T14:26:01.514365+00:00",
+      "id": "3718da1d-265c-4fce-9752-23a45a092c73",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-23T16:51:59.507542+00:00",
+      "id": "4b7fcc60-29b5-44d8-89be-c1ac65aef6f6",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-24T05:42:44.780052+00:00",
+      "id": "f8fa1887-8c54-4748-80f9-c00e18c4007f",
+      "pair": "BTCUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-24T05:43:09.655784+00:00",
+      "id": "53e2aa45-ba03-40f4-9daa-1687a1166b4c",
+      "pair": "BTCUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-24T07:58:45.868893+00:00",
+      "id": "edc0414d-ac38-4e89-8d35-92f47ac31f2c",
+      "pair": "BTCUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-24T22:29:20.346976+00:00",
+      "id": "d779e6d8-a534-4bfc-b15b-77e083838598",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-24T23:30:39.823323+00:00",
+      "id": "335462ab-15ea-4f91-86ba-bb36f96e8d82",
+      "pair": "BTCUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-25T06:37:54.792552+00:00",
+      "id": "4e1947d2-7c86-47cd-93c0-ee979108c768",
+      "pair": "BTCUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-25T06:38:27.978891+00:00",
+      "id": "51750e2f-4958-47c3-9851-3eb94d6ef2ab",
+      "pair": "BTCUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-25T06:39:32.776092+00:00",
+      "id": "279f0b94-ad3f-4aeb-9a48-55949c662caf",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-25T19:39:46.298983+00:00",
+      "id": "32a6e858-3371-4583-bbb3-aa52b863695c",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-27T10:48:31.741625+00:00",
+      "id": "d23b02a6-08bc-4ed7-b9b1-78d433141a04",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-28T12:23:42.83794+00:00",
+      "id": "147c43b7-05c1-421e-9bad-5a3b9e285e6c",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-10-30T19:00:39.557223+00:00",
+      "id": "536e3f45-47ee-4710-be7e-60f99c38451b",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-10-30T20:03:32.97807+00:00",
+      "id": "3642f0bf-97bf-46d4-84ec-77e563bfb2c2",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-02T07:16:25.130359+00:00",
+      "id": "1cca5449-31f6-43e5-8a07-fd61ff57e8c9",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-02T08:11:19.586012+00:00",
+      "id": "c7893b5f-47b3-4e98-ad03-3a4c38c4ff7e",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-02T08:11:29.646749+00:00",
+      "id": "0e7344d4-6277-4595-a391-c1262ffdd58e",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-02T08:12:02.932787+00:00",
+      "id": "2dbaccee-b5d5-41a9-8de4-dfa393fb0118",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-02T08:14:03.427059+00:00",
+      "id": "d14d13f9-a17b-48b3-bedf-dea249d3d36f",
+      "pair": "GBPUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-02T18:32:07.764592+00:00",
+      "id": "565dbb5b-35b7-434d-904f-ad40ae0ca7a4",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-02T18:33:07.330249+00:00",
+      "id": "9ec6906d-b7f5-48c0-82ba-60be287bac7b",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-03T00:25:59.689687+00:00",
+      "id": "a0ce1cee-351f-49fe-866c-4ce033f9e1ac",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-04T11:38:22.715815+00:00",
+      "id": "b1d0a8c5-ea0a-41ad-b2a7-1a4544afe2ff",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-04T11:40:06.798213+00:00",
+      "id": "0e19ed93-73a5-4a1a-9f4b-bd23546c7dea",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-12T15:00:32.741528+00:00",
+      "id": "55a22d54-0eb7-44ff-bdbb-f06538cdbf3d",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-12T15:00:51.067237+00:00",
+      "id": "ea3674da-215c-4756-89ac-1f12704d743e",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-12T15:38:02.877526+00:00",
+      "id": "51bbe1db-1e69-4f6e-bcb3-303568d7e658",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-13T17:49:07.851454+00:00",
+      "id": "277bc155-7847-4e72-b7f0-368d1934e2cb",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M15",
+      "user_id": "83fe51d1-058d-453e-9baf-8b2b3c69c70b"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-13T18:04:12.582311+00:00",
+      "id": "70c70de8-eb22-4b5e-a24e-784443d9ca78",
+      "pair": "US Tech 100",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-13T18:05:29.68273+00:00",
+      "id": "ba584479-6a0a-4014-aa88-b3b0a28a37ea",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-14T05:09:19.060104+00:00",
+      "id": "92903340-5a93-4797-a346-fa0cce3808c9",
+      "pair": "BTCUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-14T16:30:54.954528+00:00",
+      "id": "afae21a0-dd9a-41f8-983b-47138d072af0",
+      "pair": "BTCUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-14T16:37:41.116282+00:00",
+      "id": "8fa75f1d-7d77-467f-99b8-bd4fd50063de",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T04:04:59.693247+00:00",
+      "id": "40bbe075-fbf1-49fc-8b97-f206edaac8c8",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T04:08:15.009935+00:00",
+      "id": "29ac87cc-c19f-4c1c-8210-d1fbde6c4a56",
+      "pair": "XAUUSD (GOLD SPOT / U.S. DOLLAR)",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T04:28:17.577031+00:00",
+      "id": "d260d86a-1702-4076-a701-662ab2ff4154",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T04:38:28.438773+00:00",
+      "id": "8bbef9a7-cd48-45f5-b86c-69a630d7bc28",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-18T15:55:03.339606+00:00",
+      "id": "b3fdfee3-2815-4a9c-ac9d-9e542e41557b",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T18:28:36.494073+00:00",
+      "id": "d2975abe-2b3d-4b94-b72f-7374f651f396",
+      "pair": "XAGUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T18:38:18.878261+00:00",
+      "id": "d45bc997-a709-48e8-b981-4d47288c180b",
+      "pair": "XAGUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-18T18:38:23.962623+00:00",
+      "id": "8aa02c86-ee41-4144-847e-08d765e6fea1",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-19T03:07:19.987109+00:00",
+      "id": "1dde06d5-dea4-4c90-b070-bfc9f133e80e",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-19T03:24:01.171775+00:00",
+      "id": "163ae745-9aeb-43aa-9bb7-bad066d82baf",
+      "pair": "GOLD SPOT / U.S. DOLLAR",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-19T15:23:54.56876+00:00",
+      "id": "b51d73ee-a2e4-4ac7-ab54-9b86a693d822",
+      "pair": "XAGUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-19T15:47:27.154285+00:00",
+      "id": "6e654835-de53-4171-8f63-b869b1f7b50e",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-21T18:35:54.363946+00:00",
+      "id": "3cab68a8-efee-4e82-a345-0c038a77f4f2",
+      "pair": "EURUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-22T02:08:07.912427+00:00",
+      "id": "3ec6695f-d1a7-40b1-9000-483480477ab0",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-25T04:56:23.09785+00:00",
+      "id": "fa03d18f-239c-409a-ac91-0a1e06fe5643",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-25T09:54:51.703883+00:00",
+      "id": "b7be7718-e0c5-4140-8c66-68e55bb7018c",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-26T10:45:47.236125+00:00",
+      "id": "93bcb9d4-3fa8-4be0-a0ca-b992e1d91227",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-26T15:35:39.784975+00:00",
+      "id": "98238ee1-0bc8-46cd-962e-6deccac45c3d",
+      "pair": "GOLD VS US DOLLAR 100 OZ. (M1)",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-27T07:07:47.90759+00:00",
+      "id": "abfbd75e-38bf-4fc8-bea4-9f1a34cc5f4f",
+      "pair": "GOLD VS US DOLLAR 100 OZ.",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-27T07:08:36.085731+00:00",
+      "id": "e76f646b-d4e6-4f7f-85b4-405d9f53aa23",
+      "pair": "GOLD VS US DOLLAR 100 OZ.",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-27T18:42:14.177789+00:00",
+      "id": "3bb2f092-bf33-47c7-ab8a-7f0e29336b0b",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M15",
+      "user_id": "bab1b1fb-ed7d-42db-a257-b3a549a1de50"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-27T18:42:34.790275+00:00",
+      "id": "a5c31f87-60f5-4b47-a72c-62a4400d5b67",
+      "pair": "XAUUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M15",
+      "user_id": "bab1b1fb-ed7d-42db-a257-b3a549a1de50"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-29T16:09:29.56312+00:00",
+      "id": "e751fd3e-a51b-4b01-bf97-4e9cdfc870bf",
+      "pair": "XAUUSD.MIC",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-29T16:12:21.089668+00:00",
+      "id": "007099a1-0d36-4ef5-adbc-b8091373b535",
+      "pair": "EURUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-29T16:14:24.621997+00:00",
+      "id": "4c1f744c-ba5f-4c5e-8a2c-def88e5c35cf",
+      "pair": "XAUUSD.MIC",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-30T11:38:24.651254+00:00",
+      "id": "975461e9-54ab-49dd-a002-c83085f1ab1a",
+      "pair": "EURUSD",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-11-30T11:39:34.04201+00:00",
+      "id": "e5c2278e-fb67-4e55-9083-891a87e064ad",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": null,
+      "starred": false,
+      "timeframe": "M1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bearish",
+      "created_at": "2026-11-30T19:38:32.731993+00:00",
+      "id": "6f3627d4-b15e-460d-a257-1ca6fef626d8",
+      "pair": "XAUUSD.MIC",
+      "signal": "sell",
+      "source": null,
+      "starred": false,
+      "timeframe": "M5",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-12-21T06:56:53.312467+00:00",
+      "id": "1cbbe999-8ca8-494b-a6ee-310cb11f49fd",
+      "pair": "EURUSD",
+      "signal": "buy",
+      "source": "image",
+      "starred": false,
+      "timeframe": "H1",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "bias": "Bullish",
+      "created_at": "2026-12-21T09:42:38.486594+00:00",
+      "id": "48e6117a-023e-4a83-9400-dd9b45583e11",
+      "pair": "XAUUSD",
+      "signal": "buy",
+      "source": "image",
+      "starred": false,
+      "timeframe": "H4",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "scan_recovery_log": [],
+  "source_visits": [
+    {
+      "created_at": "2026-12-21T08:11:51.043077+00:00",
+      "id": "5b263b07-c51a-48f1-ae0e-27cb6d80bcaa",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-21T09:38:34.117021+00:00",
+      "id": "f570344f-f8b7-4fb6-a28e-c194524a64ae",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-21T09:57:08.366378+00:00",
+      "id": "1f1e252e-45c2-43df-bb98-af91a1f3e68e",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-21T10:08:05.393365+00:00",
+      "id": "5cd0913e-08cf-41ea-80c1-3086ec8a529b",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-21T10:08:16.065283+00:00",
+      "id": "05cb5076-1542-42ea-8126-c449153cf4d2",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-21T10:30:42.152239+00:00",
+      "id": "a80de34f-7efb-4bec-a1f4-519b9d3a41ec",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-21T10:39:44.966632+00:00",
+      "id": "22f17540-73e4-4cd0-9e36-b66010543364",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-22T04:58:45.393533+00:00",
+      "id": "ea9a9bfd-52d8-4b6c-a969-5e10940e0a19",
+      "platform": "instagram"
+    },
+    {
+      "created_at": "2026-12-22T05:42:38.958199+00:00",
+      "id": "baed58dc-2f61-4697-bcb9-140c6ccc0589",
+      "platform": "tiktok"
+    },
+    {
+      "created_at": "2026-12-22T07:31:13.729384+00:00",
+      "id": "46bc6cf9-f8da-4799-8ec6-982e52330770",
+      "platform": "facebook"
+    },
+    {
+      "created_at": "2026-12-22T12:45:49.862987+00:00",
+      "id": "429405d0-62d5-43aa-a697-25cea4bec0c9",
+      "platform": "facebook"
+    }
+  ],
+  "support_config": [
+    {
+      "id": 1,
+      "support_secret": "[REDACTED]"
+    }
+  ],
+  "support_messages": [
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-10-04T01:41:37.488346+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "f1d37959-4c15-45f0-bdb8-4351f9cda893",
+      "message": "hi",
+      "replied_at": "2026-10-04T01:42:17.306871+00:00",
+      "replied_by": "admin",
+      "reply": "yeah",
+      "status": "resolved",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-11-23T04:06:50.806323+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "93a3dfa8-6fb1-413b-94af-f41162a59f22",
+      "message": "hi",
+      "replied_at": "2026-11-23T04:06:53.77706+00:00",
+      "replied_by": "ai",
+      "reply": "System online. Vertex Chart Scanner operational. Awaiting your command, Monarch.",
+      "status": "resolved",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-11-23T04:48:02.007901+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "83f06e4f-38dd-4a56-aa8d-e91ece83bf0e",
+      "message": "TEST \u2014 how do I pay with PayPal?",
+      "replied_at": "2026-11-23T04:48:02.854002+00:00",
+      "replied_by": "ai",
+      "reply": "PayPal is available. Open Credits, pick a pack, then tap \u201cPay with PayPal\u201d. It opens the exact amount at paypal.me/JThanos. Put your Vertex login email in the PayPal note, then tap \u201cI've paid\u201d so the owner can check it.",
+      "status": "resolved",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-11-25T10:10:52.297265+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "c1e8d1f3-870d-4d97-bf9d-1cbebb4f1381",
+      "message": "PAYPAL PAYMENT CLAIM\nAccount: revealmabeba02@gmail.com\nAmount shown: $19.99\nBuyer note: PayPal Pro \u00b7 150 scans \u00b7 $19.99\nCheck PayPal, then add the credits from /admin.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-01T19:18:19.657001+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "be0b96f6-d5ed-48d2-83af-05dd43a56c26",
+      "message": "PAYPAL PAYMENT CLAIM\nAccount: revealmabeba02@gmail.com\nAmount shown: $4.99\nBuyer note: PayPal Quick \u00b7 10 scans \u00b7 $4.99\nCheck PayPal, then add the credits from /admin.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-04T07:06:07.735808+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "6efed213-be02-4a2e-bec7-b1f50e37a839",
+      "message": "PAYPAL PAYMENT CLAIM\nAccount: revealmabeba02@gmail.com\nAmount: $4.99\nBuyer note: PayPal Quick \u00b7 10 scans \u00b7 $4.99\nOrder was not created. Add the credits manually from /admin.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-05T19:35:07.418048+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "6eff23d3-f08d-4ec1-9c63-7895e598be4a",
+      "message": "BANK TRANSFER REQUEST\nBundle: Starter \u00b7 20 scans\nAmount: R179\nPlease send the bank details.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-06T09:06:51.537996+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "b1700571-bd5b-4c11-a868-63d5d8a23281",
+      "message": "BANK TRANSFER REQUEST\nBundle: Taster \u00b7 10 scans\nAmount: R99\nPlease send the bank details.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-13T02:01:07.964713+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "ff0bffcc-8185-4922-8c4c-53df1b801354",
+      "message": "BANK TRANSFER REQUEST\nBundle: Trader \u00b7 60 scans\nAmount: R259\nPlease send the bank details.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-13T02:33:16.316148+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "93b800fd-8982-4623-adfe-8d99fec4922a",
+      "message": "BANK TRANSFER REQUEST\nBundle: Taster \u00b7 10 scans\nAmount: R99\nPlease send the bank details.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-13T02:33:22.710494+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "0a2e59fd-0277-4bc6-9924-6c990d2a5c02",
+      "message": "BANK TRANSFER CLAIM\nAccount: revealmabeba02@gmail.com\nAmount: $4.99\nBuyer note: Bank transfer Taster \u00b7 10 scans \u00b7 R99\nOrder could not be created. Add the credits by hand from /admin.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-13T03:02:10.002277+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "72089ac1-3f75-4626-a83c-4edadc101fc3",
+      "message": "BANK TRANSFER REQUEST\nBundle: Taster \u00b7 10 scans\nAmount: R99\nPlease send the bank details.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-13T03:02:20.055101+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "a881ade9-bc81-4793-9cf4-92d05b3f0400",
+      "message": "BANK TRANSFER CLAIM\nAccount: revealmabeba02@gmail.com\nAmount: $4.99\nBuyer note: Bank transfer Taster \u00b7 10 scans \u00b7 R99\nOrder could not be created. Add the credits by hand from /admin.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-13T03:50:20.103723+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "52009e01-2715-4cc6-9a5d-76cb3d3bf00c",
+      "message": "BANK TRANSFER CLAIM\nAccount: revealmabeba02@gmail.com\nOrder: 2f31b98b-6ca7-4ff3-8df1-1860d8928fe3\nAmount: $12.99\nBuyer note: Bank transfer Trader \u00b7 60 scans \u00b7 R259\nOrder is in /admin \u2192 Payments. Check your bank, then Mark as paid.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-15T23:17:19.293658+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "7f99e773-eca2-4c4e-921d-6876bffc5775",
+      "message": "PAYPAL PAYMENT CLAIM\nAccount: revealmabeba02@gmail.com\nAmount: $4.99\nBuyer note: PayPal Taster \u00b7 10 scans \u00b7 $4.99\nOrder was not created. Add the credits manually from /admin.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-20T00:22:50.57559+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "21fd6fa2-ef7f-4356-972c-247dd0dfadaa",
+      "message": "PAYPAL PAYMENT CLAIM\nAccount: revealmabeba02@gmail.com\nOrder: 003c5275-7bf8-4db4-8367-c4d4b3e6bb47\nAmount: $8.99\nBuyer note: PayPal Vertex Starter \u2014 20 scans \u00b7 $8.99\nOrder is in /admin \u2192 Pending payments. Check PayPal, then Mark as paid.",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "ai_suggestion": null,
+      "created_at": "2026-12-20T00:40:02.665191+00:00",
+      "email": "revealmabeba02@gmail.com",
+      "id": "6ddd4475-c36b-46f8-af53-fb5113b5dba9",
+      "message": "Hi I have a question",
+      "replied_at": null,
+      "replied_by": null,
+      "reply": null,
+      "status": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "support_security_audit": [],
+  "trade_journal": [
+    {
+      "closed_at": null,
+      "created_at": "2026-10-24T05:42:06.412888+00:00",
+      "direction": "buy",
+      "entry": 0,
+      "exit": null,
+      "id": "ad8e17e0-ff07-4ff8-9250-88618d420d8e",
+      "notes": null,
+      "pair": "XAUUSD",
+      "pnl": null,
+      "result": "open",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "closed_at": "2026-10-24T22:52:33.935+00:00",
+      "created_at": "2026-10-24T22:52:18.158101+00:00",
+      "direction": "buy",
+      "entry": 0,
+      "exit": null,
+      "id": "16f06de1-c75b-45ed-9926-fca2d84bb929",
+      "notes": null,
+      "pair": "XAUUSD",
+      "pnl": null,
+      "result": "win",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    },
+    {
+      "closed_at": "2026-10-24T22:52:42.381+00:00",
+      "created_at": "2026-10-23T19:59:16.640852+00:00",
+      "direction": "buy",
+      "entry": 0.02,
+      "exit": null,
+      "id": "16d93030-4098-4cab-ac55-92a24fca1050",
+      "notes": null,
+      "pair": "XAUUSD",
+      "pnl": null,
+      "result": "breakeven",
+      "user_id": "0db0a105-e7e0-49ae-8ae2-add3085128f8"
+    }
+  ],
+  "user_bans": [],
+  "user_prefs": [],
+  "user_sources": []
+}

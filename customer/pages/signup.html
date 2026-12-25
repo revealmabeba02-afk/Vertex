@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Sign Up — Vertex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/customer/customer.css" />
+</head>
+<body>
+<div class="vx-auth">
+  <div class="vx-auth-card">
+    <div class="vx-auth-logo">
+      <div class="mark">V</div>
+      <h1>Create Account</h1>
+      <p>Start scanning charts with AI</p>
+    </div>
+    <form id="signup-form" class="vx-auth-form">
+      <input type="email" id="email" class="vx-input" placeholder="Email address" required />
+      <input type="password" id="password" class="vx-input" placeholder="Password (min 6 chars)" required minlength="6" />
+      <button type="submit" class="vx-btn vx-btn--gold">Create Account</button>
+      <div id="error" class="vx-error" hidden></div>
+    </form>
+    <div class="vx-auth-links">
+      Already have an account? <a href="/login">Log in</a>
+    </div>
+  </div>
+</div>
+<script>
+  (function() {
+    document.getElementById("signup-form").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      var email = document.getElementById("email").value.trim();
+      var password = document.getElementById("password").value;
+      var errEl = document.getElementById("error");
+      errEl.hidden = true;
+      try {
+        // In production, this calls Supabase auth
+        // For local testing without Supabase, show a message
+        errEl.textContent = "Signup requires Supabase connection. In isolation mode, auth is disabled.";
+        errEl.hidden = false;
+      } catch (err) {
+        errEl.textContent = err.message || "Signup failed.";
+        errEl.hidden = false;
+      }
+    });
+  })();
+</script>
+</body>
+</html>

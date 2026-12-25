@@ -201,8 +201,15 @@ begin
     raise exception 'PUBLIC can execute admin_send_support_reply';
   end if;
 
-  if not has_function_privilege('authenticated', 'public.system_set_ai_reply(uuid, text, text, text)', 'EXECUTE') then
-    raise exception 'authenticated lost the suggestion RPC';
+  -- Hardened state (F-21 dynamic revocation): system_set_ai_reply is only
+  -- callable by service_role/postgres. The server must use the service role
+  -- key for this RPC, not the anon key. Anon and authenticated must NOT
+  -- be able to execute it directly.
+  if has_function_privilege('anon', 'public.system_set_ai_reply(uuid, text, text, text)', 'EXECUTE') then
+    raise exception 'anon can still execute system_set_ai_reply';
+  end if;
+  if has_function_privilege('authenticated', 'public.system_set_ai_reply(uuid, text, text, text)', 'EXECUTE') then
+    raise exception 'authenticated can still execute system_set_ai_reply';
   end if;
   if has_function_privilege('anon', 'public.admin_list_support_messages()', 'EXECUTE') then
     raise exception 'anon can execute admin_list_support_messages';

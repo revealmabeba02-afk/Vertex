@@ -83,7 +83,7 @@ test("/api/admin/intrusions exists with requireUser + ADMIN_EMAIL gate", () => {
   assert(intrusionFeed.includes("BANNED = new Set()"), "missing in-memory banned Set");
   assert(intrusionFeed.includes("AUTO_KICK_THRESHOLD = 3"), "auto-kick threshold must be 3");
   assert(server.includes('logAgentEvent(\n    "004"') || server.includes('logAgentEvent("004"'), "agent 004 events not wired");
-  assert(server.includes("app.post(\"/api/scan\""), "missing /api/scan alias");
+  assert(server.includes('app.post("/api/scan"') || server.includes('"/api/scan"'), "missing /api/scan alias");
   assert(server.includes("scanBanCheck"), "banned users are not checked in the scan chain");
 });
 

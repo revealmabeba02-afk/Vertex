@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Vertex Command — Login</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/command/command.css" />
+</head>
+<body class="cmd-login-body">
+  <div class="cmd-login-card">
+    <div class="cmd-login-logo">
+      <span class="cmd-logo-mark">VC</span>
+      <h1>Vertex Command</h1>
+      <p>Private operations headquarters</p>
+    </div>
+    <form id="pin-form" class="cmd-login-form">
+      <label for="pin">Enter PIN</label>
+      <input type="password" id="pin" name="pin" autocomplete="current-password" required placeholder="••••••••" />
+      <button type="submit" class="cmd-btn cmd-btn--primary">Unlock</button>
+      <div id="login-error" class="cmd-login-error" hidden></div>
+    </form>
+  </div>
+  <script>
+    document.getElementById("pin-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pin = document.getElementById("pin").value;
+      const errEl = document.getElementById("login-error");
+      errEl.hidden = true;
+      try {
+        const r = await fetch("/command/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin })
+        });
+        const data = await r.json();
+        if (r.ok && data.ok) {
+          window.location.href = data.redirect || "/command";
+        } else {
+          errEl.textContent = data.error || "Incorrect PIN.";
+          errEl.hidden = false;
+        }
+      } catch {
+        errEl.textContent = "Connection error.";
+        errEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

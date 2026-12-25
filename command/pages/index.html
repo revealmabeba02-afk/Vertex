@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Command Overview — Vertex Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/command/command.css" />
+</head>
+<body>
+<div class="cmd-layout">
+  <!-- Sidebar -->
+  <nav class="cmd-sidebar" id="sidebar">
+    <div class="cmd-sidebar-logo">
+      <div class="cmd-logo-mark">VC</div>
+      <span>Vertex Command</span>
+    </div>
+    <a class="cmd-nav-item active" href="/command" data-page="index"><span class="cmd-nav-icon">📊</span> Command Overview</a>
+    <a class="cmd-nav-item" href="/command/workforce" data-page="workforce"><span class="cmd-nav-icon">🤖</span> AI Workforce</a>
+    <a class="cmd-nav-item" href="/command/brain" data-page="brain"><span class="cmd-nav-icon">🧠</span> Central Brain</a>
+    <a class="cmd-nav-item" href="/command/tasks" data-page="tasks"><span class="cmd-nav-icon">📋</span> Task Centre</a>
+    <a class="cmd-nav-item" href="/command/finance" data-page="finance"><span class="cmd-nav-icon">💰</span> Finance Guardian</a>
+    <a class="cmd-nav-item" href="/command/growth" data-page="growth"><span class="cmd-nav-icon">📈</span> Growth Intelligence</a>
+    <a class="cmd-nav-item" href="/command/health" data-page="health"><span class="cmd-nav-icon">🏥</span> Product Health</a>
+    <a class="cmd-nav-item" href="/command/security" data-page="security"><span class="cmd-nav-icon">🛡️</span> Security Centre</a>
+    <a class="cmd-nav-item" href="/command/approvals" data-page="approvals"><span class="cmd-nav-icon">✅</span> Approvals</a>
+    <a class="cmd-nav-item" href="/command/audit" data-page="audit"><span class="cmd-nav-icon">📜</span> Audit Trail</a>
+    <a class="cmd-nav-item" href="/command/customers" data-page="customers"><span class="cmd-nav-icon">👥</span> Customers</a>
+    <a class="cmd-nav-item" href="/command/settings" data-page="settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
+  </nav>
+
+  <!-- Main content -->
+  <main class="cmd-main">
+    <div class="cmd-topbar">
+      <h1>Command Overview</h1>
+      <div class="cmd-topbar-status">
+        <span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span>
+        <span id="uptime">—</span>
+      </div>
+    </div>
+
+    <div class="cmd-metrics" id="metrics">
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-scans">—</div>
+        <div class="cmd-metric-label">Scans Today</div>
+      </div>
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-revenue">—</div>
+        <div class="cmd-metric-label">Revenue MTD</div>
+      </div>
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-users">—</div>
+        <div class="cmd-metric-label">Active Users</div>
+      </div>
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-agents">—</div>
+        <div class="cmd-metric-label">Agents Online</div>
+      </div>
+    </div>
+
+    <div class="cmd-card">
+      <div class="cmd-card-title">Recent Alerts</div>
+      <div id="alerts" class="cmd-empty">Loading…</div>
+    </div>
+
+    <div class="cmd-card">
+      <div class="cmd-card-title">Agent Activity</div>
+      <div id="agent-activity" class="cmd-empty">Loading…</div>
+    </div>
+  </main>
+
+  <!-- Mobile bottom nav -->
+  <nav class="cmd-bottom-nav" id="bottom-nav">
+    <a href="/command" class="active"><span>📊</span>Overview</a>
+    <a href="/command/workforce"><span>🤖</span>Workforce</a>
+    <a href="/command/finance"><span>💰</span>Finance</a>
+    <a href="/command/security"><span>🛡️</span>Security</a>
+    <a href="/command/settings"><span>⚙️</span>Settings</a>
+  </nav>
+</div>
+
+<script src="/command/command.js"></script>
+</body>
+</html>

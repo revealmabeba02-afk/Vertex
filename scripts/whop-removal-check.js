@@ -106,6 +106,7 @@ const allowedHistorical = new Set([
   "scripts/final-security-corrections-check.js",
   "scripts/whop-removal-check.js",
   "docs/SANDBOX_SETUP.md",
+  "docs/SUPABASE_RESEARCH.md",
   "scripts/isolation-test.js",
   "server/isolation.js",
   "supabase/admin_user_enrichment.sql",

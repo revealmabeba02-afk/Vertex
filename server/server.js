@@ -694,8 +694,38 @@ const ANTHROPIC_API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 const { generateText, hasProvider, providerStatus, providerUsage, providerRuntime } = require("./aiText");
 const { signScanToken, verifyScanToken, q3RateLimited } = require("./q3Token");
 const { logAgentEvent, getAgentEvents } = require("./agentEvents");
+const { logError, getErrors } = require("./errorFeed");
+const intrusions = require("./intrusions");
 const q4 = require("./q4");
 const SUPPORT_AI_MODEL = (process.env.SUPPORT_AI_MODEL || "claude-haiku-4-5-20251001").trim();
+
+// Surface unexpected crashes and rejected promises in the live error feed and
+// in server logs, instead of letting them disappear into a silent process exit.
+// Phase 1.1: log then shut down safely so a corrupted process is not left
+// running. Render's process manager restarts the service automatically.
+// Guards prevent recursive logging/shutdown loops.
+let _shuttingDown = false;
+process.on("uncaughtException", (err) => {
+  if (_shuttingDown) return;
+  _shuttingDown = true;
+  try {
+    logError("error", "uncaughtException", err && (err.stack || err.message) ? (err.stack || err.message) : err);
+  } catch {
+    console.error("uncaughtException (logError failed):", err);
+  }
+  // Give the log a moment to flush, then exit for restart.
+  setTimeout(() => process.exit(1), 100).unref();
+});
+process.on("unhandledRejection", (reason) => {
+  if (_shuttingDown) return;
+  // Log but do not exit on rejection alone — Node 22's default is to
+  // terminate, but we prefer logging first. Only uncaughtException exits.
+  try {
+    logError("error", "unhandledRejection", reason && (reason.stack || reason.message) ? (reason.stack || reason.message) : reason);
+  } catch {
+    console.error("unhandledRejection (logError failed):", reason);
+  }
+});
 
 // Optional: free-tier Google Gemini key for reading chart screenshots. When it
 // is set, chart-photo scanning keeps working even if the Anthropic balance is
@@ -2015,16 +2045,96 @@ app.use(
   })
 );
 
+// --- Customer Vertex pages (Phase 2 rebuild) ---
+app.use("/customer", express.static(path.join(__dirname, "..", "customer", "public"), {
+  setHeaders: (res) => res.set("Cache-Control", "no-cache")
+}));
+// Serve customer landing page at root
+app.get("/", (req, res, next) => {
+  // Only serve customer landing if not an API or admin request
+  if (req.path.startsWith("/api") || req.path.startsWith("/admin")) return next();
+  res.sendFile(path.join(__dirname, "..", "customer", "pages", "landing.html"));
+});
+for (const page of ["signup", "login", "app", "pay"]) {
+  app.get("/" + page, (req, res) => {
+    res.sendFile(path.join(__dirname, "..", "customer", "pages", page + ".html"));
+  });
+}
+
 // --- Auth gate ---------------------------------------------------------------
 // The browser sends its Supabase access token; Supabase confirms who it
 // belongs to. A forged, expired or signed out token gets a 401, so nobody
 // can spend the FXSynapse key without an account.
+// --- Agent 004 intrusion watch (ported from Phase 1 line) -------------------
+// Real rejected auth / scan attempts are recorded in memory and reported to
+// the agent event buffer. No invented activity, and raw tokens are never saved.
+function clientIp(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const raw = fwd || String(req.ip || (req.socket && req.socket.remoteAddress) || "unknown");
+  return raw.replace(/^::ffff:/, "") || "unknown";
+}
+
+function intrusionUser(req) {
+  if (req.user && req.user.email) return String(req.user.email);
+  if (req.user && req.user.id) return String(req.user.id);
+  if (!/^Bearer\\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
+  return "invalid-token";
+}
+
+function isScanRoute(req) {
+  const p = String(req.path || "");
+  return p === "/api/scan" || p === "/api/analyze-image" || p.startsWith("/api/analyze-image/");
+}
+
+function detectIntrusion(req, reason, action) {
+  const info = intrusions.recordIntrusion({
+    user: intrusionUser(req),
+    ip: clientIp(req),
+    route: String(req.originalUrl || req.path || "/").split("?")[0],
+    reason,
+    action: action || "logged"
+  });
+  logAgentEvent(
+    "004",
+    true,
+    "Intrusion (" + info.entry.action + "): " + reason + " -> " + info.entry.route + " -> " + info.entry.ip + " -> " + info.entry.user
+  );
+  if (info.autoKicked) {
+    logAgentEvent("004", true, "AUTO-KICK: " + info.entry.ip + " after " + info.ipCount + " intrusions");
+  }
+  return info;
+}
+
+function isBannedScanRequest(req) {
+  return intrusions.isBanned({
+    user: req.user && req.user.email,
+    id: req.user && req.user.id,
+    ip: clientIp(req)
+  });
+}
+
+function scanBanCheck(req, res, next) {
+  if (!isAdminRequest(req) && isBannedScanRequest(req)) {
+    logAgentEvent(
+      "004",
+      true,
+      "Blocked kicked user scan attempt: " + intrusionUser(req) + " -> " + clientIp(req) + " -> " + (req.path || "/")
+    );
+    return res.status(403).json({ error: "Access denied." });
+  }
+  next();
+}
+
 async function requireUser(req, res, next) {
   if (!SUPABASE_READY) {
     return res.status(503).json({ error: "Accounts are not set up on this server yet." });
   }
-  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
+  const onAdmin = String(req.path || "").startsWith("/api/admin/");
+  const onScan = isScanRoute(req);
+  const match = /^Bearer\\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) {
+    if (onAdmin) detectIntrusion(req, "admin route hit without auth");
+    else if (onScan) detectIntrusion(req, "scan without auth token");
     return res.status(401).json({ error: "Please log in to scan charts." });
   }
   try {
@@ -2109,6 +2219,7 @@ app.get("/api/health", (req, res) => {
     // Render sets this to the commit it deployed. It turns "is the new version
     // live?" from a guess into a fact.
     commit: (process.env.RENDER_GIT_COMMIT || "").slice(0, 7) || null,
+    nodeVersion: process.version,
     // A low uptime means the process just restarted — useful when a deploy is
     // queued, and when a free instance has been asleep.
     uptimeSec: Math.round(process.uptime())
@@ -5833,7 +5944,7 @@ setInterval(() => {
 // The POST returns 202 + scanId; GET /api/analyze-image/:id returns the result.
 // One scan is charged up front, a failure refunds it, and the job saves history.
 // If no vision key is present the route answers 503 before charging anything.
-app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
+app.post(["/api/analyze-image", "/api/scan"], requireUser, scanBanCheck, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
   if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
     return res.status(503).json({
       error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or try again later.",
@@ -5981,6 +6092,7 @@ app.post("/api/analyze-image", requireUser, scanNetworkHourLimiter, scanNetworkD
     if (job) {
       // The 202 response was already sent; the worker will report the failure.
       console.error("Image job start error:", err.message);
+      logError("error", "scan", err && (err.stack || err.message) ? (err.stack || err.message) : err);
       return;
     }
     releaseImageSlot();

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Growth Intelligence — Vertex Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/command/command.css" />
+</head>
+<body>
+<div class="cmd-layout">
+  <nav class="cmd-sidebar" id="sidebar">
+    <div class="cmd-sidebar-logo"><div class="cmd-logo-mark">VC</div><span>Vertex Command</span></div>
+    <a class="cmd-nav-item" href="/command"><span class="cmd-nav-icon">📊</span> Command Overview</a>
+    <a class="cmd-nav-item" href="/command/workforce"><span class="cmd-nav-icon">🤖</span> AI Workforce</a>
+    <a class="cmd-nav-item" href="/command/brain"><span class="cmd-nav-icon">🧠</span> Central Brain</a>
+    <a class="cmd-nav-item" href="/command/tasks"><span class="cmd-nav-icon">📋</span> Task Centre</a>
+    <a class="cmd-nav-item" href="/command/finance"><span class="cmd-nav-icon">💰</span> Finance Guardian</a>
+    <a class="cmd-nav-item active" href="/command/growth"><span class="cmd-nav-icon">📈</span> Growth Intelligence</a>
+    <a class="cmd-nav-item" href="/command/health"><span class="cmd-nav-icon">🏥</span> Product Health</a>
+    <a class="cmd-nav-item" href="/command/security"><span class="cmd-nav-icon">🛡️</span> Security Centre</a>
+    <a class="cmd-nav-item" href="/command/approvals"><span class="cmd-nav-icon">✅</span> Approvals</a>
+    <a class="cmd-nav-item" href="/command/audit"><span class="cmd-nav-icon">📜</span> Audit Trail</a>
+    <a class="cmd-nav-item" href="/command/customers"><span class="cmd-nav-icon">👥</span> Customers</a>
+    <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
+  </nav>
+  <main class="cmd-main">
+    <div class="cmd-topbar"><h1>Growth Intelligence</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">002 Intel — Latest Brief</div>
+      <div id="brief" class="cmd-empty">Loading…</div>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Growth Agent Feed</div>
+      <div id="growth-feed" class="cmd-empty">Loading…</div>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Market Watcher Feed</div>
+      <div id="watcher-feed" class="cmd-empty">Loading…</div>
+    </div>
+  </main>
+  <nav class="cmd-bottom-nav">
+    <a href="/command"><span>📊</span>Overview</a>
+    <a href="/command/workforce"><span>🤖</span>Workforce</a>
+    <a href="/command/finance"><span>💰</span>Finance</a>
+    <a href="/command/security"><span>🛡️</span>Security</a>
+    <a href="/command/settings"><span>⚙️</span>Settings</a>
+  </nav>
+</div>
+<script>
+  (function() {
+    var token = localStorage.getItem("vx_command_token");
+    function api(path) { var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{headers:h}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    async function load() {
+      try {
+        var brief = await api("/api/admin/briefing");
+        var el = document.getElementById("brief");
+        if (brief && brief.brief) {
+          el.innerHTML = '<div style="white-space:pre-wrap;font-size:13px">' + esc(brief.brief.text || brief.brief) + '</div>';
+        } else {
+          el.innerHTML = '<div class="cmd-empty">No brief available. 002 runs daily at scheduled time.</div>';
+        }
+      } catch (e) {
+        document.getElementById("brief").innerHTML = '<div class="cmd-empty">Could not load brief: ' + esc(e.message) + '</div>';
+      }
+      try {
+        var gf = await api("/api/growth/feed");
+        var el2 = document.getElementById("growth-feed");
+        if (gf && gf.feed) {
+          el2.innerHTML = '<div style="white-space:pre-wrap;font-size:13px">' + esc(JSON.stringify(gf.feed).slice(0,2000)) + '</div>';
+        } else {
+          el2.innerHTML = '<div class="cmd-empty">No growth feed data.</div>';
+        }
+      } catch (e) {
+        document.getElementById("growth-feed").innerHTML = '<div class="cmd-empty">Could not load growth feed: ' + esc(e.message) + '</div>';
+      }
+      try {
+        var wf = await api("/api/watch/feed");
+        var el3 = document.getElementById("watcher-feed");
+        if (wf && wf.alerts) {
+          el3.innerHTML = wf.alerts.length > 0 ? wf.alerts.map(function(a){ return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)"><strong>' + esc(a.symbol) + '</strong> ' + esc(a.title) + ' <span class="cmd-muted">' + esc(a.at) + '</span></div>'; }).join("") : '<div class="cmd-empty">No watcher alerts.</div>';
+        } else {
+          el3.innerHTML = '<div class="cmd-empty">No watcher data.</div>';
+        }
+      } catch (e) {
+        document.getElementById("watcher-feed").innerHTML = '<div class="cmd-empty">Could not load watcher: ' + esc(e.message) + '</div>';
+      }
+    }
+    load(); setInterval(load, 60000);
+  })();
+</script>
+</body>
+</html>

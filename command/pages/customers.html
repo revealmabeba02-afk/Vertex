@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Customers — Vertex Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/command/command.css" />
+</head>
+<body>
+<div class="cmd-layout">
+  <nav class="cmd-sidebar" id="sidebar">
+    <div class="cmd-sidebar-logo"><div class="cmd-logo-mark">VC</div><span>Vertex Command</span></div>
+    <a class="cmd-nav-item" href="/command"><span class="cmd-nav-icon">📊</span> Command Overview</a>
+    <a class="cmd-nav-item" href="/command/workforce"><span class="cmd-nav-icon">🤖</span> AI Workforce</a>
+    <a class="cmd-nav-item" href="/command/brain"><span class="cmd-nav-icon">🧠</span> Central Brain</a>
+    <a class="cmd-nav-item" href="/command/tasks"><span class="cmd-nav-icon">📋</span> Task Centre</a>
+    <a class="cmd-nav-item" href="/command/finance"><span class="cmd-nav-icon">💰</span> Finance Guardian</a>
+    <a class="cmd-nav-item" href="/command/growth"><span class="cmd-nav-icon">📈</span> Growth Intelligence</a>
+    <a class="cmd-nav-item" href="/command/health"><span class="cmd-nav-icon">🏥</span> Product Health</a>
+    <a class="cmd-nav-item" href="/command/security"><span class="cmd-nav-icon">🛡️</span> Security Centre</a>
+    <a class="cmd-nav-item" href="/command/approvals"><span class="cmd-nav-icon">✅</span> Approvals</a>
+    <a class="cmd-nav-item" href="/command/audit"><span class="cmd-nav-icon">📜</span> Audit Trail</a>
+    <a class="cmd-nav-item active" href="/command/customers"><span class="cmd-nav-icon">👥</span> Customers</a>
+    <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
+  </nav>
+  <main class="cmd-main">
+    <div class="cmd-topbar"><h1>Customers</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">User List</div>
+      <div id="customers" class="cmd-empty">Loading…</div>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Broker Accounts</div>
+      <div id="brokers" class="cmd-empty">Loading…</div>
+    </div>
+  </main>
+  <nav class="cmd-bottom-nav">
+    <a href="/command"><span>📊</span>Overview</a>
+    <a href="/command/workforce"><span>🤖</span>Workforce</a>
+    <a href="/command/finance"><span>💰</span>Finance</a>
+    <a href="/command/security"><span>🛡️</span>Security</a>
+    <a href="/command/settings"><span>⚙️</span>Settings</a>
+  </nav>
+</div>
+<script>
+  (function() {
+    var token = localStorage.getItem("vx_command_token");
+    function api(path) { var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{headers:h}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    async function load() {
+      try {
+        var data = await api("/api/admin/users");
+        var el = document.getElementById("customers");
+        if (data && data.users && data.users.length > 0) {
+          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>Email</th><th>Balance</th><th>Scans</th><th>Banned</th></tr></thead><tbody>' +
+            data.users.map(function(u) {
+              return '<tr><td class="cmd-mono">' + esc(String(u.id).slice(0,8)) + '</td><td>' + esc(u.email) + '</td><td class="cmd-mono">' + (u.balance||0) + '</td><td>' + (u.scans||0) + '</td><td>' + (u.banned ? "Yes" : "No") + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          el.innerHTML = '<div class="cmd-empty">No customers found.</div>';
+        }
+      } catch (e) {
+        document.getElementById("customers").innerHTML = '<div class="cmd-empty">Could not load customers: ' + esc(e.message) + '</div>';
+      }
+      try {
+        var bdata = await api("/api/admin/broker-accounts");
+        var bel = document.getElementById("brokers");
+        if (bdata && bdata.accounts && bdata.accounts.length > 0) {
+          bel.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>User</th><th>Platform</th><th>Login</th><th>Status</th></tr></thead><tbody>' +
+            bdata.accounts.map(function(b) {
+              return '<tr><td class="cmd-mono">' + esc(String(b.user_id).slice(0,8)) + '</td><td>' + esc(b.platform) + '</td><td class="cmd-mono">' + esc(b.login) + '</td><td>' + esc(b.status) + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          bel.innerHTML = '<div class="cmd-empty">No broker accounts.</div>';
+        }
+      } catch (e) {
+        document.getElementById("brokers").innerHTML = '<div class="cmd-empty">Could not load broker accounts: ' + esc(e.message) + '</div>';
+      }
+    }
+    load(); setInterval(load, 30000);
+  })();
+</script>
+</body>
+</html>

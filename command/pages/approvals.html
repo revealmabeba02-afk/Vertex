@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Approvals — Vertex Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/command/command.css" />
+</head>
+<body>
+<div class="cmd-layout">
+  <nav class="cmd-sidebar" id="sidebar">
+    <div class="cmd-sidebar-logo"><div class="cmd-logo-mark">VC</div><span>Vertex Command</span></div>
+    <a class="cmd-nav-item" href="/command"><span class="cmd-nav-icon">📊</span> Command Overview</a>
+    <a class="cmd-nav-item" href="/command/workforce"><span class="cmd-nav-icon">🤖</span> AI Workforce</a>
+    <a class="cmd-nav-item" href="/command/brain"><span class="cmd-nav-icon">🧠</span> Central Brain</a>
+    <a class="cmd-nav-item" href="/command/tasks"><span class="cmd-nav-icon">📋</span> Task Centre</a>
+    <a class="cmd-nav-item" href="/command/finance"><span class="cmd-nav-icon">💰</span> Finance Guardian</a>
+    <a class="cmd-nav-item" href="/command/growth"><span class="cmd-nav-icon">📈</span> Growth Intelligence</a>
+    <a class="cmd-nav-item" href="/command/health"><span class="cmd-nav-icon">🏥</span> Product Health</a>
+    <a class="cmd-nav-item" href="/command/security"><span class="cmd-nav-icon">🛡️</span> Security Centre</a>
+    <a class="cmd-nav-item active" href="/command/approvals"><span class="cmd-nav-icon">✅</span> Approvals</a>
+    <a class="cmd-nav-item" href="/command/audit"><span class="cmd-nav-icon">📜</span> Audit Trail</a>
+    <a class="cmd-nav-item" href="/command/customers"><span class="cmd-nav-icon">👥</span> Customers</a>
+    <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
+  </nav>
+  <main class="cmd-main">
+    <div class="cmd-topbar"><h1>Approvals</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--yellow"></span> Pending actions</span></div></div>
+    <div class="cmd-alert cmd-alert--warning">All write actions require PIN re-verification. Finance Guardian is read-only; actions here are owner-approved.</div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Pending Orders</div>
+      <div id="pending-orders" class="cmd-empty">Loading…</div>
+    </div>
+  </main>
+  <nav class="cmd-bottom-nav">
+    <a href="/command"><span>📊</span>Overview</a>
+    <a href="/command/workforce"><span>🤖</span>Workforce</a>
+    <a href="/command/finance"><span>💰</span>Finance</a>
+    <a href="/command/security"><span>🛡️</span>Security</a>
+    <a href="/command/settings"><span>⚙️</span>Settings</a>
+  </nav>
+</div>
+<script>
+  (function() {
+    var token = localStorage.getItem("vx_command_token");
+    function api(path, opts) { opts = opts || {}; var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    async function load() {
+      try {
+        var orders = await api("/api/admin/orders");
+        var pending = (orders && orders.orders) ? orders.orders.filter(function(o){ return o.status === "pending"; }) : [];
+        var el = document.getElementById("pending-orders");
+        if (pending.length > 0) {
+          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>User</th><th>Bundle</th><th>Amount</th><th>Created</th><th>Action</th></tr></thead><tbody>' +
+            pending.map(function(o) {
+              return '<tr><td class="cmd-mono">' + esc(String(o.id).slice(0,8)) + '</td><td class="cmd-mono">' + esc(String(o.user_id).slice(0,8)) + '</td><td>' + esc(o.bundle) + '</td><td>$' + (o.amount_usd||0).toFixed(2) + '</td><td class="cmd-mono">' + esc(o.created_at ? new Date(o.created_at).toLocaleDateString() : "") + '</td><td><button class="cmd-btn cmd-btn--primary" onclick="markPaid(\'' + esc(o.id) + '\')">Mark Paid</button></td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          el.innerHTML = '<div class="cmd-empty">No pending orders.</div>';
+        }
+      } catch (e) {
+        document.getElementById("pending-orders").innerHTML = '<div class="cmd-empty">Could not load: ' + esc(e.message) + '</div>';
+      }
+    }
+    window.markPaid = async function(id) {
+      var pin = prompt("Enter PIN to confirm mark-paid:");
+      if (!pin) return;
+      try {
+        await api("/api/admin/orders/" + id + "/mark-paid", { method: "POST", body: { pin: pin } });
+        alert("Order marked as paid.");
+        load();
+      } catch (e) {
+        alert("Failed: " + e.message);
+      }
+    };
+    load(); setInterval(load, 30000);
+  })();
+</script>
+</body>
+</html>

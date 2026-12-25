@@ -217,7 +217,8 @@ async function callGroq({ system, messages, maxTokens, temperature, timeoutMs })
 }
 
 function hasProvider() {
-  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || GROQ_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY || q4.readyCount());
+  const modelProvider = require("./modelProvider");
+  return !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || GROQ_API_KEY || ANTHROPIC_API_KEY || NOTRACK_API_KEY || modelProvider.hasOllama() || q4.readyCount());
 }
 
 // Booleans only — never the key. Used by /brain and /api/admin/truth so the
@@ -227,6 +228,7 @@ function providerStatus() {
     gemini: Boolean(GEMINI_API_KEY),
     groq: Boolean(GROQ_API_KEY),
     anthropic: Boolean(ANTHROPIC_API_KEY),
+    ollama: require("./modelProvider").hasOllama(),
     notrack: Boolean(NOTRACK_API_KEY),
     opencodeGo: Boolean(OPENCODE_GO_API_KEY)
   };
@@ -378,6 +380,7 @@ const PROVIDER_USAGE = {
   groq: { attempts: 0, ok: 0, fail: 0, statuses: {} },
   gemini: { attempts: 0, ok: 0, fail: 0, statuses: {} },
   anthropic: { attempts: 0, ok: 0, fail: 0, statuses: {} },
+  ollama: { attempts: 0, ok: 0, fail: 0, statuses: {} },
   notrack: { attempts: 0, ok: 0, fail: 0, statuses: {} }
 };
 
@@ -528,6 +531,20 @@ async function generateText(opts = {}) {
     } catch (err) {
       trackProvider("anthropic", false, err);
       attempts.push("anthropic: " + err.message);
+    }
+  }
+  // Ollama — local free AI (Qwen3). Only tried if OLLAMA_ENABLED=true.
+  // Sits before NoTrack so a local model is preferred over the remote swarm.
+  const modelProvider = require("./modelProvider");
+  if (modelProvider.hasOllama()) {
+    try {
+      const text = await modelProvider.callOllama(settings);
+      trackProvider("ollama", true);
+      lastGoodProvider = "ollama";
+      return { text, provider: "ollama" };
+    } catch (err) {
+      trackProvider("ollama", false, err);
+      attempts.push("ollama: " + err.message);
     }
   }
   if (NOTRACK_API_KEY) {

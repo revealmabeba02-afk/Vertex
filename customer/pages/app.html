@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Vertex — Scan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/customer/customer.css" />
+</head>
+<body>
+<div class="vx-header">
+  <div class="vx-header-logo"><div class="mark">V</div> Vertex</div>
+  <div class="vx-credit-badge" id="credit-badge">— credits</div>
+</div>
+
+<div class="vx-page">
+  <div class="vx-container">
+    <!-- Upload area -->
+    <div class="vx-upload" id="upload-area" onclick="document.getElementById('file-input').click()">
+      <div style="font-size:32px;margin-bottom:8px">📊</div>
+      <div style="font-weight:600;margin-bottom:4px">Drop a chart screenshot here</div>
+      <div style="font-size:13px;color:var(--vx-text-muted)">PNG, JPG, WEBP — max 7MB</div>
+      <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" hidden />
+    </div>
+
+    <div id="preview" style="display:none;margin-top:12px;text-align:center">
+      <img id="preview-img" style="max-width:100%;max-height:300px;border-radius:var(--vx-radius);border:1px solid var(--vx-border)" />
+      <button class="vx-btn vx-btn--outline" style="margin-top:8px" onclick="clearImage()">Remove</button>
+    </div>
+
+    <!-- Timeframe chips -->
+    <div class="vx-chips" id="timeframe-chips">
+      <button class="vx-chip" data-tf="M1">M1</button>
+      <button class="vx-chip" data-tf="M5">M5</button>
+      <button class="vx-chip" data-tf="M15">M15</button>
+      <button class="vx-chip" data-tf="M30">M30</button>
+      <button class="vx-chip" data-tf="H1">H1</button>
+      <button class="vx-chip" data-tf="H4">H4</button>
+      <button class="vx-chip" data-tf="D1">D1</button>
+      <button class="vx-chip" data-tf="W1">W1</button>
+    </div>
+
+    <!-- Scan button -->
+    <button class="vx-btn vx-btn--gold" id="scan-btn" disabled onclick="startScan()">Scan Chart</button>
+
+    <!-- Result area -->
+    <div id="result" style="display:none" class="vx-result">
+      <div class="vx-result-signal" id="result-signal">—</div>
+      <div id="result-details"></div>
+    </div>
+
+    <!-- Error area -->
+    <div id="error" class="vx-error" style="margin-top:12px" hidden></div>
+  </div>
+</div>
+
+<!-- Bottom nav -->
+<nav class="vx-bottom-nav">
+  <a href="/app" class="active"><span>📊</span>Scan</a>
+  <a href="/history"><span>📋</span>History</a>
+  <a href="/credits"><span>💰</span>Credits</a>
+  <a href="/news"><span>📰</span>News</a>
+  <a href="/settings"><span>⚙️</span>Settings</a>
+</nav>
+
+<script>
+  (function() {
+    var selectedTf = null;
+    var selectedFile = null;
+
+    // Timeframe selection
+    document.querySelectorAll(".vx-chip").forEach(function(chip) {
+      chip.addEventListener("click", function() {
+        document.querySelectorAll(".vx-chip").forEach(function(c) { c.classList.remove("active"); });
+        chip.classList.add("active");
+        selectedTf = chip.dataset.tf;
+        updateScanBtn();
+      });
+    });
+
+    // File input
+    document.getElementById("file-input").addEventListener("change", function(e) {
+      var file = e.target.files[0];
+      if (file) {
+        selectedFile = file;
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          document.getElementById("preview-img").src = ev.target.result;
+          document.getElementById("preview").style.display = "block";
+          document.getElementById("upload-area").style.display = "none";
+        };
+        reader.readAsDataURL(file);
+        updateScanBtn();
+      }
+    });
+
+    // Drag and drop
+    var uploadArea = document.getElementById("upload-area");
+    uploadArea.addEventListener("dragover", function(e) { e.preventDefault(); uploadArea.classList.add("dragover"); });
+    uploadArea.addEventListener("dragleave", function() { uploadArea.classList.remove("dragover"); });
+    uploadArea.addEventListener("drop", function(e) {
+      e.preventDefault();
+      uploadArea.classList.remove("dragover");
+      var file = e.dataTransfer.files[0];
+      if (file) {
+        document.getElementById("file-input").files = e.dataTransfer.files;
+        document.getElementById("file-input").dispatchEvent(new Event("change"));
+      }
+    });
+
+    function updateScanBtn() {
+      var btn = document.getElementById("scan-btn");
+      btn.disabled = !(selectedFile && selectedTf);
+    }
+
+    window.clearImage = function() {
+      selectedFile = null;
+      document.getElementById("file-input").value = "";
+      document.getElementById("preview").style.display = "none";
+      document.getElementById("upload-area").style.display = "block";
+      document.getElementById("result").style.display = "none";
+      updateScanBtn();
+    };
+
+    window.startScan = function() {
+      if (!selectedFile || !selectedTf) return;
+      var errEl = document.getElementById("error");
+      errEl.hidden = true;
+      errEl.textContent = "Scanning requires a backend connection. In isolation mode, scanning is disabled.";
+      errEl.hidden = false;
+    };
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>AI Workforce — Vertex Command</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/command/command.css" />
+</head>
+<body>
+<div class="cmd-layout">
+  <nav class="cmd-sidebar" id="sidebar">
+    <div class="cmd-sidebar-logo"><div class="cmd-logo-mark">VC</div><span>Vertex Command</span></div>
+    <a class="cmd-nav-item" href="/command"><span class="cmd-nav-icon">📊</span> Command Overview</a>
+    <a class="cmd-nav-item active" href="/command/workforce"><span class="cmd-nav-icon">🤖</span> AI Workforce</a>
+    <a class="cmd-nav-item" href="/command/brain"><span class="cmd-nav-icon">🧠</span> Central Brain</a>
+    <a class="cmd-nav-item" href="/command/tasks"><span class="cmd-nav-icon">📋</span> Task Centre</a>
+    <a class="cmd-nav-item" href="/command/finance"><span class="cmd-nav-icon">💰</span> Finance Guardian</a>
+    <a class="cmd-nav-item" href="/command/growth"><span class="cmd-nav-icon">📈</span> Growth Intelligence</a>
+    <a class="cmd-nav-item" href="/command/health"><span class="cmd-nav-icon">🏥</span> Product Health</a>
+    <a class="cmd-nav-item" href="/command/security"><span class="cmd-nav-icon">🛡️</span> Security Centre</a>
+    <a class="cmd-nav-item" href="/command/approvals"><span class="cmd-nav-icon">✅</span> Approvals</a>
+    <a class="cmd-nav-item" href="/command/audit"><span class="cmd-nav-icon">📜</span> Audit Trail</a>
+    <a class="cmd-nav-item" href="/command/customers"><span class="cmd-nav-icon">👥</span> Customers</a>
+    <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
+  </nav>
+  <main class="cmd-main">
+    <div class="cmd-topbar">
+      <h1>AI Workforce</h1>
+      <div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div>
+    </div>
+    <div class="cmd-alert cmd-alert--info">Agent status reflects measured execution from the event buffer. "No activity yet" means no events have been recorded since the last process start.</div>
+    <div class="cmd-agent-grid" id="agent-grid">
+      <div class="cmd-empty">Loading agents…</div>
+    </div>
+    <div class="cmd-card cmd-mt-16">
+      <div class="cmd-card-title">Recent Agent Events</div>
+      <div id="agent-events" class="cmd-empty">Loading…</div>
+    </div>
+    <div class="cmd-card cmd-mt-16">
+      <div class="cmd-card-title">Agent Engine Status</div>
+      <div id="engine-status" class="cmd-empty">Loading…</div>
+    </div>
+    <div class="cmd-card cmd-mt-16">
+      <div class="cmd-card-title">Task Queue</div>
+      <div id="task-queue" class="cmd-empty">Loading…</div>
+    </div>
+    <div class="cmd-card cmd-mt-16">
+      <div class="cmd-card-title">Audit Trail (Engine)</div>
+      <div id="engine-audit" class="cmd-empty">Loading…</div>
+    </div>
+  </main>
+  <nav class="cmd-bottom-nav">
+    <a href="/command"><span>📊</span>Overview</a>
+    <a href="/command/workforce" class="active"><span>🤖</span>Workforce</a>
+    <a href="/command/finance"><span>💰</span>Finance</a>
+    <a href="/command/security"><span>🛡️</span>Security</a>
+    <a href="/command/settings"><span>⚙️</span>Settings</a>
+  </nav>
+</div>
+<script>
+  (function() {
+    var token = localStorage.getItem("vx_command_token");
+    function api(path) {
+      var h = { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" };
+      if (token) h["Authorization"] = "Bearer " + token;
+      return fetch(path, { headers: h }).then(function(r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    }
+    function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+    async function load() {
+      try {
+        var jobs = await api("/api/admin/agent-jobs");
+        var grid = document.getElementById("agent-grid");
+        if (jobs && jobs.jobs) {
+          grid.innerHTML = jobs.jobs.map(function(j) {
+            var statusColor = j.status === "running" ? "green" : j.status === "done" ? "green" : "yellow";
+            var avatarClass = "cmd-agent-avatar--" + (j.agent === "001" ? "001" : j.agent === "002" ? "002" : j.agent === "003" ? "003" : "004");
+            return '<div class="cmd-agent-card">' +
+              '<div class="cmd-agent-header">' +
+                '<div class="cmd-agent-avatar ' + avatarClass + '">' + esc(j.agent) + '</div>' +
+                '<div><div class="cmd-agent-name">' + esc(j.name) + '</div><div class="cmd-agent-role">' + esc(j.role) + '</div></div>' +
+              '</div>' +
+              '<div class="cmd-agent-status"><span class="cmd-status-dot cmd-status-dot--' + statusColor + '"></span> ' + esc(j.status) + '</div>' +
+              '<div class="cmd-agent-detail">Last: ' + (j.lastMeasuredAt ? new Date(j.lastMeasuredAt).toLocaleString() : "Never") + '</div>' +
+              '<div class="cmd-agent-detail">Result: ' + esc(j.lastResult) + '</div>' +
+              '<div class="cmd-agent-detail">Duration: ' + (j.durationMs ? j.durationMs + "ms" : "not measured") + '</div>' +
+              '<div class="cmd-agent-detail">Measured: ' + (j.hasMeasuredActivity ? "Yes" : "No (declared only)") + '</div>' +
+              '<div class="cmd-agent-detail">Next: ' + esc(j.nextRun) + '</div>' +
+            '</div>';
+          }).join("");
+        }
+      } catch (e) {
+        document.getElementById("agent-grid").innerHTML = '<div class="cmd-empty">Could not load agents: ' + esc(e.message) + '</div>';
+      }
+
+      try {
+        var estatus = await api("/api/admin/engine/status");
+        var estEl = document.getElementById("engine-status");
+        if (estatus && estatus.engine) {
+          var e = estatus.engine;
+          estEl.innerHTML = '<div style="padding:6px 0"><strong>Shared Memory:</strong> ' + e.sharedMemory + ' entries</div>' +
+            '<div style="padding:6px 0"><strong>Task Queue:</strong> ' + e.taskQueue + ' pending</div>' +
+            '<div style="padding:6px 0"><strong>Task History:</strong> ' + e.taskHistory + ' completed/failed</div>' +
+            '<div style="padding:6px 0"><strong>Audit Log:</strong> ' + e.auditLog + ' entries</div>' +
+            '<div style="padding:6px 0"><strong>Agent Memory:</strong> ' + e.agentMemory + ' agents with memory</div>';
+        }
+      } catch (e) {
+        var estEl2 = document.getElementById("engine-status");
+        if (estEl2) estEl2.innerHTML = '<div class="cmd-empty">Engine not available: ' + esc(e.message) + '</div>';
+      }
+
+      try {
+        var tasks = await api("/api/admin/engine/tasks");
+        var tqEl = document.getElementById("task-queue");
+        if (tasks && tasks.history && tasks.history.length > 0) {
+          tqEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Agent</th><th>Status</th><th>Task</th></tr></thead><tbody>' +
+            tasks.history.slice(0,10).map(function(t) {
+              return '<tr><td class="cmd-mono">' + esc(t.completedAt ? new Date(t.completedAt).toLocaleTimeString() : t.createdAt ? new Date(t.createdAt).toLocaleTimeString() : "") + '</td><td>' + esc(t.assignedTo||t.createdBy) + '</td><td>' + esc(t.status) + '</td><td>' + esc(t.title) + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else if (tasks && tasks.queue && tasks.queue.length > 0) {
+          tqEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Agent</th><th>Status</th><th>Task</th></tr></thead><tbody>' +
+            tasks.queue.map(function(t) {
+              return '<tr><td class="cmd-mono">' + esc(t.createdAt ? new Date(t.createdAt).toLocaleTimeString() : "") + '</td><td>' + esc(t.assignedTo||t.createdBy) + '</td><td>' + esc(t.status) + '</td><td>' + esc(t.title) + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          tqEl.innerHTML = '<div class="cmd-empty">No tasks recorded yet.</div>';
+        }
+      } catch (e) {
+        var tqEl2 = document.getElementById("task-queue");
+        if (tqEl2) tqEl2.innerHTML = '<div class="cmd-empty">Could not load tasks: ' + esc(e.message) + '</div>';
+      }
+
+      try {
+        var audit = await api("/api/admin/engine/audit");
+        var auEl = document.getElementById("engine-audit");
+        if (audit && audit.audit && audit.audit.length > 0) {
+          auEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Detail</th></tr></thead><tbody>' +
+            audit.audit.slice(0,10).map(function(a) {
+              return '<tr><td class="cmd-mono">' + esc(a.at ? new Date(a.at).toLocaleTimeString() : "") + '</td><td>' + esc(a.action) + '</td><td>' + esc(a.actor) + '</td><td>' + esc(a.detail) + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          auEl.innerHTML = '<div class="cmd-empty">No audit entries yet.</div>';
+        }
+      } catch (e) {
+        var auEl2 = document.getElementById("engine-audit");
+        if (auEl2) auEl2.innerHTML = '<div class="cmd-empty">Could not load audit: ' + esc(e.message) + '</div>';
+      }
+
+      try {
+        var events = await api("/api/admin/agent-events");
+        var evEl = document.getElementById("agent-events");
+        if (events && events.events && events.events.length > 0) {
+          evEl.innerHTML = events.events.slice(0, 20).map(function(e) {
+            return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)">' +
+              '<span class="cmd-mono">' + esc(e.at ? new Date(e.at).toLocaleTimeString() : "") + '</span> ' +
+              '<strong>' + esc(e.agent) + '</strong> ' +
+              (e.ok ? '<span style="color:var(--cmd-success)">✓</span>' : '<span style="color:var(--cmd-danger)">✗</span>') + ' ' +
+              esc(e.text) +
+              (e.ms ? ' <span class="cmd-muted">(' + e.ms + 'ms)</span>' : '') +
+            '</div>';
+          }).join("");
+        } else {
+          evEl.innerHTML = '<div class="cmd-empty">No agent events recorded yet.</div>';
+        }
+      } catch (e) {
+        document.getElementById("agent-events").innerHTML = '<div class="cmd-empty">Could not load events: ' + esc(e.message) + '</div>';
+      }
+    }
+
+    load();
+    setInterval(load, 30000);
+  })();
+</script>
+</body>
+</html>

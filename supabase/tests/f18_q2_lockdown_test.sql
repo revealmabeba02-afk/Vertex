@@ -56,8 +56,11 @@ begin
     raise exception 'support_messages RLS policy is missing';
   end if;
 
-  if not has_function_privilege('anon', 'public.system_set_ai_reply(uuid, text, text, text)', 'EXECUTE') then
-    raise exception 'server role cannot execute system_set_ai_reply';
+  -- Hardened state (F-19/F-21): system_set_ai_reply is only callable by
+  -- service_role/postgres. Anon and authenticated must NOT execute it.
+  -- (This test is HISTORICAL ONLY; see f19_security_corrections_test.sql.)
+  if has_function_privilege('anon', 'public.system_set_ai_reply(uuid, text, text, text)', 'EXECUTE') then
+    raise exception 'anon can still execute system_set_ai_reply (should be revoked)';
   end if;
 
   if pg_get_functiondef('public.system_set_ai_reply(uuid, text, text, text)'::regprocedure)
