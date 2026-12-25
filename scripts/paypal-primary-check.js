@@ -17,6 +17,7 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
 const server = read("server/server.js");
 const appHtml = read("pages/app.html");
 const appJs = read("public/app.js");
+const appCss = read("public/style.css");
 const payPage = read("customer/pages/pay.html");
 const supportBrain = read("server/supportBrain.js");
 const privacy = read("pages/privacy.html");
@@ -68,6 +69,21 @@ test("credits tab offers only PayPal", () => {
   assert(!appHtml.includes("custom-amount-card"), "retired custom amount card must be removed");
   assert(!appHtml.includes("Bank payments are checked"), "old bank disclaimer must be gone");
   assert(appHtml.includes("PayPal is the only payment method"), "disclaimer must say PayPal only");
+});
+
+test("dashboard has always-visible Buy credits buttons", () => {
+  assert(appHtml.includes('id="credit-cta-mobile"'), "mobile top bar Buy credits button required");
+  assert(appHtml.includes('id="credit-cta-sidebar"'), "desktop sidebar Buy credits button required");
+  assert(appHtml.includes('id="credit-cta-scan"'), "scan panel Buy credits button required");
+  assert(appHtml.includes('class="btn btn--primary mobile-topbar__cta credit-cta"'), "mobile CTA must be a primary button");
+  assert(appHtml.includes('class="btn btn--primary credit-cta credit-cta--sidebar"'), "sidebar CTA must be a primary button");
+  assert(appCss.includes(".credit-cta--sidebar"), "sidebar CTA CSS required");
+  assert(appCss.includes(".mobile-topbar__actions"), "mobile top bar actions CSS required");
+  assert(appCss.includes(".credit-cta[hidden]"), "owner hiding CSS required");
+  assert(appJs.includes("function refreshCreditCtas"), "CTA state sync helper required");
+  assert(appJs.includes("refreshCreditCtas(currentBalance, freeRemaining, unlimited);"), "refreshBalance must sync CTAs");
+  assert(appJs.includes("refreshCreditCtas(0, 0, false);"), "paywall must update CTA wording");
+  assert(appCss.includes(".scan-credit-cta"), "scan panel CTA CSS required");
 });
 
 test("app.js only wires PayPal checkout", () => {
@@ -183,6 +199,9 @@ test("support answers and legal pages describe PayPal as the only method", () =>
     test("runtime /app serves the PayPal-only credits tab", () => {
       assert(appHtmlServed.includes("Pay $4.99 with PayPal"), "PayPal buy button served");
       assert(!appHtmlServed.includes("bank-panel"), "bank panel not served");
+      assert(appHtmlServed.includes('id="credit-cta-mobile"'), "mobile Buy credits CTA served");
+      assert(appHtmlServed.includes('id="credit-cta-sidebar"'), "sidebar Buy credits CTA served");
+      assert(appHtmlServed.includes('id="credit-cta-scan"'), "scan panel Buy credits CTA served");
     });
   } catch (err) {
     failed += 1;

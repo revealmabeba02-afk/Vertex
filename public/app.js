@@ -679,7 +679,7 @@
     if (e.key === "Escape") closeMobileNav();
   });
   // Tapping any nav link in the drawer should close it behind you.
-  document.querySelectorAll(".navpill[data-view]").forEach((tab) => {
+  document.querySelectorAll(".navpill[data-view], .credit-cta").forEach((tab) => {
     tab.addEventListener("click", () => { if (isMobileViewport()) closeMobileNav(); });
   });
   // Resizing past the breakpoint (e.g. rotating to a tablet landscape)
@@ -4227,6 +4227,17 @@
     }
   }
 
+  // Keep every visible Buy credits call-to-action in sync with the account
+  // state: hidden for owner accounts, urgent wording when the user is out.
+  function refreshCreditCtas(balance, freeRemaining, unlimited) {
+    document.querySelectorAll(".credit-cta").forEach((el) => {
+      el.hidden = Boolean(unlimited);
+      if (unlimited) return;
+      const label = el.querySelector(".credit-cta__label");
+      if (label) label.textContent = balance === 0 && freeRemaining === 0 ? "Buy credits now" : "Buy credits";
+    });
+  }
+
   async function refreshBalance() {
     try {
       const session = await Auth.getSession();
@@ -4258,6 +4269,7 @@
       if (lowBalanceNudge) {
         lowBalanceNudge.hidden = unlimited || !(currentBalance === 0 && freeRemaining === 0);
       }
+      refreshCreditCtas(currentBalance, freeRemaining, unlimited);
     } catch {
       // Best-effort — leave whatever was last shown.
     }
@@ -4269,6 +4281,7 @@
     const limitText = document.getElementById("scan-limit-text");
     if (limitText) limitText.textContent = "No scans left";
     setCreditPill(0, 0, false);
+    refreshCreditCtas(0, 0, false);
     el.hidden = false;
     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }

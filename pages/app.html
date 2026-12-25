@@ -85,9 +85,12 @@
           </g>
         </svg>
   </span>
-  <button type="button" id="mobile-nav-btn" class="mobile-nav-btn" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-  </button>
+  <div class="mobile-topbar__actions">
+    <a href="#credits" class="btn btn--primary mobile-topbar__cta credit-cta" id="credit-cta-mobile" data-view="credits"><span class="credit-cta__label">Buy credits</span></a>
+    <button type="button" id="mobile-nav-btn" class="mobile-nav-btn" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    </button>
+  </div>
 </div>
 
 <!-- Dims the page behind the slide-out drawer on mobile; click closes it. -->
@@ -161,6 +164,7 @@
   </nav>
 
   <div class="sidebar__foot">
+    <a href="#credits" class="btn btn--primary credit-cta credit-cta--sidebar" id="credit-cta-sidebar" data-view="credits"><span class="credit-cta__label">Buy credits</span></a>
     <a href="#credits" data-view="credits" class="credit-pill" id="credit-pill">
       <span class="credit-pill__dot" aria-hidden="true"></span>
       <span id="credit-pill-text">— credits</span>
@@ -263,7 +267,8 @@
       </button>
 
       <p id="form-error" class="form-error" role="alert" hidden></p>
-      <p class="scan-credit-line"><span id="scan-limit-text">2 free scans daily</span> &middot; 1 scan per read. <a href="#credits" data-view="credits">Buy credits</a></p>
+      <p class="scan-credit-line"><span id="scan-limit-text">2 free scans daily</span> &middot; 1 scan per read.</p>
+      <a href="#credits" class="btn btn--primary scan-credit-cta credit-cta" id="credit-cta-scan" data-view="credits"><span class="credit-cta__label">Buy credits</span></a>
       <div id="low-balance-nudge" class="scan-paywall" hidden role="dialog" aria-modal="true" aria-labelledby="scan-paywall-title">
         <div class="scan-paywall__card">
           <div class="scan-paywall__copy">

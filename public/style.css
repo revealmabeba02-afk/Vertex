@@ -3297,6 +3297,7 @@ html.lightbox-open body { overflow: hidden; }
     border-bottom: 1px solid var(--border-soft);
   }
   .mobile-topbar__mark { display: flex; align-items: center; }
+  .mobile-topbar__cta { min-height: 44px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
   .mobile-nav-btn {
     display: grid;
     place-items: center;
@@ -3373,6 +3374,15 @@ html.lightbox-open body { overflow: hidden; }
   .bottom-tabbar__item svg { width: 20px; height: 20px; }
   .bottom-tabbar__item.is-active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 }
+
+/* Prominent Buy credits buttons: always visible on the customer dashboard
+   (mobile top bar, desktop sidebar, and under the scan button) so users do
+   not have to hunt for the Credits tab. */
+.credit-cta[hidden] { display: none !important; }
+.credit-cta--sidebar { width: 100%; min-height: 44px; }
+.scan-credit-cta { display: flex; width: fit-content; min-width: 180px; margin: 10px auto 0; min-height: 44px; }
+.mobile-topbar__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.mobile-topbar__cta { min-height: 40px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
 
 /* Credits pill in the sidebar footer. */
 .credit-pill {
