@@ -4183,6 +4183,13 @@
   const freeScansValue = document.getElementById("free-scans-value");
   const creditsStatus = document.getElementById("credits-status");
   const bundleGrid = document.getElementById("bundle-grid");
+  const creditMeter = document.getElementById("credit-meter");
+  const creditMeterFree = document.getElementById("credit-meter-free");
+  const creditMeterBalance = document.getElementById("credit-meter-balance");
+  const creditMeterFill = document.getElementById("credit-meter-fill");
+  const creditMeterTrack = document.getElementById("credit-meter-track");
+  const creditMeterNote = document.getElementById("credit-meter-note");
+  const mobileCreditChipText = document.getElementById("mobile-credit-chip-text");
 
   const PAYPAL_HANDLE = (window.APP_CONFIG && window.APP_CONFIG.paypalHandle) || "";
   const PAYPAL_CHECKOUT = (window.APP_CONFIG && window.APP_CONFIG.paypalCheckout) || {};
@@ -4238,6 +4245,49 @@
     });
   }
 
+  // Visible credit bar + count on the dashboard, plus the compact mobile
+  // top-bar chip. Always rendered from the real /api/credits/balance values.
+  function refreshCreditMeter(balance, freeRemaining, unlimited) {
+    if (mobileCreditChipText) {
+      if (unlimited) mobileCreditChipText.textContent = "Owner";
+      else if (balance === 0 && freeRemaining === 0) mobileCreditChipText.textContent = "0 left";
+      else if (typeof freeRemaining === "number" && freeRemaining > 0) mobileCreditChipText.textContent = `${freeRemaining} free`;
+      else if (typeof balance === "number") mobileCreditChipText.textContent = `${balance} credit${balance === 1 ? "" : "s"}`;
+      else mobileCreditChipText.textContent = "—";
+    }
+    if (!creditMeter) return;
+    if (unlimited) {
+      if (creditMeterFree) creditMeterFree.textContent = "Unlimited";
+      if (creditMeterBalance) creditMeterBalance.textContent = "Unlimited";
+      if (creditMeterFill) creditMeterFill.style.width = "100%";
+      if (creditMeterTrack) creditMeterTrack.setAttribute("aria-valuenow", "2");
+      if (creditMeterNote) creditMeterNote.textContent = "Owner account — unlimited scans.";
+      creditMeter.classList.remove("is-empty");
+      return;
+    }
+    const knownFree = typeof freeRemaining === "number";
+    const knownBalance = typeof balance === "number";
+    if (creditMeterFree) creditMeterFree.textContent = knownFree ? `${freeRemaining} / 2` : "—";
+    if (creditMeterBalance) creditMeterBalance.textContent = knownBalance ? String(balance) : "—";
+    const pct = knownFree ? Math.max(0, Math.min(100, (freeRemaining / 2) * 100)) : 0;
+    if (creditMeterFill) creditMeterFill.style.width = pct + "%";
+    if (creditMeterTrack) creditMeterTrack.setAttribute("aria-valuenow", knownFree ? String(freeRemaining) : "0");
+    const out = knownFree && knownBalance && freeRemaining === 0 && balance === 0;
+    creditMeter.classList.toggle("is-empty", out);
+    if (!creditMeterNote) return;
+    if (!knownFree || !knownBalance) {
+      creditMeterNote.textContent = "Checking your credits…";
+    } else if (out) {
+      creditMeterNote.textContent = "You're out of scans. Free scans reset at midnight UTC — buy a pack to keep scanning now.";
+    } else if (freeRemaining > 0) {
+      creditMeterNote.textContent = balance > 0
+        ? `You also have ${balance} paid credit${balance === 1 ? "" : "s"} ready. Free scans reset at midnight UTC.`
+        : "Free scans reset at midnight UTC.";
+    } else {
+      creditMeterNote.textContent = `Free scans for today are used. ${balance} paid credit${balance === 1 ? "" : "s"} left.`;
+    }
+  }
+
   async function refreshBalance() {
     try {
       const session = await Auth.getSession();
@@ -4270,6 +4320,7 @@
         lowBalanceNudge.hidden = unlimited || !(currentBalance === 0 && freeRemaining === 0);
       }
       refreshCreditCtas(currentBalance, freeRemaining, unlimited);
+      refreshCreditMeter(currentBalance, freeRemaining, unlimited);
     } catch {
       // Best-effort — leave whatever was last shown.
     }
@@ -4282,6 +4333,7 @@
     if (limitText) limitText.textContent = "No scans left";
     setCreditPill(0, 0, false);
     refreshCreditCtas(0, 0, false);
+    refreshCreditMeter(0, 0, false);
     el.hidden = false;
     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }

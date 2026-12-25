@@ -86,6 +86,7 @@
         </svg>
   </span>
   <div class="mobile-topbar__actions">
+    <a href="#credits" class="mobile-credit-chip" id="mobile-credit-chip" data-view="credits" aria-label="Your credits"><span id="mobile-credit-chip-text">—</span></a>
     <a href="#credits" class="btn btn--primary mobile-topbar__cta credit-cta" id="credit-cta-mobile" data-view="credits"><span class="credit-cta__label">Buy credits</span></a>
     <button type="button" id="mobile-nav-btn" class="mobile-nav-btn" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
@@ -203,6 +204,24 @@
       <div class="session-clock__pill" data-session="tokyo"><span class="session-clock__dot"></span><span class="session-clock__name">Tokyo</span></div>
       <div class="session-clock__pill" data-session="london"><span class="session-clock__dot"></span><span class="session-clock__name">London</span></div>
       <div class="session-clock__pill" data-session="newyork"><span class="session-clock__dot"></span><span class="session-clock__name">New York</span></div>
+    </div>
+
+    <div class="credit-meter" id="credit-meter" aria-label="Your scan credits">
+      <div class="credit-meter__stats">
+        <div class="credit-meter__stat">
+          <span class="credit-meter__label">Free scans left today</span>
+          <strong class="credit-meter__value credit-meter__value--accent" id="credit-meter-free">—</strong>
+        </div>
+        <div class="credit-meter__stat">
+          <span class="credit-meter__label">Paid credits</span>
+          <strong class="credit-meter__value" id="credit-meter-balance">—</strong>
+        </div>
+        <a href="#credits" class="btn btn--primary credit-cta credit-meter__cta" id="credit-cta-meter" data-view="credits"><span class="credit-cta__label">Buy credits</span></a>
+      </div>
+      <div class="credit-meter__track" role="progressbar" aria-label="Free scans remaining today" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" id="credit-meter-track">
+        <div class="credit-meter__fill" id="credit-meter-fill" style="width:0%"></div>
+      </div>
+      <p class="credit-meter__note" id="credit-meter-note">Checking your credits…</p>
     </div>
 
     <p class="setup-notice" id="setup-notice" hidden>Accounts are not connected yet, so scanning is switched off. Add the Supabase keys to <code>server/.env</code> and restart. See SUPABASE_SETUP.md.</p>

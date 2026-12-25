@@ -86,6 +86,21 @@ test("dashboard has always-visible Buy credits buttons", () => {
   assert(appCss.includes(".scan-credit-cta"), "scan panel CTA CSS required");
 });
 
+test("dashboard shows a credit count and bar", () => {
+  assert(appHtml.includes('id="credit-meter"'), "dashboard credit meter required");
+  assert(appHtml.includes('id="credit-meter-free"'), "free scans count required");
+  assert(appHtml.includes('id="credit-meter-balance"'), "paid credits count required");
+  assert(appHtml.includes('id="credit-meter-fill"'), "credit progress bar fill required");
+  assert(appHtml.includes('id="credit-meter-note"'), "credit meter note required");
+  assert(appHtml.includes('id="mobile-credit-chip"'), "mobile top bar credit chip required");
+  assert(appHtml.includes('id="mobile-credit-chip-text"'), "mobile credit chip text required");
+  assert(appCss.includes(".credit-meter"), "credit meter CSS required");
+  assert(appCss.includes(".mobile-credit-chip"), "mobile credit chip CSS required");
+  assert(appJs.includes("function refreshCreditMeter"), "credit meter sync helper required");
+  assert(appJs.includes("refreshCreditMeter(currentBalance, freeRemaining, unlimited);"), "refreshBalance must update the credit meter");
+  assert(appJs.includes("refreshCreditMeter(0, 0, false);"), "paywall must reset the credit meter");
+});
+
 test("app.js only wires PayPal checkout", () => {
   assert(appJs.includes("openPaypalPanel"), "PayPal panel flow must exist");
   assert(appJs.includes('fetch("/api/credits/paypal-claim"'), "PayPal claim fetch must exist");
@@ -202,6 +217,8 @@ test("support answers and legal pages describe PayPal as the only method", () =>
       assert(appHtmlServed.includes('id="credit-cta-mobile"'), "mobile Buy credits CTA served");
       assert(appHtmlServed.includes('id="credit-cta-sidebar"'), "sidebar Buy credits CTA served");
       assert(appHtmlServed.includes('id="credit-cta-scan"'), "scan panel Buy credits CTA served");
+      assert(appHtmlServed.includes('id="credit-meter"'), "dashboard credit meter served");
+      assert(appHtmlServed.includes('id="mobile-credit-chip"'), "mobile credit chip served");
     });
   } catch (err) {
     failed += 1;

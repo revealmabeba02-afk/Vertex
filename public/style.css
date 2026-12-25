@@ -3298,6 +3298,7 @@ html.lightbox-open body { overflow: hidden; }
   }
   .mobile-topbar__mark { display: flex; align-items: center; }
   .mobile-topbar__cta { min-height: 44px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  .mobile-credit-chip { min-height: 44px; }
   .mobile-nav-btn {
     display: grid;
     place-items: center;
@@ -3373,6 +3374,82 @@ html.lightbox-open body { overflow: hidden; }
   .bottom-tabbar__item::before { display: none; }
   .bottom-tabbar__item svg { width: 20px; height: 20px; }
   .bottom-tabbar__item.is-active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}
+
+/* Credit meter on the dashboard: a visible count + bar so users always know
+   how many free scans and paid credits they have left. */
+.credit-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+}
+.credit-meter__stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.credit-meter__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 84px;
+}
+.credit-meter__label {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  font-family: var(--font-mono, "IBM Plex Mono", monospace);
+}
+.credit-meter__value {
+  font-family: var(--font-display, "Inter Tight", sans-serif);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+.credit-meter__value--accent { color: var(--accent); }
+.credit-meter__cta { margin-left: auto; min-height: 40px; padding: 0 16px; font-size: 13.5px; }
+.credit-meter__track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.credit-meter__fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--action), var(--accent));
+  transition: width 0.3s ease;
+}
+.credit-meter.is-empty .credit-meter__fill { background: var(--bear, #d9534f); }
+.credit-meter.is-empty .credit-meter__value--accent { color: var(--bear, #d9534f); }
+.credit-meter__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.mobile-credit-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 /* Prominent Buy credits buttons: always visible on the customer dashboard
