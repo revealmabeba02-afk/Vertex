@@ -1488,6 +1488,41 @@
     </div>
   </div>
 
+  <!-- Live usage, daily logins and open checkouts. Fed by /api/admin/stats
+       (real scan_history, auth.users.last_sign_in_at and pending credit_orders). -->
+  <div class="cc-grid cc-grid--3" style="margin-top:24px;" id="overview-pulse">
+    <div class="cc-card">
+      <div class="cc-card__head"><div class="cc-card__title">Usage</div><span class="cc-pill cc-pill--muted" id="pulse-usage-badge">live</span></div>
+      <div class="cc-grid cc-grid--2" style="gap:10px;">
+        <div class="cc-stat"><div class="cc-stat__label">Scans today</div><div class="cc-stat__value" id="pulse-scans-today">-</div><div class="cc-stat__hint">UTC day</div></div>
+        <div class="cc-stat"><div class="cc-stat__label">Scans 7 days</div><div class="cc-stat__value" id="pulse-scans-7d">-</div><div class="cc-stat__hint">scan log</div></div>
+        <div class="cc-stat"><div class="cc-stat__label">Scanned today</div><div class="cc-stat__value" id="pulse-scanners-today">-</div><div class="cc-stat__hint">unique accounts</div></div>
+        <div class="cc-stat"><div class="cc-stat__label">Scanned 7 days</div><div class="cc-stat__value" id="pulse-scanners-7d">-</div><div class="cc-stat__hint">unique accounts</div></div>
+      </div>
+      <div id="pulse-usage-empty" class="cc-empty" style="padding:14px 0 4px;">Loading.</div>
+      <div class="cc-list" id="pulse-usage-bars" style="margin-top:10px;"></div>
+      <div class="cc-note">Real scan_history rows per UTC day. "Scanned" counts distinct accounts in the latest 500 scans.</div>
+    </div>
+    <div class="cc-card">
+      <div class="cc-card__head"><div class="cc-card__title">Daily logins</div><span class="cc-pill cc-pill--muted" id="pulse-logins-badge">live</span></div>
+      <div class="cc-grid cc-grid--2" style="gap:10px;">
+        <div class="cc-stat"><div class="cc-stat__label">Logged in today</div><div class="cc-stat__value" id="pulse-logins-today">-</div><div class="cc-stat__hint">UTC day</div></div>
+        <div class="cc-stat"><div class="cc-stat__label">Logged in 7 days</div><div class="cc-stat__value" id="pulse-logins-7d">-</div><div class="cc-stat__hint">unique accounts</div></div>
+      </div>
+      <div class="cc-list" id="pulse-login-list" style="margin-top:10px;"><div class="cc-empty">Loading.</div></div>
+      <div class="cc-note">From each account's latest sign-in (auth.users.last_sign_in_at). Accounts that signed in earlier but returned a different day show only their newest sign-in.</div>
+    </div>
+    <div class="cc-card">
+      <div class="cc-card__head"><div class="cc-card__title">Open checkouts &amp; pending</div><a class="cc-card__action" href="#orders" data-panel-link="orders">Open payments</a></div>
+      <div class="cc-grid cc-grid--2" style="gap:10px;">
+        <div class="cc-stat"><div class="cc-stat__label">Pending orders</div><div class="cc-stat__value" id="pulse-pending-count">-</div><div class="cc-stat__hint" id="pulse-pending-hint">opened checkout + claims</div></div>
+        <div class="cc-stat"><div class="cc-stat__label">Pending value</div><div class="cc-stat__value" id="pulse-pending-amount">-</div><div class="cc-stat__hint">not revenue until paid</div></div>
+      </div>
+      <div class="cc-list" id="pulse-pending-list" style="margin-top:10px;"><div class="cc-empty">Loading.</div></div>
+      <div class="cc-note">A pending order appears as soon as a PayPal checkout is opened and stays if the buyer sends "I've paid". Credits are added only after you verify and Mark as paid.</div>
+    </div>
+  </div>
+
   <!-- System deep view: real process and agent facts from /api/health +
        /api/admin/agents. Existing overview cards above stay untouched. -->
   <div class="cc-card" style="margin-top:24px;">
@@ -3226,6 +3261,7 @@
     safeCall("growth", () => wireGrowth(authHeader));
     safeCall("reach", () => wireReach(authHeader));
     safeCall("money", () => wireMoney(authHeader));
+    safeCall("overview pulse", () => wireOverviewPulse(authHeader));
     safeCall("post templates", () => wirePostTemplates(authHeader));
     safeCall("orders", () => loadOrders(authHeader));
     safeCall("buyers", () => loadBuyers(authHeader));
@@ -4670,6 +4706,131 @@
       });
 
       loadFeed();
+    }
+
+    // --- Overview pulse: usage, daily logins, open checkouts ---------------
+    // One /api/admin/stats call powers the three overview cards. Every block
+    // renders "-" or an honest message when its RPC/migration is missing.
+    function wireOverviewPulse(authHeader) {
+      const setText = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+      };
+      const showEmpty = (id, msg) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.hidden = false;
+        el.innerHTML = '<div class="cc-empty">' + escapeHtml(msg) + '</div>';
+      };
+      const ageLabel = (mins) => {
+        if (mins === null || mins === undefined) return "";
+        if (mins < 1) return "just now";
+        if (mins < 60) return mins + "m ago";
+        if (mins < 1440) return Math.floor(mins / 60) + "h ago";
+        return Math.floor(mins / 1440) + "d ago";
+      };
+      (async () => {
+        let res;
+        try {
+          res = await fetch("/api/admin/stats", { headers: authHeader, signal: AbortSignal.timeout(15000) });
+        } catch {
+          ["pulse-usage-empty", "pulse-login-list", "pulse-pending-list"].forEach((id) => showEmpty(id, "Could not reach the server."));
+          return;
+        }
+        const d = await res.json().catch(() => null);
+        if (!res.ok || !d) {
+          const msg = (d && d.error) || "Could not load the admin overview.";
+          ["pulse-usage-empty", "pulse-login-list", "pulse-pending-list"].forEach((id) => showEmpty(id, msg));
+          return;
+        }
+
+        // Usage
+        const num = (v) => (typeof v === "number" && Number.isFinite(v) ? String(v) : "-");
+        setText("pulse-scans-today", num(d.scansToday));
+        setText("pulse-scans-7d", num(d.scans7d));
+        setText("pulse-scanners-today", num(d.activeScannersToday));
+        setText("pulse-scanners-7d", num(d.activeScanners7d));
+        const usageBars = document.getElementById("pulse-usage-bars");
+        const usageEmpty = document.getElementById("pulse-usage-empty");
+        if (usageBars && usageEmpty) {
+          if (!Array.isArray(d.scansByDay)) {
+            usageBars.innerHTML = "";
+            usageEmpty.hidden = false;
+            usageEmpty.textContent = "Usage analytics unavailable. Check the admin_scan_analytics migration.";
+          } else if (!d.scansByDay.some((row) => Number(row.scans) > 0)) {
+            usageBars.innerHTML = "";
+            usageEmpty.hidden = false;
+            usageEmpty.textContent = "No scans recorded in the last 14 days yet.";
+          } else {
+            usageEmpty.hidden = true;
+            const maxScans = Math.max(1, ...d.scansByDay.map((row) => Number(row.scans) || 0));
+            usageBars.innerHTML = "";
+            d.scansByDay.slice().reverse().forEach((row) => {
+              const count = Number(row.scans) || 0;
+              const pct = Math.round((count / maxScans) * 100);
+              const label = new Date(String(row.day) + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+              const div = document.createElement("div");
+              div.className = "pattern-row";
+              div.innerHTML = '<div class="pattern-row__label">' + escapeHtml(label) + '</div>' +
+                '<div class="pattern-row__track"><div class="pattern-row__fill" style="width:' + pct + '%"></div></div>' +
+                '<div class="pattern-row__count">' + count + ' scan' + (count === 1 ? "" : "s") + '</div>';
+              usageBars.appendChild(div);
+            });
+          }
+        }
+
+        // Daily logins
+        setText("pulse-logins-today", num(d.loggedInToday));
+        setText("pulse-logins-7d", num(d.loggedIn7d));
+        const loginList = document.getElementById("pulse-login-list");
+        if (loginList) {
+          if (d.loggedInToday === null || !Array.isArray(d.loggedInTodayUsers)) {
+            loginList.innerHTML = '<div class="cc-empty">Sign-in history unavailable.</div>';
+          } else if (d.loggedInTodayUsers.length === 0) {
+            loginList.innerHTML = '<div class="cc-empty">No sign-ins recorded today yet.</div>';
+          } else {
+            loginList.innerHTML = "";
+            d.loggedInTodayUsers.forEach((u) => {
+              let when = "";
+              try { when = new Date(u.lastSignInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (_) {}
+              const row = document.createElement("div");
+              row.className = "cc-row";
+              row.innerHTML = '<div class="cc-row__main"><div class="cc-row__title">' + escapeHtml(u.email || "") + '</div>' +
+                '<div class="cc-row__meta">Last sign-in today</div></div>' +
+                '<div class="cc-row__side cc-mono">' + escapeHtml(when) + '</div>';
+              loginList.appendChild(row);
+            });
+          }
+        }
+
+        // Open checkouts / pending orders
+        setText("pulse-pending-count", num(d.pendingCount));
+        setText("pulse-pending-amount", typeof d.pendingAmountUsd === "number" ? "$" + d.pendingAmountUsd.toFixed(2) : "-");
+        const pendingList = document.getElementById("pulse-pending-list");
+        if (pendingList) {
+          if (!Array.isArray(d.pendingOrders)) {
+            pendingList.innerHTML = '<div class="cc-empty">Pending orders unavailable. Check the Payments migration.</div>';
+          } else if (d.pendingOrders.length === 0) {
+            pendingList.innerHTML = '<div class="cc-empty">No open checkouts or pending orders in the last 48 hours.</div>';
+          } else {
+            pendingList.innerHTML = "";
+            d.pendingOrders.slice(0, 8).forEach((o) => {
+              const row = document.createElement("div");
+              row.className = "cc-row";
+              row.innerHTML = '<div class="cc-row__main"><div class="cc-row__title">' + escapeHtml(o.email || "unknown account") + '</div>' +
+                '<div class="cc-row__meta">' + escapeHtml(o.bundle || "bundle") + ' · ' + Number(o.scans || 0) + ' scans · opened ' + escapeHtml(ageLabel(o.ageMinutes)) + '</div></div>' +
+                '<div class="cc-row__side cc-mono">$' + Number(o.amountUsd || 0).toFixed(2) + '</div>';
+              pendingList.appendChild(row);
+            });
+            if (d.pendingOrders.length > 8) {
+              const more = document.createElement("div");
+              more.className = "cc-note";
+              more.textContent = "+ " + (d.pendingOrders.length - 8) + " more in Payments & Credits.";
+              pendingList.appendChild(more);
+            }
+          }
+        }
+      })().catch(() => {});
     }
 
     // --- Money ---------------------------------------------------------------

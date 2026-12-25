@@ -4445,8 +4445,27 @@
     paypalPanelStatus.classList.remove("credits-status--error");
     paypalPanelPaid.disabled = false;
     paypalPanelPaid.textContent = "I've paid";
+    paypalPanel.dataset.orderId = "";
     paypalPanel.hidden = false;
     paypalPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+    // Record the opened checkout as a pending order straight away so the
+    // owner sees it on the admin dashboard before "I've paid" is tapped.
+    // Fire-and-forget: a failure here must never block the checkout panel.
+    fetch("/api/credits/checkout-open", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ bundle })
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.order && data.order.id && paypalPanel.dataset.bundle === bundle) {
+          paypalPanel.dataset.orderId = data.order.id;
+        }
+      })
+      .catch(() => {});
   }
 
   if (paypalPanelCancel) {
@@ -4479,6 +4498,7 @@
           body: JSON.stringify({
             amount,
             bundle,
+            orderId: paypalPanel.dataset.orderId || undefined,
             idempotencyKey: getPaymentClaimKey("paypal", bundle),
             note: `PayPal ${PAYPAL_BUNDLES[bundle]?.label || bundle} · $${amount.toFixed(2)}`
           })

@@ -108,6 +108,23 @@
       return fresh;
     }
 
+    var openedOrderIds = {};
+    function recordCheckoutOpen(bundle) {
+      window.Auth.getSession().then(function (session) {
+        if (!session) return null;
+        return fetch("/api/credits/checkout-open", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + session.access_token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ bundle: bundle })
+        }).then(function (r) { return r.ok ? r.json() : null; });
+      }).then(function (data) {
+        if (data && data.order && data.order.id) openedOrderIds[bundle] = data.order.id;
+      }).catch(function () {});
+    }
+
     document.querySelectorAll("[data-buy]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var bundle = btn.getAttribute("data-buy");
@@ -130,6 +147,9 @@
         paidBtn.textContent = "I've paid";
         checkout.style.display = "block";
         checkout.scrollIntoView({ behavior: "smooth", block: "center" });
+        // Opening checkout marks a pending order for the admin dashboard; the
+        // claim below reuses that same order rather than creating a duplicate.
+        recordCheckoutOpen(bundle);
       });
     });
 
@@ -161,6 +181,7 @@
           body: JSON.stringify({
             bundle: selected,
             amount: info.amount,
+            orderId: openedOrderIds[selected] || undefined,
             idempotencyKey: claimKey(selected),
             note: "PayPal " + info.label + " \u2014 $" + info.amount.toFixed(2)
           })

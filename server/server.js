@@ -3208,6 +3208,11 @@ function claimIdempotencyKey(req) {
 }
 
 async function createCreditOrder(req, bundle) {
+  // One open order per bundle is enough: a second click on Buy, or the
+  // "I've paid" claim that follows opening checkout, reuses the pending order
+  // opened in the last 10 minutes instead of stacking duplicates for the owner.
+  const existing = await findRecentPendingOrder(req.user, bundle);
+  if (existing) return existing;
   const key = claimIdempotencyKey(req);
   if (key) {
     return supabaseRpc(
@@ -3216,9 +3221,36 @@ async function createCreditOrder(req, bundle) {
       req.user.token
     );
   }
-  const existing = await findRecentPendingOrder(req.user, bundle);
-  if (existing) return existing;
   return supabaseRpc("create_credit_order", { p_bundle: bundle }, req.user.token);
+}
+
+// Only the caller's own pending order can be reused by id. RLS also scopes
+// credit_orders to the caller; the user_id filter keeps that explicit.
+async function findOwnPendingOrder(user, orderId, bundle) {
+  if (!user?.id || !user?.token || !orderId) return null;
+  if (!/^[0-9a-fA-F-]{36}$/.test(String(orderId))) return null;
+  const url =
+    `${SUPABASE_URL}/rest/v1/credit_orders?select=*` +
+    `&id=eq.${encodeURIComponent(orderId)}` +
+    `&user_id=eq.${encodeURIComponent(user.id)}` +
+    `&status=eq.pending&limit=1`;
+  try {
+    const r = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${user.token}`
+      },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    if (!row) return null;
+    if (bundle && String(row.bundle || "").toLowerCase() !== String(bundle).toLowerCase()) return null;
+    return row;
+  } catch {
+    return null;
+  }
 }
 
 app.post("/api/credits/order", requireUser, async (req, res) => {
@@ -3255,9 +3287,39 @@ app.post("/api/credits/order", requireUser, async (req, res) => {
   }
 });
 
+// Opening the PayPal checkout creates (or reuses) a real pending order right
+// away, so the owner sees an open checkout on the admin dashboard even before
+// the buyer taps "I've paid". Nothing is credited and no "paid" alert is sent
+// here - this is only the pending order row that Mark as paid later fulfils.
+app.post("/api/credits/checkout-open", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  if (!CREDITS_READY) return res.status(503).json({ error: "Buying credits is not set up on this server yet." });
+  if (!PAYPAL_READY) return res.status(503).json({ error: "PayPal is not configured yet." });
+  const bundle = String(req.body?.bundle || "").trim().toLowerCase();
+  if (!CREDIT_BUNDLES[bundle]) {
+    return res.status(400).json({ error: "Unknown credit bundle." });
+  }
+  try {
+    const order = await createCreditOrder(req, bundle);
+    res.json({
+      ok: true,
+      order: {
+        id: order?.id || null,
+        bundle: order?.bundle || bundle,
+        status: order?.status || "pending",
+        scans: Number(order?.scans) || CREDIT_BUNDLES[bundle].scans,
+        amount_usd: Number(order?.amount_usd) || CREDIT_BUNDLES[bundle].amount
+      }
+    });
+  } catch (err) {
+    console.error("Checkout open error:", err.message);
+    res.status(502).json({ error: "Could not open that checkout just now. Please try again." });
+  }
+});
+
 // "I've paid" on the PayPal path. PayPal.Me has no webhook we can trust without
 // a business account, so the buyer tells us and the admin confirms. This does
-// not credit anything — it only rings the bell, loudly enough that the buyer
+// not credit anything - it only rings the bell, loudly enough that the buyer
 // isn't left waiting. Crediting still happens by a human in /admin.
 app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
   if (!PAYPAL_READY) {
@@ -3277,7 +3339,10 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
   let claimOrder = null;
   if (bundle) {
     try {
-      claimOrder = await createCreditOrder(req, bundle);
+      // Prefer the pending order created when checkout was opened (if the
+      // caller passed its id); otherwise reuse/create one for this bundle.
+      claimOrder = await findOwnPendingOrder(req.user, orderId, bundle);
+      if (!claimOrder) claimOrder = await createCreditOrder(req, bundle);
     } catch (err) {
       console.error("PayPal claim order failed:", err.message);
     }
@@ -4244,6 +4309,143 @@ app.post("/api/news/unlock", requireUser, async (req, res) => {
 // boundary is in Postgres (admin_user_count() checks the caller's own
 // email again) — this check is just a fast, friendly reject for everyone
 // else, and keeps unauthorized calls from spending a round trip.
+// --- Admin stats + live dashboard overview --------------------------------
+// UTC day key (YYYY-MM-DD). The product's free scans reset at midnight UTC,
+// so every "today" figure on the admin dashboard uses the same boundary.
+function adminUtcDayKey(value) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+function adminRecentUtcDays(count) {
+  const now = new Date();
+  const days = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+// Builds the admin overview from real rows only. Each input is null when its
+// RPC failed or its migration has not been applied, so the UI can show "-"
+// for that block instead of a fake zero.
+function buildAdminOverview({ users, analytics, pendingOrders, recentScans, now }) {
+  const at = now instanceof Date ? now : new Date();
+  const today = adminUtcDayKey(at);
+  const days7 = adminRecentUtcDays(7);
+  const days14 = adminRecentUtcDays(14);
+  const set7 = new Set(days7);
+  const day14 = new Set(days14);
+
+  const perDayRaw = analytics && Array.isArray(analytics.per_day) ? analytics.per_day : null;
+  const perDayMap = new Map();
+  if (perDayRaw) {
+    perDayRaw.forEach((row) => {
+      const day = String(row && row.day ? row.day : "").slice(0, 10);
+      if (day) perDayMap.set(day, Number(row.scans || 0));
+    });
+  }
+  const scansByDay = perDayRaw ? days14.map((day) => ({ day, scans: perDayMap.get(day) || 0 })) : null;
+  const scansToday = scansByDay ? (perDayMap.get(today) || 0) : null;
+  const scans7d = scansByDay ? scansByDay.filter((d) => set7.has(d.day)).reduce((s, d) => s + d.scans, 0) : null;
+  const scans14d = scansByDay ? scansByDay.reduce((s, d) => s + d.scans, 0) : null;
+  const topPairs = analytics && Array.isArray(analytics.top_pairs) ? analytics.top_pairs : null;
+
+  const scanRows = Array.isArray(recentScans) ? recentScans : null;
+  const recentEmailsToday = new Set();
+  const recentEmails7d = new Set();
+  const scannersByDay = new Map();
+  if (scanRows) {
+    days7.forEach((day) => scannersByDay.set(day, new Set()));
+    scanRows.forEach((row) => {
+      const email = String(row && row.email ? row.email : "").trim().toLowerCase();
+      const created = row ? row.created_at : null;
+      const when = new Date(created);
+      if (!email || !Number.isFinite(when.getTime())) return;
+      const day = adminUtcDayKey(when);
+      if (!day) return;
+      if (day === today) recentEmailsToday.add(email);
+      if (set7.has(day)) recentEmails7d.add(email);
+      if (scannersByDay.has(day)) scannersByDay.get(day).add(email);
+    });
+  }
+  const activeScannersByDay = scanRows
+    ? days7.map((day) => ({ day, users: scannersByDay.get(day).size }))
+    : null;
+  const activeScannersToday = scanRows ? recentEmailsToday.size : null;
+  const activeScanners7d = scanRows ? recentEmails7d.size : null;
+
+  const userRows = Array.isArray(users) ? users : null;
+  const loginRows = userRows
+    ? userRows
+        .map((u) => ({ email: String((u && u.email) || "").trim().toLowerCase(), at: u ? u.last_sign_in_at : null }))
+        .filter((u) => u.email && u.at && Number.isFinite(new Date(u.at).getTime()))
+    : null;
+  const loginsByDay = loginRows ? days7.map((day) => ({ day, users: 0 })) : null;
+  const loginsByDayIndex = new Map();
+  if (loginsByDay) loginsByDay.forEach((row, i) => loginsByDayIndex.set(row.day, i));
+  const loggedInTodayUsers = [];
+  let loggedInToday = null;
+  let loggedIn7d = null;
+  if (loginRows) {
+    loggedInToday = 0;
+    const since7 = at.getTime() - 7 * 24 * 60 * 60 * 1000;
+    loginRows.forEach((u) => {
+      const when = new Date(u.at);
+      const day = adminUtcDayKey(when);
+      if (day === today) {
+        loggedInToday += 1;
+        loggedInTodayUsers.push({ email: u.email, lastSignInAt: when.toISOString(), day });
+      }
+      if (when.getTime() >= since7) loggedIn7d = (loggedIn7d || 0) + 1;
+      if (loginsByDayIndex.has(day)) loginsByDay[loginsByDayIndex.get(day)].users += 1;
+    });
+    loggedInTodayUsers.sort((a, b) => new Date(b.lastSignInAt) - new Date(a.lastSignInAt));
+  }
+
+  const pendingRows = Array.isArray(pendingOrders) ? pendingOrders : null;
+  let pendingList = null;
+  let pendingAmountUsd = null;
+  if (pendingRows) {
+    pendingList = pendingRows
+      .map((o) => ({
+        id: String((o && o.id) || ""),
+        email: String((o && o.email) || ""),
+        bundle: String((o && o.bundle) || ""),
+        scans: Number(o && o.scans) || 0,
+        amountUsd: Number(o && o.amount_usd) || 0,
+        openedAt: (o && o.created_at) || null,
+        ageMinutes: o && o.created_at && Number.isFinite(new Date(o.created_at).getTime())
+          ? Math.max(0, Math.round((at.getTime() - new Date(o.created_at).getTime()) / 60000))
+          : null
+      }))
+      .sort((a, b) => new Date(a.openedAt || 0) - new Date(b.openedAt || 0));
+    pendingAmountUsd = pendingList.reduce((sum, o) => sum + o.amountUsd, 0);
+  }
+
+  return {
+    today,
+    scannedAt: at.toISOString(),
+    scansToday,
+    scans7d,
+    scans14d,
+    scansByDay,
+    activeScannersToday,
+    activeScanners7d,
+    activeScannersByDay,
+    topPairs,
+    loggedInToday,
+    loggedIn7d,
+    loginsByDay,
+    loggedInTodayUsers: loginRows ? loggedInTodayUsers : null,
+    pendingCount: pendingList ? pendingList.length : null,
+    pendingAmountUsd,
+    pendingOrders: pendingList
+  };
+}
+
 app.get("/api/admin/stats", requireUser, async (req, res) => {
   if (!SUPABASE_READY) {
     return res.status(503).json({ error: "Accounts are not set up on this server yet." });
@@ -4251,34 +4453,39 @@ app.get("/api/admin/stats", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
+  const warnings = {};
+  const soft = async (label, fn) => {
+    try {
+      return await fn();
+    } catch (err) {
+      warnings[label] = "unavailable";
+      console.error(`Admin stats ${label} failed:`, err.message);
+      return null;
+    }
+  };
   try {
-    const totalUsers = await supabaseRpc("admin_user_count", {}, req.user.token).catch((err) => {
-      console.error("Admin stats RPC failed:", err.message);
-      return null;
-    });
-    // Paying-users count needs supabase/credits_setup.sql to have been run;
-    // fail soft (null, shown as "—" by admin.html) rather than taking the
-    // whole stats card down if it hasn't been yet.
-    const payingUsers = await supabaseRpc("admin_paying_users_count", {}, req.user.token).catch((err) => {
-      console.error("Admin paying-users RPC failed:", err.message);
-      return null;
-    });
-    // Total revenue: sum of amount_usd across every paid order. Soft-fails
-    // to null (shown as "—") rather than breaking the rest of the stats.
-    const paidSummary = await adminReadRpc("admin_paid_summary_secure", {}, req).catch((err) => {
-      console.error("Admin paid summary RPC (for revenue) failed:", err.message);
-      return null;
-    });
-    const totalRevenue = Array.isArray(paidSummary)
-      ? paidSummary.reduce((sum, row) => sum + Number(row.paid_usd || 0), 0)
-      : null;
+    const [totalUsers, payingUsers, paidSummary, users, analytics, pendingOrders, recentScans] = await Promise.all([
+      soft("user count", () => supabaseRpc("admin_user_count", {}, req.user.token)),
+      soft("paying users", () => supabaseRpc("admin_paying_users_count", {}, req.user.token)),
+      soft("paid summary", () => adminReadRpc("admin_paid_summary_secure", {}, req)),
+      soft("users list", () => adminReadRpc("admin_list_users_secure", {}, req)),
+      soft("scan analytics", () => supabaseRpc("admin_scan_analytics", {}, req.user.token)),
+      soft("pending orders", () => adminReadRpc("admin_list_pending_orders_secure", {}, req)),
+      soft("recent scans", () => adminReadRpc("admin_recent_scans_secure", { p_limit: 500 }, req))
+    ]);
     if (totalUsers === null) {
       return res.status(502).json({ error: "Could not load admin stats. Has supabase/admin_setup.sql been run yet?" });
     }
+    const totalRevenue = Array.isArray(paidSummary)
+      ? paidSummary.reduce((sum, row) => sum + Number(row.paid_usd || 0), 0)
+      : null;
+    const overview = buildAdminOverview({ users, analytics, pendingOrders, recentScans, now: new Date() });
     res.json({
       totalUsers: typeof totalUsers === "number" ? totalUsers : null,
       payingUsers: typeof payingUsers === "number" ? payingUsers : null,
-      totalRevenue
+      totalRevenue,
+      ...overview,
+      warnings
     });
   } catch (err) {
     console.error("Admin stats error:", err.message);

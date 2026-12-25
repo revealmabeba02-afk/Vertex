@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>Command Overview — Vertex Command</title>
+<title>Command Overview - Vertex Command</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -18,18 +18,18 @@
       <div class="cmd-logo-mark">VC</div>
       <span>Vertex Command</span>
     </div>
-    <a class="cmd-nav-item active" href="/command" data-page="index"><span class="cmd-nav-icon">📊</span> Command Overview</a>
-    <a class="cmd-nav-item" href="/command/workforce" data-page="workforce"><span class="cmd-nav-icon">🤖</span> AI Workforce</a>
-    <a class="cmd-nav-item" href="/command/brain" data-page="brain"><span class="cmd-nav-icon">🧠</span> Central Brain</a>
-    <a class="cmd-nav-item" href="/command/tasks" data-page="tasks"><span class="cmd-nav-icon">📋</span> Task Centre</a>
-    <a class="cmd-nav-item" href="/command/finance" data-page="finance"><span class="cmd-nav-icon">💰</span> Finance Guardian</a>
-    <a class="cmd-nav-item" href="/command/growth" data-page="growth"><span class="cmd-nav-icon">📈</span> Growth Intelligence</a>
-    <a class="cmd-nav-item" href="/command/health" data-page="health"><span class="cmd-nav-icon">🏥</span> Product Health</a>
-    <a class="cmd-nav-item" href="/command/security" data-page="security"><span class="cmd-nav-icon">🛡️</span> Security Centre</a>
-    <a class="cmd-nav-item" href="/command/approvals" data-page="approvals"><span class="cmd-nav-icon">✅</span> Approvals</a>
-    <a class="cmd-nav-item" href="/command/audit" data-page="audit"><span class="cmd-nav-icon">📜</span> Audit Trail</a>
-    <a class="cmd-nav-item" href="/command/customers" data-page="customers"><span class="cmd-nav-icon">👥</span> Customers</a>
-    <a class="cmd-nav-item" href="/command/settings" data-page="settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
+    <a class="cmd-nav-item active" href="/command" data-page="index"><span class="cmd-nav-icon">&#9679;</span> Command Overview</a>
+    <a class="cmd-nav-item" href="/command/workforce" data-page="workforce"><span class="cmd-nav-icon">&#9670;</span> AI Workforce</a>
+    <a class="cmd-nav-item" href="/command/brain" data-page="brain"><span class="cmd-nav-icon">&#9672;</span> Central Brain</a>
+    <a class="cmd-nav-item" href="/command/tasks" data-page="tasks"><span class="cmd-nav-icon">&#9635;</span> Task Centre</a>
+    <a class="cmd-nav-item" href="/command/finance" data-page="finance"><span class="cmd-nav-icon">&#9679;</span> Finance Guardian</a>
+    <a class="cmd-nav-item" href="/command/growth" data-page="growth"><span class="cmd-nav-icon">&#9650;</span> Growth Intelligence</a>
+    <a class="cmd-nav-item" href="/command/health" data-page="health"><span class="cmd-nav-icon">&#9673;</span> Product Health</a>
+    <a class="cmd-nav-item" href="/command/security" data-page="security"><span class="cmd-nav-icon">&#9670;</span> Security Centre</a>
+    <a class="cmd-nav-item" href="/command/approvals" data-page="approvals"><span class="cmd-nav-icon">&#10003;</span> Approvals</a>
+    <a class="cmd-nav-item" href="/command/audit" data-page="audit"><span class="cmd-nav-icon">&#9776;</span> Audit Trail</a>
+    <a class="cmd-nav-item" href="/command/customers" data-page="customers"><span class="cmd-nav-icon">&#9679;</span> Customers</a>
+    <a class="cmd-nav-item" href="/command/settings" data-page="settings"><span class="cmd-nav-icon">&#9881;</span> System Settings</a>
   </nav>
 
   <!-- Main content -->
@@ -38,47 +38,84 @@
       <h1>Command Overview</h1>
       <div class="cmd-topbar-status">
         <span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span>
-        <span id="uptime">—</span>
+        <span id="uptime">-</span>
       </div>
     </div>
 
     <div class="cmd-metrics" id="metrics">
       <div class="cmd-metric">
-        <div class="cmd-metric-value" id="m-scans">—</div>
-        <div class="cmd-metric-label">Scans Today</div>
+        <div class="cmd-metric-value" id="m-scans">-</div>
+        <div class="cmd-metric-label">Scans Today (UTC)</div>
       </div>
       <div class="cmd-metric">
-        <div class="cmd-metric-value" id="m-revenue">—</div>
-        <div class="cmd-metric-label">Revenue MTD</div>
+        <div class="cmd-metric-value" id="m-logins">-</div>
+        <div class="cmd-metric-label">Logged In Today</div>
       </div>
       <div class="cmd-metric">
-        <div class="cmd-metric-value" id="m-users">—</div>
-        <div class="cmd-metric-label">Active Users</div>
+        <div class="cmd-metric-value" id="m-current-checkouts">-</div>
+        <div class="cmd-metric-label">Open Checkouts / Pending</div>
       </div>
       <div class="cmd-metric">
-        <div class="cmd-metric-value" id="m-agents">—</div>
+        <div class="cmd-metric-value" id="m-scanners">-</div>
+        <div class="cmd-metric-label">Scanned Today</div>
+      </div>
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-users">-</div>
+        <div class="cmd-metric-label">Total Users</div>
+      </div>
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-revenue">-</div>
+        <div class="cmd-metric-label">Revenue All-Time</div>
+      </div>
+      <div class="cmd-metric">
+        <div class="cmd-metric-value" id="m-agents">-</div>
         <div class="cmd-metric-label">Agents Online</div>
       </div>
     </div>
 
-    <div class="cmd-card">
-      <div class="cmd-card-title">Recent Alerts</div>
-      <div id="alerts" class="cmd-empty">Loading…</div>
+    <div class="cmd-split">
+      <div class="cmd-card">
+        <div class="cmd-card-title">Usage - last 14 days</div>
+        <div class="cmd-inline-stats" id="usage-summary">-</div>
+        <div id="usage-bars" class="cmd-bars"><div class="cmd-empty">Loading...</div></div>
+        <div class="cmd-note">Real scan_history rows per UTC day. Active scanners = distinct accounts in the latest 500 scans.</div>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-card-title">Daily logins today</div>
+        <div class="cmd-inline-stats" id="login-summary">-</div>
+        <div id="login-list" class="cmd-list"><div class="cmd-empty">Loading...</div></div>
+        <div class="cmd-note">From each account's latest sign-in (auth.users.last_sign_in_at), UTC day. Returning users show their newest sign-in.</div>
+      </div>
     </div>
 
     <div class="cmd-card">
-      <div class="cmd-card-title">Agent Activity</div>
-      <div id="agent-activity" class="cmd-empty">Loading…</div>
+      <div class="cmd-card-title">Open checkouts &amp; pending payments</div>
+      <div class="cmd-inline-stats" id="pending-summary">-</div>
+      <div id="pending-list" class="cmd-list"><div class="cmd-empty">Loading...</div></div>
+      <div class="cmd-note">A pending order appears when a PayPal checkout is opened and stays when the buyer taps "I've paid". Credits are added only after payment is verified and marked paid in Approvals.</div>
+    </div>
+
+    <div class="cmd-split">
+      <div class="cmd-card">
+        <div class="cmd-card-title">Recent Alerts</div>
+        <div id="alerts" class="cmd-empty">Loading...</div>
+      </div>
+
+      <div class="cmd-card">
+        <div class="cmd-card-title">Agent Activity</div>
+        <div id="agent-activity" class="cmd-empty">Loading...</div>
+      </div>
     </div>
   </main>
 
   <!-- Mobile bottom nav -->
   <nav class="cmd-bottom-nav" id="bottom-nav">
-    <a href="/command" class="active"><span>📊</span>Overview</a>
-    <a href="/command/workforce"><span>🤖</span>Workforce</a>
-    <a href="/command/finance"><span>💰</span>Finance</a>
-    <a href="/command/security"><span>🛡️</span>Security</a>
-    <a href="/command/settings"><span>⚙️</span>Settings</a>
+    <a href="/command" class="active"><span>&#9679;</span>Overview</a>
+    <a href="/command/workforce"><span>&#9670;</span>Workforce</a>
+    <a href="/command/finance"><span>&#9679;</span>Finance</a>
+    <a href="/command/security"><span>&#9670;</span>Security</a>
+    <a href="/command/settings"><span>&#9881;</span>Settings</a>
   </nav>
 </div>
 
