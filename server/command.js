@@ -8,7 +8,7 @@ const express = require("express");
 const path = require("path");
 const { entryKeyMiddleware, authMiddleware, isAdminEmail, ADMIN_ENTRY_KEY, ADMIN_EMAIL } = require("./commandAuth");
 
-const PORT = parseInt(process.env.COMMAND_PORT || "3001", 10);
+const PORT = parseInt(process.env.PORT || process.env.COMMAND_PORT || "3001", 10);
 const VERTEX_BACKEND = (process.env.VERTEX_BACKEND_URL || "http://127.0.0.1:3000").trim();
 
 const app = express();
