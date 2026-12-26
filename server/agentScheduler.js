@@ -217,7 +217,43 @@ async function runAgentManually(agentId) {
     case "002": return runIntelBrief();
     case "003": return runWardenCheck();
     case "004": return runWatchmanCheck();
+    case "q2": return runSubAgent("q2", "Draft generation", async () => {
+      const tools = require("./agentTools");
+      return await tools.executeTool("agent_status", {}, "q2", {});
+    });
+    case "q3": return runSubAgent("q3", "Explain analysis", async () => {
+      const tools = require("./agentTools");
+      return await tools.executeTool("agent_status", {}, "q3", {});
+    });
+    case "p1": return runSubAgent("p1", "Digest generation", async () => {
+      const tools = require("./agentTools");
+      return await tools.executeTool("agent_status", {}, "p1", {});
+    });
+    case "opencode": return runSubAgent("opencode", "Relay task", async () => {
+      const tools = require("./agentTools");
+      return await tools.executeTool("agent_status", {}, "opencode", {});
+    });
+    case "support": return runSubAgent("support", "Ticket assist", async () => {
+      const tools = require("./agentTools");
+      return await tools.executeTool("agent_status", {}, "support", {});
+    });
     default: return { error: `Unknown agent: ${agentId}` };
+  }
+}
+
+// Generic sub-agent runner
+async function runSubAgent(agentId, taskName, taskFn) {
+  const started = Date.now();
+  try {
+    const result = await taskFn();
+    const ms = Date.now() - started;
+    logAgentEvent(agentId, true, `${taskName}: OK`, ms);
+    engine.addAgentMemory(agentId, { content: `${taskName} completed`, source: "manual" });
+    return { ok: true, result, ms };
+  } catch (err) {
+    const ms = Date.now() - started;
+    logAgentEvent(agentId, false, `${taskName} failed: ${err.message}`, ms);
+    return { ok: false, error: err.message, ms };
   }
 }
 

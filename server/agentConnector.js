@@ -75,8 +75,17 @@ function getAgentConnectionStatus() {
   }));
 }
 
-// Connect all four main agents
+// Connect all nine agents (4 main + 5 sub-agents)
 function connectAllAgents() {
+  const results = [];
+  for (const id of ["001", "002", "003", "004", "q2", "q3", "p1", "opencode", "support"]) {
+    results.push(connectAgent(id));
+  }
+  return results;
+}
+
+// Connect only the four main agents (backward compat)
+function connectMainAgents() {
   const results = [];
   for (const id of ["001", "002", "003", "004"]) {
     results.push(connectAgent(id));
@@ -106,6 +115,7 @@ module.exports = {
   runAgentTool,
   getAgentConnectionStatus,
   connectAllAgents,
+  connectMainAgents,
   checkModelProvider,
   getSystemStatus,
   AGENT_CONNECTIONS
