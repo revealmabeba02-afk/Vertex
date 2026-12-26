@@ -8,6 +8,18 @@
     return;
   }
 
+  // Logout handler
+  document.addEventListener("DOMContentLoaded", function () {
+    const btn = document.getElementById("cmd-logout");
+    if (btn) {
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        localStorage.removeItem("vx_command_token");
+        window.location.replace("/command/login");
+      });
+    }
+  });
+
   const API_BASE = "";
 
   function el(id) { return document.getElementById(id); }
