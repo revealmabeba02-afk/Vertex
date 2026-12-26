@@ -2,6 +2,12 @@
 (function () {
   "use strict";
 
+  // Auth guard: redirect to login if no token
+  if (!localStorage.getItem("vx_command_token")) {
+    window.location.replace("/command/login");
+    return;
+  }
+
   const API_BASE = "";
 
   function el(id) { return document.getElementById(id); }
@@ -23,6 +29,11 @@
       headers: headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined
     });
+    if (r.status === 401) {
+      localStorage.removeItem("vx_command_token");
+      window.location.replace("/command/login");
+      throw new Error("Session expired. Please sign in again.");
+    }
     if (!r.ok) {
       const err = await r.json().catch(() => ({ error: "Request failed" }));
       throw new Error(err.error || "Request failed (" + r.status + ")");

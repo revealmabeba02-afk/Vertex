@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/command/command.css" />
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="cmd-login-body">
   <div class="cmd-login-card">
@@ -17,37 +18,74 @@
       <h1>Vertex Command</h1>
       <p>Private operations headquarters</p>
     </div>
-    <form id="pin-form" class="cmd-login-form">
-      <label for="pin">Enter PIN</label>
-      <input type="password" id="pin" name="pin" autocomplete="current-password" required placeholder="••••••••" />
-      <button type="submit" class="cmd-btn cmd-btn--primary">Unlock</button>
+    <form id="login-form" class="cmd-login-form">
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" autocomplete="username" required placeholder="you@example.com" />
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="••••••••" />
+      <button type="submit" class="cmd-btn cmd-btn--primary">Sign in</button>
       <div id="login-error" class="cmd-login-error" hidden></div>
     </form>
   </div>
   <script>
-    document.getElementById("pin-form").addEventListener("submit", async (e) => {
+    let supabaseClient = null;
+    async function initSupabase() {
+      try {
+        const r = await fetch("/config.js");
+        const text = await r.text();
+        const m = text.match(/window\.APP_CONFIG\s*=\s*(\{.*\})/s);
+        if (m) {
+          const cfg = JSON.parse(m[1]);
+          supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+        }
+      } catch (e) {
+        console.error("Config load failed:", e);
+      }
+      if (!supabaseClient) {
+        const url = (window.VERTEX_SUPABASE_URL || "").trim();
+        const key = (window.VERTEX_SUPABASE_ANON_KEY || "").trim();
+        if (url && key) supabaseClient = window.supabase.createClient(url, key);
+      }
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const pin = document.getElementById("pin").value;
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
       const errEl = document.getElementById("login-error");
       errEl.hidden = true;
+      if (!supabaseClient) {
+        errEl.textContent = "Supabase not configured.";
+        errEl.hidden = false;
+        return;
+      }
       try {
-        const r = await fetch("/command/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin })
-        });
-        const data = await r.json();
-        if (r.ok && data.ok) {
-          window.location.href = data.redirect || "/command";
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (data?.session?.access_token) {
+          localStorage.setItem("vx_command_token", data.session.access_token);
+          window.location.href = "/command";
         } else {
-          errEl.textContent = data.error || "Incorrect PIN.";
+          errEl.textContent = "No session returned.";
           errEl.hidden = false;
         }
-      } catch {
-        errEl.textContent = "Connection error.";
+      } catch (err) {
+        errEl.textContent = err.message || "Sign in failed.";
         errEl.hidden = false;
       }
     });
+
+    (async () => {
+      await initSupabase();
+      // If already logged in, redirect
+      if (supabaseClient) {
+        const { data } = await supabaseClient.auth.getSession();
+        if (data?.session?.access_token) {
+          localStorage.setItem("vx_command_token", data.session.access_token);
+          window.location.href = "/command";
+        }
+      }
+    })();
   </script>
 </body>
 </html>
