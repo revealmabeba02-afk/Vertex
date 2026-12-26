@@ -2848,8 +2848,8 @@
           const alertEl = document.getElementById("system-alert");
           if (alertEl) {
             alertEl.hidden = false;
-            alertEl.textContent =
-              "Your login session expired, so no panel can load. Open /login, sign in as the admin account, then come back here. The PIN only unlocks this page — it does not refresh your session.";
+            alertEl.innerHTML =
+              'Your login session expired. <a href="/login?next=/admin" style="color:var(--vx-gold);text-decoration:underline;font-weight:600">Sign in again</a> to load the dashboard. The PIN only unlocks this page - it does not refresh your session.';
           }
           document.querySelectorAll(".users-empty").forEach((el) => {
             if (/loading/i.test(el.textContent || "")) el.textContent = "Session expired — sign in again at /login.";
