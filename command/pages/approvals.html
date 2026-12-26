@@ -29,7 +29,7 @@
   </nav>
   <main class="cmd-main">
     <div class="cmd-topbar"><h1>Approvals</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--yellow"></span> Pending actions</span></div></div>
-    <div class="cmd-alert cmd-alert--warning">All write actions require PIN re-verification. Finance Guardian is read-only; actions here are owner-approved.</div>
+    <div class="cmd-alert cmd-alert--warning">All write actions require owner authentication. Finance Guardian is read-only; actions here are owner-approved.</div>
     <div class="cmd-card">
       <div class="cmd-card-title">Pending Orders</div>
       <div id="pending-orders" class="cmd-empty">Loading…</div>
@@ -66,10 +66,9 @@
       }
     }
     window.markPaid = async function(id) {
-      var pin = prompt("Enter PIN to confirm mark-paid:");
-      if (!pin) return;
+      if (!confirm("Mark this order as paid?")) return;
       try {
-        await api("/api/admin/orders/" + id + "/mark-paid", { method: "POST", body: { pin: pin } });
+        await api("/api/admin/orders/" + id + "/mark-paid", { method: "POST", body: {} });
         alert("Order marked as paid.");
         load();
       } catch (e) {
