@@ -25,3 +25,5 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         sync: false
+      - key: COMMAND_PROXY_SECRET
+        sync: false

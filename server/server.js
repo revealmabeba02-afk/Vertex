@@ -80,6 +80,26 @@ function adminPinCookieIsValid(cookieHeader) {
   }
 }
 
+// --- Vertex Command owner proof --------------------------------------------
+// Vertex Command has no PIN. Its server verifies the owner's Supabase session
+// (same ADMIN_EMAIL check as here) and signs each proxied backend call with
+// COMMAND_PROXY_SECRET, a server-only secret the browser never sees. The proof
+// binds the timestamp, HTTP method, URL and the owner's Bearer token, so it
+// cannot be reused for another request or another account. Every /api/admin
+// route still runs its own requireUser + ADMIN_EMAIL gate; this proof only
+// stands in for the legacy /admin PIN cookie on calls that came through the
+// Command proxy.
+const commandProof = require("./commandProof");
+const COMMAND_PROXY_SECRET = (process.env.COMMAND_PROXY_SECRET || "").trim();
+
+function commandProofValid(req) {
+  return commandProof.verify(COMMAND_PROXY_SECRET, req.headers["x-vertex-command"], {
+    method: req.method,
+    urlPath: req.originalUrl || req.url || "",
+    authorization: String(req.headers.authorization || "")
+  });
+}
+
 // --- Hidden admin entry ----------------------------------------------------
 // The PIN protects the door; this hides the door. /admin and /brain return 404
 // to anyone without the entry cookie, and the only way to get that cookie is
@@ -1126,6 +1146,9 @@ app.use("/api/admin", (req, res, next) => {
   ) {
     return next();
   }
+  // Command calls carry a server-signed owner proof instead of the PIN cookie.
+  // Individual routes below still enforce requireUser + ADMIN_EMAIL.
+  if (commandProofValid(req)) return next();
   return requireAdminPin(req, res, next);
 });
 
@@ -1493,7 +1516,7 @@ app.get("/api/admin/key-check", requireUser, async (req, res) => {
 // server's own environment. For a live provider handshake use
 // /api/admin/key-check, which spends a real request.
 app.get("/api/admin/truth", requireUser, async (req, res) => {
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
+  if (!adminPinCookieIsValid(req.headers.cookie) && !commandProofValid(req)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
@@ -2550,6 +2573,13 @@ const watcher = createWatcher({
 // writes marketing/growth briefs for the owner. Admin-only endpoints.
 const { createGrowthAgent } = require("./growth");
 const growth = createGrowthAgent();
+
+// Let agent tools read the live watcher and growth feeds so 002 Intel and 004
+// Watchman report real runtime state instead of placeholder notes.
+require("./agentTools").setRuntimeProviders({
+  watcherFeed: (opts) => watcher.feed(opts || { limit: 5 }),
+  growthFeed: (limit) => growth.feed(limit == null ? 5 : limit)
+});
 
 
 // --- Scan history ---------------------------------------------------------
@@ -4775,7 +4805,7 @@ app.post("/api/admin/credits/adjust", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
+  if (!adminPinCookieIsValid(req.headers.cookie) && !commandProofValid(req)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
   const email = String(req.body?.email || "").trim();
@@ -4809,7 +4839,7 @@ app.post("/api/admin/users/ban", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
+  if (!adminPinCookieIsValid(req.headers.cookie) && !commandProofValid(req)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
   const email = String(req.body?.email || "").trim();
@@ -4966,7 +4996,7 @@ app.post("/api/admin/orders/:id/mark-paid", requireUser, async (req, res) => {
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
     return res.status(403).json({ error: "Not authorized." });
   }
-  if (!adminPinCookieIsValid(req.headers.cookie)) {
+  if (!adminPinCookieIsValid(req.headers.cookie) && !commandProofValid(req)) {
     return res.status(401).json({ error: "Unlock /admin with the PIN first." });
   }
   if (!CREDIT_FULFILL_SECRET) {
@@ -5683,6 +5713,9 @@ app.post("/api/admin/q3", requireUser, (req, res) => {
 // Q4 - the free-AI swarm. Read-only status for the admin card: provider
 // names, env var names, ready booleans and last probe. Never the keys.
 app.get("/api/admin/q4", requireUser, (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "Not authorized." });
+  }
   res.set("Cache-Control", "no-store");
   res.json({ providers: q4.status(), ready: q4.readyCount(), total: q4.PROVIDERS.length });
 });
@@ -5690,6 +5723,9 @@ app.get("/api/admin/q4", requireUser, (req, res) => {
 // Probe every configured Q4 provider with a one-word prompt, in parallel.
 // Non-financial admin action, so the normal entry + PIN gate is enough.
 app.post("/api/admin/q4/test", requireUser, async (req, res) => {
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "Not authorized." });
+  }
   res.set("Cache-Control", "no-store");
   try {
     const providers = await q4.testAll();
@@ -7525,6 +7561,19 @@ app.listen(PORT, () => {
     console.log("Admin entry: hidden entry configured; /admin and /brain are 404 without it.");
   }
   if (!ISOLATED_TEST_MODE) watcher.start();
+  // Agent runtime: register all nine agents with the tool connector and start
+  // the real timers for 001/002/004. The owner can pause/resume individual
+  // agent schedules or stop/start agents from the Command Agent Centre.
+  if (!ISOLATED_TEST_MODE) {
+    try {
+      const agentConnector = require("./agentConnector");
+      agentConnector.connectAllAgents();
+      const agentScheduler = require("./agentScheduler");
+      agentScheduler.startSchedulers();
+    } catch (err) {
+      console.error("Agent runtime startup error:", err.message);
+    }
+  }
   // Refund charges whose lease expired. This runs at startup and every five
   // minutes; active jobs keep a future lease and are not touched.
   if (!ISOLATED_TEST_MODE) {

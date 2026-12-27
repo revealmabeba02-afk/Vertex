@@ -28,10 +28,12 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Customers</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-topbar"><h1>Customers</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
     <div class="cmd-card">
       <div class="cmd-card-title">User List</div>
+      <div id="users-msg" class="cmd-msg"></div>
       <div id="customers" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Ban/Unban changes the customer's login access in Supabase and writes an audit entry.</div>
     </div>
     <div class="cmd-card">
       <div class="cmd-card-title">Broker Accounts</div>
@@ -50,21 +52,44 @@
 <script>
   (function() {
     var api = window.VertexCommandAuth.api;
+    var busy = false;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    function setMsg(text, ok) {
+      var el = document.getElementById("users-msg");
+      el.textContent = text || "";
+      el.className = "cmd-msg" + (text ? (ok ? " cmd-msg--ok" : " cmd-msg--err") : "");
+    }
+    function numOrDash(v) {
+      return (v === null || v === undefined || v === "" || isNaN(Number(v))) ? "&mdash;" : esc(Number(v).toLocaleString());
+    }
+
     async function load() {
       try {
         var data = await api("/api/admin/users");
         var el = document.getElementById("customers");
         if (data && data.users && data.users.length > 0) {
-          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>Email</th><th>Balance</th><th>Scans</th><th>Banned</th></tr></thead><tbody>' +
+          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>Email</th><th>Balance</th><th>Scans</th><th>Banned</th><th>Name</th><th>Pair</th><th>Image</th><th>Paid USD</th><th>Control</th></tr></thead><tbody>' +
             data.users.map(function(u) {
               var BAL_UNKNOWN = (u.balance === null || u.balance === undefined);
               var pairKnown = (u.pair_scans !== null && u.pair_scans !== undefined);
               var imageKnown = (u.image_scans !== null && u.image_scans !== undefined);
               var scansLabel = (pairKnown || imageKnown) ? String((pairKnown ? Number(u.pair_scans) : 0) + (imageKnown ? Number(u.image_scans) : 0)) : "&mdash;";
               var bannedLabel = u.banned === true ? "Yes" : (u.banned === false ? "No" : "&mdash;");
-              return '<tr><td class="cmd-mono">' + esc(String(u.id).slice(0,8)) + '</td><td>' + esc(u.email) + '</td><td class="cmd-mono">' + (BAL_UNKNOWN ? "&mdash;" : esc(String(u.balance))) + '</td><td>' + scansLabel + '</td><td>' + bannedLabel + '</td></tr>';
+              var control = "";
+              if (u.banned === true) {
+                control = '<button type="button" class="cmd-btn cmd-btn--sm" data-ban="' + esc(u.email) + '" data-banned="1">Unban</button>';
+              } else if (u.banned === false) {
+                control = '<button type="button" class="cmd-btn cmd-btn--sm cmd-btn--danger" data-ban="' + esc(u.email) + '" data-banned="0">Ban</button>';
+              } else {
+                control = '<span class="cmd-muted">&mdash;</span>';
+              }
+              return '<tr><td class="cmd-mono">' + esc(String(u.id).slice(0,8)) + '</td><td>' + esc(u.email) + '</td><td class="cmd-mono">' + (BAL_UNKNOWN ? "&mdash;" : esc(String(u.balance))) + '</td><td>' + scansLabel + '</td><td>' + bannedLabel + '</td><td>' + esc(u.full_name || "—") + '</td><td class="cmd-mono">' + numOrDash(u.pair_scans) + '</td><td class="cmd-mono">' + numOrDash(u.image_scans) + '</td><td class="cmd-mono">' + numOrDash(u.paid_usd) + '</td><td>' + control + '</td></tr>';
             }).join("") + '</tbody></table></div>';
+          el.querySelectorAll("button[data-ban]").forEach(function(btn) {
+            btn.addEventListener("click", function() {
+              setBanned(btn.getAttribute("data-ban"), btn.getAttribute("data-banned") === "1");
+            });
+          });
         } else {
           el.innerHTML = '<div class="cmd-empty">No customers found.</div>';
         }
@@ -86,6 +111,24 @@
         document.getElementById("brokers").innerHTML = '<div class="cmd-empty">Could not load broker accounts: ' + esc(e.message) + '</div>';
       }
     }
+
+    async function setBanned(email, isBanned) {
+      if (busy) return;
+      var action = isBanned ? "Unban" : "Ban";
+      if (!confirm(action + " " + email + "?")) return;
+      var reason = prompt("Reason for " + action.toLowerCase() + "ning " + email + " (optional, recorded in audit log):", "");
+      if (reason === null) return;
+      busy = true;
+      try {
+        await api("/api/admin/users/ban", { method: "POST", body: { email: email, banned: !isBanned, reason: String(reason).trim() } });
+        setMsg(action + "ned: " + email + ".", true);
+        await load();
+      } catch (e) {
+        setMsg(action + " failed: " + e.message, false);
+      }
+      busy = false;
+    }
+
     load(); setInterval(load, 30000);
   })();
 </script>

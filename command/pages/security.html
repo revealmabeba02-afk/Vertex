@@ -28,18 +28,21 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Security Centre</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-topbar"><h1>Security Centre</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
+    <div class="cmd-alert cmd-alert--info">Manual Kick bans the intrusion's user and IP in the server-side intrusion block list. Auto-Kick does the same automatically when one IP repeats.</div>
     <div class="cmd-card">
       <div class="cmd-card-title">Intrusion Feed</div>
       <div id="intrusions" class="cmd-empty">Loading…</div>
+      <div id="intrusion-msg" class="cmd-msg"></div>
     </div>
     <div class="cmd-card">
       <div class="cmd-card-title">Error Feed</div>
       <div id="errors" class="cmd-empty">Loading…</div>
     </div>
     <div class="cmd-card">
-      <div class="cmd-card-title">Auto-Kick Toggle</div>
+      <div class="cmd-card-title">Auto-Kick Control</div>
       <div id="autokick" class="cmd-empty">Loading…</div>
+      <div id="autokick-msg" class="cmd-msg"></div>
     </div>
   </main>
   <nav class="cmd-bottom-nav">
@@ -54,16 +57,31 @@
 <script>
   (function() {
     var api = window.VertexCommandAuth.api;
+    var autoKickOn = false;
+    var busy = false;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    function setMsg(id, text, ok) {
+      var el = document.getElementById(id);
+      el.textContent = text || "";
+      el.className = "cmd-msg" + (text ? (ok ? " cmd-msg--ok" : " cmd-msg--err") : "");
+    }
+
     async function load() {
       try {
         var data = await api("/api/admin/intrusions");
         var el = document.getElementById("intrusions");
         if (data && data.intrusions && data.intrusions.length > 0) {
-          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>User</th><th>IP</th><th>Route</th><th>Reason</th><th>Action</th></tr></thead><tbody>' +
+          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>User</th><th>IP</th><th>Route</th><th>Reason</th><th>Action</th><th>Control</th></tr></thead><tbody>' +
             data.intrusions.map(function(i) {
-              return '<tr><td class="cmd-mono">' + esc(i.at ? new Date(i.at).toLocaleString() : "") + '</td><td>' + esc(i.user) + '</td><td class="cmd-mono">' + esc(i.ip) + '</td><td>' + esc(i.route) + '</td><td>' + esc(i.reason) + '</td><td>' + esc(i.action) + '</td></tr>';
+              var kicked = i.action === "KICK" || i.action === "AUTO-KICK";
+              var btn = kicked
+                ? '<span class="cmd-muted">Banned</span>'
+                : '<button type="button" class="cmd-btn cmd-btn--sm cmd-btn--danger" data-kick="' + esc(i.id) + '" data-label="' + esc(i.user + " @ " + i.ip + " on " + i.route) + '">Kick</button>';
+              return '<tr><td class="cmd-mono">' + esc(i.at ? new Date(i.at).toLocaleString() : "") + '</td><td>' + esc(i.user) + '</td><td class="cmd-mono">' + esc(i.ip) + '</td><td>' + esc(i.route) + '</td><td>' + esc(i.reason) + '</td><td>' + esc(i.action) + '</td><td>' + btn + '</td></tr>';
             }).join("") + '</tbody></table></div>';
+          el.querySelectorAll("button[data-kick]").forEach(function(btn) {
+            btn.addEventListener("click", function() { kick(btn.getAttribute("data-kick"), btn.getAttribute("data-label")); });
+          });
         } else {
           el.innerHTML = '<div class="cmd-empty">No intrusions recorded. Feed is empty until unauthorized requests occur.</div>';
         }
@@ -88,12 +106,47 @@
         var idata = await api("/api/admin/intrusions");
         var ael = document.getElementById("autokick");
         if (idata) {
-          ael.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><span>Auto-kick: ' + (idata.autoKick ? "ON" : "OFF") + '</span><span>Banned: ' + (idata.bannedCount || 0) + '</span></div>';
+          autoKickOn = !!idata.autoKick;
+          ael.innerHTML = '<div class="cmd-kv" style="margin-bottom:10px"><span>Auto-kick: <strong id="autokick-state">' + (autoKickOn ? "ON" : "OFF") + '</strong></span><span>Banned entries: <strong>' + (idata.bannedCount || 0) + '</strong></span></div>' +
+            '<button type="button" class="cmd-btn ' + (autoKickOn ? "" : "cmd-btn--primary") + '" id="autokick-toggle">' + (autoKickOn ? "Turn Auto-Kick OFF" : "Turn Auto-Kick ON") + '</button>' +
+            '<div class="cmd-note" style="margin-top:8px">In-memory control; resets to OFF when the backend restarts.</div>';
+          document.getElementById("autokick-toggle").addEventListener("click", toggleAutoKick);
         }
       } catch (e) {
-        document.getElementById("autokick").innerHTML = '<div class="cmd-empty">Could not load auto-kick status.</div>';
+        document.getElementById("autokick").innerHTML = '<div class="cmd-empty">Could not load auto-kick status: ' + esc(e.message) + '</div>';
       }
     }
+
+    async function kick(id, label) {
+      if (busy) return;
+      if (!confirm("Kick " + label + "? This adds the user and IP to the server block list.")) return;
+      busy = true;
+      try {
+        await api("/api/admin/intrusions/" + encodeURIComponent(id) + "/kick", { method: "POST", body: {} });
+        setMsg("intrusion-msg", "Kicked " + label + ".", true);
+        await load();
+      } catch (e) {
+        setMsg("intrusion-msg", "Kick failed: " + e.message, false);
+      }
+      busy = false;
+    }
+
+    async function toggleAutoKick() {
+      if (busy) return;
+      var next = !autoKickOn;
+      if (!confirm("Turn Auto-Kick " + (next ? "ON" : "OFF") + "?")) return;
+      busy = true;
+      try {
+        var res = await api("/api/admin/intrusions/auto-kick", { method: "POST", body: { enabled: next } });
+        autoKickOn = !!(res && res.autoKick);
+        setMsg("autokick-msg", "Auto-Kick is now " + (autoKickOn ? "ON" : "OFF") + ".", true);
+        await load();
+      } catch (e) {
+        setMsg("autokick-msg", "Toggle failed: " + e.message, false);
+      }
+      busy = false;
+    }
+
     load(); setInterval(load, 30000);
   })();
 </script>

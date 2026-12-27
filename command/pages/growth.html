@@ -28,13 +28,14 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Growth Intelligence</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-topbar"><h1>Growth Intelligence</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
     <div class="cmd-card">
-      <div class="cmd-card-title">002 Intel — Latest Brief</div>
+      <div class="cmd-card-title">Owner Status Briefing</div>
       <div id="brief" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Built from live health checks, user counts, support tickets and pending payments. The source is labelled AI or fallback template.</div>
     </div>
     <div class="cmd-card">
-      <div class="cmd-card-title">Growth Agent Feed</div>
+      <div class="cmd-card-title">002 Growth Agent Feed</div>
       <div id="growth-feed" class="cmd-empty">Loading…</div>
     </div>
     <div class="cmd-card">
@@ -55,34 +56,73 @@
   (function() {
     var api = window.VertexCommandAuth.api;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    function num(n) { return (n === null || n === undefined || n === "" || isNaN(Number(n))) ? "—" : Number(n).toLocaleString(); }
     async function load() {
       try {
         var brief = await api("/api/admin/briefing");
         var el = document.getElementById("brief");
-        if (brief && brief.brief) {
-          el.innerHTML = '<div style="white-space:pre-wrap;font-size:13px">' + esc(brief.brief.text || brief.brief) + '</div>';
+        if (brief && brief.text) {
+          el.innerHTML = '<div class="cmd-kv"><span>Source: <strong>' + esc(brief.source || "unknown") + '</strong></span></div><div class="cmd-pre">' + esc(brief.text) + '</div>';
         } else {
-          el.innerHTML = '<div class="cmd-empty">No brief available. 002 runs daily at scheduled time.</div>';
+          el.innerHTML = '<div class="cmd-empty">No briefing available.</div>';
         }
       } catch (e) {
-        document.getElementById("brief").innerHTML = '<div class="cmd-empty">Could not load brief: ' + esc(e.message) + '</div>';
+        document.getElementById("brief").innerHTML = '<div class="cmd-empty">Could not load briefing: ' + esc(e.message) + '</div>';
       }
+
       try {
         var gf = await api("/api/growth/feed");
         var el2 = document.getElementById("growth-feed");
-        if (gf && gf.feed) {
-          el2.innerHTML = '<div style="white-space:pre-wrap;font-size:13px">' + esc(JSON.stringify(gf.feed).slice(0,2000)) + '</div>';
+        if (gf && typeof gf === "object") {
+          var briefs = Array.isArray(gf.briefs) ? gf.briefs : [];
+          var html = '<div class="cmd-kv">' +
+            '<span>AI ready: <strong>' + (gf.ready ? "yes" : "no") + '</strong></span>' +
+            '<span>Runs today: <strong>' + num(gf.runsToday) + ' / ' + num(gf.maxRunsPerDay) + '</strong></span>' +
+            (gf.lastError ? '<span style="color:var(--cmd-warning)">Last error: ' + esc(gf.lastError) + '</span>' : '') +
+            '</div>';
+          if (briefs.length > 0) {
+            html += briefs.map(function(b) {
+              var srcs = (Array.isArray(b.sources) && b.sources.length)
+                ? '<div class="cmd-note">Sources: ' + b.sources.map(function(s) { return esc(typeof s === "string" ? s : (s && (s.title || s.url) ? (s.title || s.url) : JSON.stringify(s))); }).join(" · ") + '</div>'
+                : '';
+              return '<div style="padding:10px 0;border-bottom:1px solid var(--cmd-border)">' +
+                '<div><strong>' + esc(b.label || b.kind || "Brief") + '</strong> <span class="cmd-muted">' + esc(b.at ? new Date(b.at).toLocaleString() : "") + '</span>' +
+                (b.ungrounded ? ' <span class="cmd-pill cmd-pill--warn">ungrounded</span>' : '') + '</div>' +
+                '<div class="cmd-pre" style="margin-top:6px">' + esc(b.text || "") + '</div>' + srcs + '</div>';
+            }).join("");
+          } else {
+            html += '<div class="cmd-empty">No growth briefs recorded since this process started.</div>';
+          }
+          el2.innerHTML = html;
         } else {
           el2.innerHTML = '<div class="cmd-empty">No growth feed data.</div>';
         }
       } catch (e) {
         document.getElementById("growth-feed").innerHTML = '<div class="cmd-empty">Could not load growth feed: ' + esc(e.message) + '</div>';
       }
+
       try {
         var wf = await api("/api/watch/feed");
         var el3 = document.getElementById("watcher-feed");
-        if (wf && wf.alerts) {
-          el3.innerHTML = wf.alerts.length > 0 ? wf.alerts.map(function(a){ return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)"><strong>' + esc(a.symbol) + '</strong> ' + esc(a.title) + ' <span class="cmd-muted">' + esc(a.at) + '</span></div>'; }).join("") : '<div class="cmd-empty">No watcher alerts.</div>';
+        if (wf && typeof wf === "object") {
+          var alerts = Array.isArray(wf.alerts) ? wf.alerts : [];
+          var whtml = '<div class="cmd-kv">' +
+            '<span>Watcher: <strong>' + (wf.enabled ? "enabled" : "disabled") + '</strong></span>' +
+            '<span>Market: <strong>' + (wf.marketOpen ? "open" : "closed") + '</strong></span>' +
+            '<span>Watching: <strong>' + num(wf.watching) + ' symbols</strong></span>' +
+            '<span>Last tick: <strong>' + esc(wf.lastTickAt ? new Date(wf.lastTickAt).toLocaleString() : "never") + '</strong></span>' +
+            '<span>Calls today: <strong>' + num(wf.callsToday) + ' / ' + num(wf.maxCallsPerDay) + '</strong></span>' +
+            (wf.lastError ? '<span style="color:var(--cmd-warning)">Last error: ' + esc(wf.lastError) + '</span>' : '') +
+            '</div>';
+          if (alerts.length > 0) {
+            whtml += '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Symbol</th><th>TF</th><th>Severity</th><th>Alert</th></tr></thead><tbody>' +
+              alerts.map(function(a) {
+                return '<tr><td class="cmd-mono">' + esc(a.at ? new Date(a.at).toLocaleString() : "") + '</td><td>' + esc(a.symbol) + '</td><td>' + esc(a.timeframe || "—") + '</td><td>' + esc(a.severity || a.kind || "—") + '</td><td>' + esc(a.title || "") + (a.detail ? '<div class="cmd-muted" style="margin-top:3px">' + esc(a.detail) + '</div>' : '') + '</td></tr>';
+              }).join("") + '</tbody></table></div>';
+          } else {
+            whtml += '<div class="cmd-empty">No watcher alerts yet.</div>';
+          }
+          el3.innerHTML = whtml;
         } else {
           el3.innerHTML = '<div class="cmd-empty">No watcher data.</div>';
         }

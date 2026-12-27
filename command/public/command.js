@@ -169,11 +169,23 @@
       });
     }
 
+    // Agents Active (24h): registered roster from agent-roles, measured activity
+    // (status running/done = an event within the last 24h) from agent-jobs.
     try {
-      const agents = await api("/api/admin/agent-jobs");
-      if (agents && agents.jobs && el("m-agents")) {
-        const online = agents.jobs.filter(function (j) { return j.status === "running" || j.status === "done"; }).length;
-        el("m-agents").textContent = online + "/" + agents.jobs.length;
+      const results = await Promise.all([
+        api("/api/admin/agent-roles"),
+        api("/api/admin/agent-jobs")
+      ]);
+      const roles = results[0];
+      const jobs = results[1];
+      if (el("m-agents")) {
+        const total = roles && typeof roles.count === "number"
+          ? roles.count
+          : (roles && Array.isArray(roles.agents) ? roles.agents.length : null);
+        const active = jobs && Array.isArray(jobs.jobs)
+          ? jobs.jobs.filter(function (j) { return j.status === "running" || j.status === "done"; }).length
+          : null;
+        el("m-agents").textContent = (total !== null && active !== null) ? active + "/" + total : "-";
       }
     } catch (e) {
       if (el("m-agents")) el("m-agents").textContent = "-";

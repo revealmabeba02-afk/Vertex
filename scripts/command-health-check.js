@@ -22,6 +22,8 @@ const ROOT = path.join(__dirname, "..");
 const SERVER_DIR = path.join(ROOT, "server");
 const ENTRY_KEY = "test-entry-key-7f3c9a2e5b";
 const OWNER_EMAIL = "owner@example.test";
+const PROXY_SECRET = "test-command-proxy-secret-0123456789";
+const { verify: verifyProof } = require("../server/commandProof");
 
 let pass = 0;
 let fail = 0;
@@ -65,7 +67,7 @@ function startMockServer(port) {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      seen.push({ method: req.method, url: req.url, auth: req.headers.authorization || "" });
+      seen.push({ method: req.method, url: req.url, auth: req.headers.authorization || "", proof: req.headers["x-vertex-command"] || "" });
       const json = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
       const auth = req.headers.authorization || "";
       const token = auth.replace(/^Bearer\s+/i, "");
@@ -99,6 +101,12 @@ function startMockServer(port) {
       if (req.url.startsWith("/api/admin/errors")) return json(200, { errors: [] });
       if (req.url.startsWith("/api/admin/intrusions")) return json(200, { intrusions: [] });
       if (req.url.startsWith("/api/admin/agent-events")) return json(200, { events: [] });
+      if (req.url === "/api/admin/truth") return json(200, { at: "2026-12-27T00:00:00Z", ai: { gemini: true }, imageScan: false, note: "mock truth" });
+      if (req.url === "/api/admin/agents/chat" && req.method === "POST") {
+        let parsed = {};
+        try { parsed = JSON.parse(body || "{}"); } catch (_) {}
+        return json(200, { reply: "mock reply to " + String(parsed.message || ""), agent: parsed.agent || "", source: "facts" });
+      }
       return json(404, { error: "mock: not found" });
     });
   });
@@ -123,6 +131,7 @@ function startMockServer(port) {
       COMMAND_PORT: String(cmdPort),
       ADMIN_ENTRY_KEY: ENTRY_KEY,
       ADMIN_EMAIL: OWNER_EMAIL,
+      COMMAND_PROXY_SECRET: PROXY_SECRET,
       SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
       SUPABASE_ANON_KEY: "test-anon-key"
     },
@@ -216,7 +225,33 @@ function startMockServer(port) {
     const blocked = await fetch(`${base}/api/admin/not-whitelisted`, { headers: { ...H, Authorization: "Bearer good-token" } });
     check("non-whitelisted endpoint -> 404 Endpoint not available in Command.", blocked.status === 404);
 
-    console.log("\n5. Customers page fields / no fake zeros");
+    console.log("\n5. Owner proof on proxied calls");
+    const usersCall = seen.filter((x) => x.method === "GET" && x.url === "/api/admin/users").pop();
+    check("proxy signs backend calls with X-Vertex-Command", usersCall && verifyProof(PROXY_SECRET, usersCall.proof, { method: "GET", urlPath: "/api/admin/users", authorization: "Bearer good-token" }), usersCall && usersCall.proof);
+    check("proof is bound to method + URL + owner token", usersCall && !verifyProof(PROXY_SECRET, usersCall.proof, { method: "POST", urlPath: "/api/admin/users", authorization: "Bearer good-token" }) && !verifyProof(PROXY_SECRET, usersCall.proof, { method: "GET", urlPath: "/api/admin/users", authorization: "Bearer other-token" }) && !verifyProof("other-secret", usersCall.proof, { method: "GET", urlPath: "/api/admin/users", authorization: "Bearer good-token" }));
+    const truth = await fetch(`${base}/api/admin/truth`, { headers: { ...H, Authorization: "Bearer good-token" } });
+    const truthBody = await truth.json().catch(() => ({}));
+    const truthCall = seen.filter((x) => x.url === "/api/admin/truth").pop();
+    check("newly whitelisted GET /api/admin/truth is proxied with proof", truth.status === 200 && truthBody.note === "mock truth" && truthCall && verifyProof(PROXY_SECRET, truthCall.proof, { method: "GET", urlPath: "/api/admin/truth", authorization: "Bearer good-token" }), "status=" + truth.status);
+    const chatRes = await fetch(`${base}/api/admin/agents/chat`, {
+      method: "POST",
+      headers: { ...H, Authorization: "Bearer good-token", "Content-Type": "application/json" },
+      body: JSON.stringify({ agent: "001", message: "hi" })
+    });
+    const chatBody = await chatRes.json().catch(() => ({}));
+    const chatCall = seen.filter((x) => x.url === "/api/admin/agents/chat").pop();
+    check("POST /api/admin/agents/chat is proxied with body + POST-bound proof", chatRes.status === 200 && chatBody.reply === "mock reply to hi" && chatCall && verifyProof(PROXY_SECRET, chatCall.proof, { method: "POST", urlPath: "/api/admin/agents/chat", authorization: "Bearer good-token" }), JSON.stringify(chatBody));
+    const brainPost = await fetch(`${base}/api/brain`, {
+      method: "POST",
+      headers: { ...H, Authorization: "Bearer good-token", "Content-Type": "application/json" },
+      body: "{}"
+    });
+    check("non-existent /api/brain POST is not whitelisted", brainPost.status === 404, "status=" + brainPost.status);
+    const healthRes = await fetch(`${base}/api/health`, { headers: { ...H, Authorization: "Bearer good-token" } });
+    const healthCall = seen.filter((x) => x.method === "GET" && x.url === "/api/health").pop();
+    check("GET /api/health is proxied with a signed proof", healthRes.status === 200 && healthCall && verifyProof(PROXY_SECRET, healthCall.proof, { method: "GET", urlPath: "/api/health", authorization: "Bearer good-token" }), "status=" + healthRes.status);
+
+    console.log("\n6. Customers page fields / no fake zeros");
     const customersHtml = await (await fetch(`${base}/command/customers`, { headers: H })).text();
     check("customers page uses pair_scans + image_scans (not u.scans)", customersHtml.includes("pair_scans") && customersHtml.includes("image_scans") && !customersHtml.includes("u.scans"));
     check("customers page shows em dash for unknown balance/banned", customersHtml.includes("&mdash;") && customersHtml.includes("BAL_UNKNOWN"));

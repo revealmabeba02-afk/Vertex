@@ -28,10 +28,11 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Audit Trail</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-topbar"><h1>Audit Trail</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
     <div class="cmd-card">
       <div class="cmd-card-title">Admin Audit Log</div>
       <div id="audit" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Last 100 admin actions recorded in Supabase.</div>
     </div>
   </main>
   <nav class="cmd-bottom-nav">
@@ -50,14 +51,17 @@
     async function load() {
       try {
         var data = await api("/api/admin/audit-log");
+        var items = (data && Array.isArray(data.items)) ? data.items : [];
         var el = document.getElementById("audit");
-        if (data && data.logs && data.logs.length > 0) {
+        if (items.length > 0) {
           el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead><tbody>' +
-            data.logs.map(function(l) {
-              return '<tr><td class="cmd-mono">' + esc(l.created_at ? new Date(l.created_at).toLocaleString() : "") + '</td><td>' + esc(l.actor_email) + '</td><td>' + esc(l.action) + '</td><td class="cmd-mono">' + esc(l.detail) + '</td></tr>';
+            items.map(function(l) {
+              var detail = l.detail;
+              if (detail && typeof detail === "object") detail = JSON.stringify(detail);
+              return '<tr><td class="cmd-mono">' + esc(l.created_at ? new Date(l.created_at).toLocaleString() : "") + '</td><td>' + esc(l.actor_email || "—") + '</td><td>' + esc(l.action || "—") + '</td><td class="cmd-mono">' + esc(detail == null ? "—" : detail) + '</td></tr>';
             }).join("") + '</tbody></table></div>';
         } else {
-          el.innerHTML = '<div class="cmd-empty">No audit entries.</div>';
+          el.innerHTML = '<div class="cmd-empty">No audit entries recorded yet.</div>';
         }
       } catch (e) {
         document.getElementById("audit").innerHTML = '<div class="cmd-empty">Could not load audit log: ' + esc(e.message) + '</div>';

@@ -17,10 +17,27 @@ const modelProvider = require("./modelProvider");
 
 // Scheduler state
 const SCHEDULERS = {};
+const PAUSED = new Set();
+const IN_FLIGHT = {};
+const SCHEDULED_AGENTS = ["001", "002", "004"];
 let _schedulerRunning = false;
+
+function canScheduledRun(agentId) {
+  return _schedulerRunning && !PAUSED.has(agentId) && connector.isAgentConnected(agentId);
+}
+
+function beginRun(agentId) {
+  IN_FLIGHT[agentId] = (IN_FLIGHT[agentId] || 0) + 1;
+}
+
+function endRun(agentId) {
+  IN_FLIGHT[agentId] = Math.max(0, (IN_FLIGHT[agentId] || 1) - 1);
+  if (IN_FLIGHT[agentId] === 0) delete IN_FLIGHT[agentId];
+}
 
 // Run an agent task with timing and error handling
 async function runAgentTask(agentId, taskName, taskFn) {
+  beginRun(agentId);
   const started = Date.now();
   try {
     const result = await taskFn();
@@ -33,6 +50,8 @@ async function runAgentTask(agentId, taskName, taskFn) {
     logAgentEvent(agentId, false, `${taskName} failed: ${err.message}`, ms);
     engine.addAgentMemory(agentId, { content: `Task failed: ${taskName} — ${err.message}`, source: "scheduler", verified: false });
     return { ok: false, error: err.message, ms };
+  } finally {
+    endRun(agentId);
   }
 }
 
@@ -168,19 +187,21 @@ async function runWatchmanCheck() {
 
 // Start all schedulers
 function startSchedulers() {
-  if (_schedulerRunning) return;
+  if (_schedulerRunning) return { ok: true, running: true };
   _schedulerRunning = true;
 
   // 001 Operator: hourly (every 60 min)
   SCHEDULERS["001"] = setInterval(() => {
+    if (!canScheduledRun("001")) return;
     runOperatorHealthCheck().catch((err) => console.error("001 scheduler error:", err.message));
   }, 60 * 60 * 1000);
   SCHEDULERS["001"].unref();
 
   // 002 Intel: daily (every 24 hours, but first run after 5 min)
   SCHEDULERS["002"] = setTimeout(() => {
-    runIntelBrief().catch((err) => console.error("002 scheduler error:", err.message));
+    if (canScheduledRun("002")) runIntelBrief().catch((err) => console.error("002 scheduler error:", err.message));
     SCHEDULERS["002"] = setInterval(() => {
+      if (!canScheduledRun("002")) return;
       runIntelBrief().catch((err) => console.error("002 scheduler error:", err.message));
     }, 24 * 60 * 60 * 1000);
     SCHEDULERS["002"].unref();
@@ -190,12 +211,14 @@ function startSchedulers() {
   // 003 Warden: on-demand (triggered by failures, no automatic schedule)
   // 004 Watchman: every 30 min during market hours
   SCHEDULERS["004"] = setInterval(() => {
+    if (!canScheduledRun("004")) return;
     runWatchmanCheck().catch((err) => console.error("004 scheduler error:", err.message));
   }, 30 * 60 * 1000);
   SCHEDULERS["004"].unref();
 
   console.log("[AgentScheduler] Started: 001 (hourly), 002 (daily), 004 (30min)");
   logAgentEvent("system", true, "Agent scheduler started", null);
+  return { ok: true, running: true };
 }
 
 // Stop all schedulers
@@ -208,6 +231,30 @@ function stopSchedulers() {
   _schedulerRunning = false;
   console.log("[AgentScheduler] Stopped all schedulers");
   logAgentEvent("system", true, "Agent scheduler stopped", null);
+  return { ok: true, running: false };
+}
+
+// Pause / resume a scheduled agent (001, 002, 004). On-demand agents have no timer to pause.
+function pauseAgent(agentId) {
+  const agent = getAgentById(agentId);
+  if (!agent) return { error: `Unknown agent: ${agentId}` };
+  if (!SCHEDULED_AGENTS.includes(agent.id)) {
+    return { error: `Agent ${agent.id} is on-demand only — it has no schedule to pause.` };
+  }
+  PAUSED.add(agent.id);
+  logAgentEvent(agent.id, true, "Schedule paused by owner", null);
+  return { ok: true, agent: agent.id, paused: true };
+}
+
+function resumeAgent(agentId) {
+  const agent = getAgentById(agentId);
+  if (!agent) return { error: `Unknown agent: ${agentId}` };
+  if (!SCHEDULED_AGENTS.includes(agent.id)) {
+    return { error: `Agent ${agent.id} is on-demand only — it has no schedule to resume.` };
+  }
+  PAUSED.delete(agent.id);
+  logAgentEvent(agent.id, true, "Schedule resumed by owner", null);
+  return { ok: true, agent: agent.id, paused: false };
 }
 
 // Run a specific agent's task manually
@@ -243,6 +290,7 @@ async function runAgentManually(agentId) {
 
 // Generic sub-agent runner
 async function runSubAgent(agentId, taskName, taskFn) {
+  beginRun(agentId);
   const started = Date.now();
   try {
     const result = await taskFn();
@@ -254,6 +302,8 @@ async function runSubAgent(agentId, taskName, taskFn) {
     const ms = Date.now() - started;
     logAgentEvent(agentId, false, `${taskName} failed: ${err.message}`, ms);
     return { ok: false, error: err.message, ms };
+  } finally {
+    endRun(agentId);
   }
 }
 
@@ -261,11 +311,14 @@ async function runSubAgent(agentId, taskName, taskFn) {
 function getSchedulerStatus() {
   return {
     running: _schedulerRunning,
+    scheduledAgents: SCHEDULED_AGENTS.slice(),
+    paused: Array.from(PAUSED),
+    inFlight: { ...IN_FLIGHT },
     agents: {
-      "001": { scheduled: !!SCHEDULERS["001"], interval: "60min" },
-      "002": { scheduled: !!SCHEDULERS["002"], interval: "24h (first after 5min)" },
-      "003": { scheduled: false, interval: "on-demand" },
-      "004": { scheduled: !!SCHEDULERS["004"], interval: "30min" }
+      "001": { scheduled: !!SCHEDULERS["001"], interval: "60min", paused: PAUSED.has("001"), running: !!IN_FLIGHT["001"] },
+      "002": { scheduled: !!SCHEDULERS["002"], interval: "24h (first after 5min)", paused: PAUSED.has("002"), running: !!IN_FLIGHT["002"] },
+      "003": { scheduled: false, interval: "on-demand", paused: false, running: !!IN_FLIGHT["003"] },
+      "004": { scheduled: !!SCHEDULERS["004"], interval: "30min", paused: PAUSED.has("004"), running: !!IN_FLIGHT["004"] }
     }
   };
 }
@@ -273,6 +326,8 @@ function getSchedulerStatus() {
 module.exports = {
   startSchedulers,
   stopSchedulers,
+  pauseAgent,
+  resumeAgent,
   runAgentManually,
   getSchedulerStatus,
   runOperatorHealthCheck,

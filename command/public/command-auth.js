@@ -170,6 +170,32 @@
     });
   }
 
+  // Topbar connection indicator: measured from the real /api/health response,
+  // never a hardcoded "Online". Pages render <span id="cmd-conn"> in the
+  // topbar; this fills it once per page load.
+  function initConnectionStatus() {
+    var el = document.getElementById("cmd-conn");
+    if (!el) return;
+    function paint(color, label) {
+      el.innerHTML = '<span class="cmd-status-dot cmd-status-dot--' + color + '"></span> ' + label;
+    }
+    paint("yellow", "Checking...");
+    api("/api/health").then(function (h) {
+      if (h && h.ok === true) paint("green", "Backend OK");
+      else paint("red", "Backend error");
+    }).catch(function () {
+      paint("red", "Backend unreachable");
+    });
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initConnectionStatus);
+    } else {
+      initConnectionStatus();
+    }
+  }
+
   window.VertexCommandAuth = {
     TOKEN_KEY: TOKEN_KEY,
     REFRESH_KEY: REFRESH_KEY,
@@ -182,6 +208,7 @@
     ensureToken: ensureToken,
     refreshSession: refreshSession,
     isExpiring: isExpiring,
-    redirectToLogin: redirectToLogin
+    redirectToLogin: redirectToLogin,
+    initConnectionStatus: initConnectionStatus
   };
 })();

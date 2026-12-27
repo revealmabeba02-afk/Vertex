@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
-<title>AI Workforce — Vertex Command</title>
+<title>Vertex AI Workforce — Agent Command Centre</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -29,23 +29,121 @@
   </nav>
   <main class="cmd-main">
     <div class="cmd-topbar">
-      <h1>AI Workforce</h1>
-      <div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div>
+      <h1>Vertex AI Workforce</h1>
+      <div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div>
     </div>
-    <div class="cmd-alert cmd-alert--info">Agent status reflects measured execution from the event buffer. "No activity yet" means no events have been recorded since the last process start.</div>
-    <div class="cmd-agent-grid" id="agent-grid">
-      <div class="cmd-empty">Loading agents…</div>
+
+    <div class="cmd-alert cmd-alert--info">Agent Command Centre. Status and lines are measured from the live backend: a solid line means the agent is registered in the connector, and a dashed arrow means a real task delegation recorded in the engine audit log. Nothing is decorative.</div>
+
+    <div class="cmd-metrics" id="workforce-stats">
+      <div class="cmd-metric"><div class="cmd-metric-value" id="w-registered">—</div><div class="cmd-metric-label">Registered Agents</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="w-connected">—</div><div class="cmd-metric-label">Online (Connected)</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="w-working">—</div><div class="cmd-metric-label">Working Now</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="w-offline">—</div><div class="cmd-metric-label">Offline (Stopped)</div></div>
     </div>
+
+    <div class="cmd-card cmd-centre-card">
+      <div class="cmd-card-head">
+        <div>
+          <div class="cmd-card-title">Agent Command Centre</div>
+          <div class="cmd-section-sub">One brain, nine scoped agents. Click any agent to inspect jobs, memory, tools and history.</div>
+        </div>
+        <div class="cmd-row-actions">
+          <span class="cmd-muted" id="centre-updated" style="font-size:11px;align-self:center">Loading…</span>
+          <button type="button" class="cmd-btn cmd-btn--sm cmd-btn--ghost" id="refresh-centre">Refresh</button>
+        </div>
+      </div>
+      <div class="cmd-legend">
+        <span class="cmd-legend-item"><span class="cmd-legend-swatch"></span> Live connection (agent registered in connector)</span>
+        <span class="cmd-legend-item"><span class="cmd-legend-swatch cmd-legend-swatch--delegation"></span> Recorded delegation (from → to, audit-backed)</span>
+        <span class="cmd-legend-item"><span class="cmd-legend-swatch cmd-legend-swatch--off"></span> Offline / stopped</span>
+      </div>
+      <div class="cmd-topology" id="agent-topology">
+        <svg class="cmd-links" id="agent-links" aria-hidden="true"></svg>
+        <div class="cmd-brain-node" id="brain-node">
+          <div class="cmd-brain-kicker">Vertex Central Brain</div>
+          <div class="cmd-brain-title">Task coordination &amp; delegation</div>
+          <div class="cmd-brain-sub">Agent engine memory · queue · audit</div>
+          <div class="cmd-brain-counts" id="brain-counts"></div>
+          <div class="cmd-brain-scheduler" id="brain-scheduler">Scheduler: checking…</div>
+          <div class="cmd-brain-actions">
+            <button type="button" class="cmd-btn cmd-btn--sm cmd-btn--primary" id="scheduler-start">Start scheduler</button>
+            <button type="button" class="cmd-btn cmd-btn--sm" id="scheduler-stop">Stop scheduler</button>
+          </div>
+          <div class="cmd-msg" id="brain-msg"></div>
+          <a class="cmd-brain-link" href="/command/brain">Open Central Brain chat →</a>
+        </div>
+        <div class="cmd-agent-grid" id="agent-grid">
+          <div class="cmd-empty">Loading agents…</div>
+        </div>
+      </div>
+      <div class="cmd-note" id="topology-counts">Loading topology…</div>
+    </div>
+
+    <div class="cmd-split">
+      <div class="cmd-card" id="agent-detail-card">
+        <div class="cmd-card-head">
+          <div>
+            <div class="cmd-card-title">Agent Inspector</div>
+            <div class="cmd-section-sub">Jobs, memory, tools and history from the live backend.</div>
+          </div>
+        </div>
+        <div id="detail-body"><div class="cmd-empty">Select an agent from the map above.</div></div>
+      </div>
+
+      <div class="cmd-card" id="delegate-card">
+        <div class="cmd-card-title">Delegate a Task</div>
+        <div class="cmd-section-sub">Recorded in the engine audit log and shown as a real line on the map. Only agents with read permission (001, 002) can delegate.</div>
+        <form class="cmd-delegation-form" id="delegate-form">
+          <label class="cmd-field">From
+            <select class="cmd-input" id="delegate-from"></select>
+          </label>
+          <label class="cmd-field">To
+            <select class="cmd-input" id="delegate-to"></select>
+          </label>
+          <label class="cmd-field">Priority
+            <select class="cmd-input" id="delegate-priority">
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label class="cmd-field cmd-field--wide">Task title
+            <input class="cmd-input" id="delegate-title" type="text" maxlength="200" placeholder="e.g. Review open support tickets" autocomplete="off" />
+          </label>
+          <label class="cmd-field cmd-field--wide">Details (optional)
+            <textarea class="cmd-input" id="delegate-desc" maxlength="1000" placeholder="What should the agent do?"></textarea>
+          </label>
+          <div class="cmd-field--wide">
+            <button type="submit" class="cmd-btn cmd-btn--primary cmd-btn--sm" id="delegate-submit">Delegate task</button>
+          </div>
+        </form>
+        <div class="cmd-msg" id="delegate-msg"></div>
+        <div class="cmd-section-sub" style="margin-top:14px">Recent delegations</div>
+        <div class="cmd-delegation-list" id="delegation-list"><div class="cmd-empty">Loading…</div></div>
+      </div>
+    </div>
+
+    <div class="cmd-card">
+      <div class="cmd-card-title">Failures &amp; Alerts</div>
+      <div class="cmd-alert-list" id="agent-alerts"><div class="cmd-empty">Loading…</div></div>
+    </div>
+
+    <div class="cmd-split">
+      <div class="cmd-card">
+        <div class="cmd-card-title">Central Brain Engine</div>
+        <div id="engine-status" class="cmd-empty">Loading…</div>
+        <div class="cmd-section-sub" style="margin-top:14px">Shared memory</div>
+        <div id="shared-memory" class="cmd-empty">Loading…</div>
+      </div>
+      <div class="cmd-card">
+        <div class="cmd-card-title">Recent Agent Events</div>
+        <div id="agent-events" class="cmd-empty">Loading…</div>
+      </div>
+    </div>
+
     <div class="cmd-card cmd-mt-16">
-      <div class="cmd-card-title">Recent Agent Events</div>
-      <div id="agent-events" class="cmd-empty">Loading…</div>
-    </div>
-    <div class="cmd-card cmd-mt-16">
-      <div class="cmd-card-title">Agent Engine Status</div>
-      <div id="engine-status" class="cmd-empty">Loading…</div>
-    </div>
-    <div class="cmd-card cmd-mt-16">
-      <div class="cmd-card-title">Task Queue</div>
+      <div class="cmd-card-title">Task Queue &amp; History</div>
       <div id="task-queue" class="cmd-empty">Loading…</div>
     </div>
     <div class="cmd-card cmd-mt-16">
@@ -65,110 +163,733 @@
 <script>
   (function() {
     var api = window.VertexCommandAuth.api;
-    function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+    var MAIN_IDS = ["001", "002", "003", "004"];
+    var FALLBACK_SCHEDULED = ["001", "002", "004"];
 
-    async function load() {
+    function esc(v) {
+      return String(v == null ? "" : v).replace(/[&<>"']/g, function(c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function $(id) { return document.getElementById(id); }
+    function timeStr(v, withDate) {
+      if (!v) return "—";
       try {
-        var jobs = await api("/api/admin/agent-jobs");
-        var grid = document.getElementById("agent-grid");
-        if (jobs && jobs.jobs) {
-          grid.innerHTML = jobs.jobs.map(function(j) {
-            var statusColor = j.status === "running" ? "green" : j.status === "done" ? "green" : "yellow";
-            var avatarClass = "cmd-agent-avatar--" + (j.agent === "001" ? "001" : j.agent === "002" ? "002" : j.agent === "003" ? "003" : "004");
-            return '<div class="cmd-agent-card">' +
-              '<div class="cmd-agent-header">' +
-                '<div class="cmd-agent-avatar ' + avatarClass + '">' + esc(j.agent) + '</div>' +
-                '<div><div class="cmd-agent-name">' + esc(j.name) + '</div><div class="cmd-agent-role">' + esc(j.role) + '</div></div>' +
-              '</div>' +
-              '<div class="cmd-agent-status"><span class="cmd-status-dot cmd-status-dot--' + statusColor + '"></span> ' + esc(j.status) + '</div>' +
-              '<div class="cmd-agent-detail">Last: ' + (j.lastMeasuredAt ? new Date(j.lastMeasuredAt).toLocaleString() : "Never") + '</div>' +
-              '<div class="cmd-agent-detail">Result: ' + esc(j.lastResult) + '</div>' +
-              '<div class="cmd-agent-detail">Duration: ' + (j.durationMs ? j.durationMs + "ms" : "not measured") + '</div>' +
-              '<div class="cmd-agent-detail">Measured: ' + (j.hasMeasuredActivity ? "Yes" : "No (declared only)") + '</div>' +
-              '<div class="cmd-agent-detail">Next: ' + esc(j.nextRun) + '</div>' +
-            '</div>';
-          }).join("");
-        }
+        var d = new Date(v);
+        if (isNaN(d.getTime())) return String(v);
+        return withDate ? d.toLocaleString() : d.toLocaleTimeString();
+      } catch (_) { return String(v); }
+    }
+    function truncate(v, n) {
+      var s = String(v == null ? "" : v);
+      return s.length > n ? s.slice(0, n) + "…" : s;
+    }
+    function setMsg(id, text, kind) {
+      var el = $(id);
+      if (!el) return;
+      el.className = "cmd-msg" + (kind === "ok" ? " cmd-msg--ok" : kind === "err" ? " cmd-msg--err" : kind === "warn" ? " cmd-msg--warn" : "");
+      el.textContent = text || "";
+    }
+    async function safeApi(path, fallback) {
+      try {
+        var data = await api(path);
+        return { ok: true, data: data };
       } catch (e) {
-        document.getElementById("agent-grid").innerHTML = '<div class="cmd-empty">Could not load agents: ' + esc(e.message) + '</div>';
+        return { ok: false, data: fallback, error: (e && e.message) || "Request failed" };
       }
+    }
+    function avatarClass(id) {
+      var k = String(id || "").toLowerCase();
+      return ["001","002","003","004","q2","q3","p1","opencode","support"].indexOf(k) >= 0 ? "cmd-agent-avatar--" + k : "";
+    }
+    function avatarShort(id) {
+      var k = String(id || "").toLowerCase();
+      if (k === "opencode") return "OC";
+      if (k === "support") return "SUP";
+      return k.toUpperCase();
+    }
 
-      try {
-        var estatus = await api("/api/admin/engine/status");
-        var estEl = document.getElementById("engine-status");
-        if (estatus && estatus.engine) {
-          var e = estatus.engine;
-          estEl.innerHTML = '<div style="padding:6px 0"><strong>Shared Memory:</strong> ' + e.sharedMemory + ' entries</div>' +
-            '<div style="padding:6px 0"><strong>Task Queue:</strong> ' + e.taskQueue + ' pending</div>' +
-            '<div style="padding:6px 0"><strong>Task History:</strong> ' + e.taskHistory + ' completed/failed</div>' +
-            '<div style="padding:6px 0"><strong>Audit Log:</strong> ' + e.auditLog + ' entries</div>' +
-            '<div style="padding:6px 0"><strong>Agent Memory:</strong> ' + e.agentMemory + ' agents with memory</div>';
-        }
-      } catch (e) {
-        var estEl2 = document.getElementById("engine-status");
-        if (estEl2) estEl2.innerHTML = '<div class="cmd-empty">Engine not available: ' + esc(e.message) + '</div>';
+    var state = {
+      roles: [],
+      jobs: [],
+      events: [],
+      agents: [],
+      engine: null,
+      perf: {},
+      scheduler: null,
+      delegations: [],
+      tasks: { queue: [], history: [] },
+      audit: [],
+      memory: { shared: [], agentMemory: [] },
+      errors: [],
+      intrusions: [],
+      selected: null,
+      loading: false,
+      busy: {},
+      detailMsg: null,
+      lastUpdated: null,
+      loadErrors: []
+    };
+
+    function roleById(id) {
+      var k = String(id || "").toLowerCase();
+      for (var i = 0; i < state.roles.length; i++) {
+        if (String(state.roles[i].id).toLowerCase() === k) return state.roles[i];
       }
+      return null;
+    }
+    function connById(id) {
+      var k = String(id || "").toLowerCase();
+      for (var i = 0; i < state.agents.length; i++) {
+        if (String(state.agents[i].id).toLowerCase() === k) return state.agents[i];
+      }
+      return null;
+    }
+    function jobById(id) {
+      var k = String(id || "").toLowerCase();
+      for (var i = 0; i < state.jobs.length; i++) {
+        if (String(state.jobs[i].agent || "").toLowerCase() === k) return state.jobs[i];
+      }
+      return null;
+    }
+    function schedulerInfo() {
+      return state.scheduler && typeof state.scheduler === "object" ? state.scheduler : null;
+    }
+    function scheduledIds() {
+      var s = schedulerInfo();
+      return s && Array.isArray(s.scheduledAgents) ? s.scheduledAgents : FALLBACK_SCHEDULED;
+    }
+    function isScheduled(id) {
+      return scheduledIds().indexOf(String(id).toLowerCase()) >= 0;
+    }
+    function isPaused(id) {
+      var s = schedulerInfo();
+      return !!(s && Array.isArray(s.paused) && s.paused.indexOf(String(id).toLowerCase()) >= 0);
+    }
+    function isInFlight(id) {
+      var s = schedulerInfo();
+      if (!s) return false;
+      if (s.inFlight && Number(s.inFlight[String(id).toLowerCase()]) > 0) return true;
+      return false;
+    }
+    function agentState(id) {
+      var c = connById(id);
+      if (!c) return { key: "unknown", label: "Unknown", color: "yellow", note: "connector status unavailable" };
+      if (!c.connected) return { key: "offline", label: "Offline", color: "red", note: "connector stopped" };
+      // "Working" is only shown while a run is genuinely in flight. A recent
+      // event (the backend marks jobs "running" for 60s) shows as "Active".
+      if (isInFlight(id) || state.busy[id] === "run") return { key: "working", label: "Working", color: "green", note: "run in progress" };
+      var j = jobById(id);
+      if (j && j.status === "running") return { key: "active", label: "Active", color: "green", note: "event within 60s" };
+      return { key: "online", label: "Online", color: "green", note: "connected · idle" };
+    }
 
-      try {
-        var tasks = await api("/api/admin/engine/tasks");
-        var tqEl = document.getElementById("task-queue");
-        if (tasks && tasks.history && tasks.history.length > 0) {
-          tqEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Agent</th><th>Status</th><th>Task</th></tr></thead><tbody>' +
-            tasks.history.slice(0,10).map(function(t) {
-              return '<tr><td class="cmd-mono">' + esc(t.completedAt ? new Date(t.completedAt).toLocaleTimeString() : t.createdAt ? new Date(t.createdAt).toLocaleTimeString() : "") + '</td><td>' + esc(t.assignedTo||t.createdBy) + '</td><td>' + esc(t.status) + '</td><td>' + esc(t.title) + '</td></tr>';
-            }).join("") + '</tbody></table></div>';
-        } else if (tasks && tasks.queue && tasks.queue.length > 0) {
-          tqEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Agent</th><th>Status</th><th>Task</th></tr></thead><tbody>' +
-            tasks.queue.map(function(t) {
-              return '<tr><td class="cmd-mono">' + esc(t.createdAt ? new Date(t.createdAt).toLocaleTimeString() : "") + '</td><td>' + esc(t.assignedTo||t.createdBy) + '</td><td>' + esc(t.status) + '</td><td>' + esc(t.title) + '</td></tr>';
-            }).join("") + '</tbody></table></div>';
+    // ---------- Render stats ----------
+    function renderStats() {
+      var connKnown = state.agents.length > 0;
+      var connected = 0, working = 0, offline = 0;
+      state.roles.forEach(function(r) {
+        var c = connById(r.id);
+        if (!c) return;
+        if (c.connected) {
+          connected++;
+          if (agentState(r.id).key === "working") working++;
         } else {
-          tqEl.innerHTML = '<div class="cmd-empty">No tasks recorded yet.</div>';
+          offline++;
         }
-      } catch (e) {
-        var tqEl2 = document.getElementById("task-queue");
-        if (tqEl2) tqEl2.innerHTML = '<div class="cmd-empty">Could not load tasks: ' + esc(e.message) + '</div>';
-      }
+        // "Active" (recent event, not executing) is shown on the node itself.
+      });
+      $("w-registered").textContent = state.roles.length ? String(state.roles.length) : "—";
+      $("w-connected").textContent = connKnown ? String(connected) : "—";
+      $("w-working").textContent = connKnown ? String(working) : "—";
+      $("w-offline").textContent = connKnown ? String(offline) : "—";
+    }
 
-      try {
-        var audit = await api("/api/admin/engine/audit");
-        var auEl = document.getElementById("engine-audit");
-        if (audit && audit.audit && audit.audit.length > 0) {
-          auEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Detail</th></tr></thead><tbody>' +
-            audit.audit.slice(0,10).map(function(a) {
-              return '<tr><td class="cmd-mono">' + esc(a.at ? new Date(a.at).toLocaleTimeString() : "") + '</td><td>' + esc(a.action) + '</td><td>' + esc(a.actor) + '</td><td>' + esc(a.detail) + '</td></tr>';
-            }).join("") + '</tbody></table></div>';
-        } else {
-          auEl.innerHTML = '<div class="cmd-empty">No audit entries yet.</div>';
-        }
-      } catch (e) {
-        var auEl2 = document.getElementById("engine-audit");
-        if (auEl2) auEl2.innerHTML = '<div class="cmd-empty">Could not load audit: ' + esc(e.message) + '</div>';
-      }
-
-      try {
-        var events = await api("/api/admin/agent-events");
-        var evEl = document.getElementById("agent-events");
-        if (events && events.events && events.events.length > 0) {
-          evEl.innerHTML = events.events.slice(0, 20).map(function(e) {
-            return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)">' +
-              '<span class="cmd-mono">' + esc(e.at ? new Date(e.at).toLocaleTimeString() : "") + '</span> ' +
-              '<strong>' + esc(e.agent) + '</strong> ' +
-              (e.ok ? '<span style="color:var(--cmd-success)">✓</span>' : '<span style="color:var(--cmd-danger)">✗</span>') + ' ' +
-              esc(e.text) +
-              (e.ms ? ' <span class="cmd-muted">(' + e.ms + 'ms)</span>' : '') +
-            '</div>';
-          }).join("");
-        } else {
-          evEl.innerHTML = '<div class="cmd-empty">No agent events recorded yet.</div>';
-        }
-      } catch (e) {
-        document.getElementById("agent-events").innerHTML = '<div class="cmd-empty">Could not load events: ' + esc(e.message) + '</div>';
+    // ---------- Render brain ----------
+    function renderBrain() {
+      var e = state.engine || {};
+      $("brain-counts").innerHTML =
+        '<div class="cmd-brain-count"><strong>' + esc(e.taskQueue == null ? "—" : e.taskQueue) + '</strong><span>Task queue</span></div>' +
+        '<div class="cmd-brain-count"><strong>' + esc(e.taskHistory == null ? "—" : e.taskHistory) + '</strong><span>Task history</span></div>' +
+        '<div class="cmd-brain-count"><strong>' + esc(e.sharedMemory == null ? "—" : e.sharedMemory) + '</strong><span>Shared memory</span></div>' +
+        '<div class="cmd-brain-count"><strong>' + esc(e.auditLog == null ? "—" : e.auditLog) + '</strong><span>Audit entries</span></div>';
+      var s = schedulerInfo();
+      var schedEl = $("brain-scheduler");
+      if (!s) {
+        schedEl.textContent = "Scheduler: status unavailable";
+        $("scheduler-start").disabled = true;
+        $("scheduler-stop").disabled = true;
+      } else {
+        var paused = Array.isArray(s.paused) ? s.paused : [];
+        var inFlightIds = s.inFlight ? Object.keys(s.inFlight).filter(function(k) { return Number(s.inFlight[k]) > 0; }) : [];
+        schedEl.textContent = "Scheduler: " + (s.running ? "RUNNING" : "STOPPED") +
+          (paused.length ? " · paused " + paused.join(", ") : "") +
+          (inFlightIds.length ? " · running " + inFlightIds.join(", ") : "");
+        $("scheduler-start").disabled = !!s.running;
+        $("scheduler-stop").disabled = !s.running;
       }
     }
 
-    load();
-    setInterval(load, 30000);
+    // ---------- Render topology nodes ----------
+    function nodeHtml(r) {
+      var id = String(r.id);
+      var st = agentState(id);
+      var j = jobById(id);
+      var c = connById(id);
+      var selected = state.selected === id;
+      var detail = j && j.lastMeasuredAt
+        ? "Last: " + timeStr(j.lastMeasuredAt) + " · " + truncate(j.lastResult || "—", 46)
+        : "No activity yet";
+      var schedTag = isScheduled(id) ? (isPaused(id) ? "paused" : "scheduled") : "on-demand";
+      return '<button type="button" class="cmd-agent-card cmd-agent-node' + (selected ? " is-selected" : "") + '" data-agent="' + esc(id) + '" aria-pressed="' + (selected ? "true" : "false") + '" title="' + esc(r.charter || r.role || "") + '">' +
+        '<div class="cmd-agent-header">' +
+          '<div class="cmd-agent-avatar ' + avatarClass(id) + '">' + esc(avatarShort(id)) + '</div>' +
+          '<div><div class="cmd-agent-name">' + esc(id) + ' ' + esc(r.name) + '</div>' +
+          '<div class="cmd-agent-role">' + esc(r.category || r.role || "") + (r.category && r.role ? ' · ' + esc(r.role) : '') + '</div></div>' +
+        '</div>' +
+        '<div class="cmd-agent-status"><span class="cmd-status-dot cmd-status-dot--' + st.color + '"></span> ' +
+          '<span class="cmd-node-state cmd-node-state--' + st.key + '">' + esc(st.label) + '</span> ' +
+          '<span class="cmd-muted">' + esc(st.note) + '</span></div>' +
+        '<div class="cmd-agent-detail">' + esc(detail) + '</div>' +
+        '<div class="cmd-node-footer"><span>' + (c ? esc(c.toolCount) + ' tools' : '— tools') + '</span><span>' + esc(schedTag) + '</span></div>' +
+      '</button>';
+    }
+    function renderTopology() {
+      var grid = $("agent-grid");
+      if (!state.roles.length) {
+        grid.innerHTML = '<div class="cmd-empty">No agents returned by /api/admin/agent-roles.</div>';
+        return;
+      }
+      var main = [], subs = [];
+      state.roles.forEach(function(r) {
+        if (MAIN_IDS.indexOf(String(r.id).toLowerCase()) >= 0) main.push(r);
+        else subs.push(r);
+      });
+      // Keep the four main agents in declared 001-004 order.
+      main.sort(function(a, b) { return MAIN_IDS.indexOf(a.id) - MAIN_IDS.indexOf(b.id); });
+      grid.innerHTML =
+        main.map(nodeHtml).join("") +
+        '<div class="cmd-subagents" id="subagents-row">' +
+          '<div class="cmd-subagents-label">Connected sub-agents</div>' +
+          subs.map(nodeHtml).join("") +
+        '</div>';
+      renderStats();
+      requestAnimationFrame(drawLinks);
+      setTimeout(drawLinks, 80);
+    }
+
+    // ---------- Real edges + SVG lines ----------
+    function collectEdges() {
+      var ids = {};
+      state.roles.forEach(function(r) { ids[String(r.id).toLowerCase()] = true; });
+      var connections = [];
+      state.roles.forEach(function(r) {
+        var c = connById(r.id);
+        if (c && c.connected) {
+          connections.push({ type: "connection", from: "brain", to: String(r.id), id: "conn:" + r.id });
+        }
+      });
+      var delegations = [];
+      var seen = {};
+      (state.delegations || []).forEach(function(d) {
+        var from = String(d.from || "").toLowerCase();
+        var to = String(d.to || "").toLowerCase();
+        if (!ids[from] || !ids[to] || from === to) return;
+        var key = d.taskId || d.id || (from + ">" + to + ":" + (d.title || ""));
+        if (seen[key]) return;
+        seen[key] = true;
+        delegations.push({
+          type: "delegation",
+          from: from,
+          to: to,
+          id: "deleg:" + key,
+          taskId: d.taskId || "",
+          title: d.title || "Delegated task",
+          status: String(d.status || "assigned"),
+          at: d.at || null
+        });
+      });
+      return { connections: connections, delegations: delegations };
+    }
+    function drawLinks() {
+      var topo = $("agent-topology");
+      var svg = $("agent-links");
+      if (!topo || !svg) return;
+      var tr = topo.getBoundingClientRect();
+      if (!tr.width || !tr.height) return;
+      svg.setAttribute("viewBox", "0 0 " + tr.width + " " + tr.height);
+      svg.setAttribute("width", String(tr.width));
+      svg.setAttribute("height", String(tr.height));
+      var edges = collectEdges();
+      var defs = '<defs>' +
+        '<marker id="cmd-arrow-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8B5CF6"></path></marker>' +
+        '<marker id="cmd-arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#10B981"></path></marker>' +
+        '<marker id="cmd-arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#EF4444"></path></marker>' +
+        '</defs>';
+      function center(id) {
+        var el = id === "brain" ? $("brain-node") : document.querySelector('#agent-grid [data-agent="' + id + '"]');
+        if (!el) return null;
+        var r = el.getBoundingClientRect();
+        return { x: r.left - tr.left + r.width / 2, y: r.top - tr.top + r.height / 2 };
+      }
+      var parts = [defs];
+      var brain = center("brain");
+      edges.connections.forEach(function(e) {
+        var a = brain, b = center(e.to);
+        if (!a || !b) return;
+        parts.push('<line class="cmd-link--connection" data-edge="connection" data-from="brain" data-to="' + esc(e.to) + '" data-agent="' + esc(e.to) + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"></line>');
+      });
+      edges.delegations.forEach(function(e, idx) {
+        var a = center(e.from), b = center(e.to);
+        if (!a || !b) return;
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        var dx = b.x - a.x, dy = b.y - a.y;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var bend = (idx % 2 === 0 ? 1 : -1) * Math.min(46, 18 + idx * 5);
+        var cx = mx + (-dy / len) * bend;
+        var cy = my + (dx / len) * bend;
+        var marker = e.status === "completed" ? "url(#cmd-arrow-green)" : e.status === "failed" ? "url(#cmd-arrow-red)" : "url(#cmd-arrow-violet)";
+        parts.push('<path class="cmd-link--delegation" data-edge="delegation" data-from="' + esc(e.from) + '" data-to="' + esc(e.to) + '" data-status="' + esc(e.status) + '" data-task-id="' + esc(e.taskId) + '" marker-end="' + marker + '" d="M ' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + '"></path>');
+      });
+      svg.innerHTML = parts.join("");
+      var countNote = edges.connections.length + "/" + state.roles.length + " live connections · " + edges.delegations.length + " recorded delegation" + (edges.delegations.length === 1 ? "" : "s");
+      if (!edges.delegations.length) countNote += " (delegation lines appear only after a recorded task handoff)";
+      $("topology-counts").textContent = countNote;
+    }
+    window.addEventListener("resize", function() { requestAnimationFrame(drawLinks); });
+
+    // ---------- Agent detail ----------
+    function taskRowsFor(id) {
+      var all = (state.tasks.queue || []).concat(state.tasks.history || []);
+      var k = String(id).toLowerCase();
+      return all.filter(function(t) {
+        return String(t.assignedTo || "").toLowerCase() === k || String(t.createdBy || "").toLowerCase() === k;
+      });
+    }
+    function renderDetail() {
+      var body = $("detail-body");
+      var role = roleById(state.selected) || roleById(state.roles[0] && state.roles[0].id);
+      if (!role) {
+        body.innerHTML = '<div class="cmd-empty">No agent selected.</div>';
+        return;
+      }
+      var id = String(role.id);
+      var c = connById(id);
+      var st = agentState(id);
+      var job = jobById(id);
+      var perf = state.perf && state.perf[id] ? state.perf[id] : null;
+      var busy = state.busy[id] || "";
+      var connected = !!(c && c.connected);
+      var scheduled = isScheduled(id);
+      var paused = isPaused(id);
+      var toolDetails = c && Array.isArray(c.toolDetails) && c.toolDetails.length ? c.toolDetails : null;
+      var tools = toolDetails ? toolDetails.map(function(t) { return t.name; }) : (c && Array.isArray(c.tools) ? c.tools : []);
+
+      var actions = "";
+      if (connected) {
+        actions += '<button type="button" class="cmd-btn cmd-btn--sm cmd-btn--primary" data-action="run" data-agent="' + esc(id) + '"' + ((busy ? " disabled" : "")) + '>' + (busy === "run" ? "Running…" : "Run now") + '</button>';
+        if (scheduled) {
+          actions += paused
+            ? '<button type="button" class="cmd-btn cmd-btn--sm" data-action="resume" data-agent="' + esc(id) + '"' + (busy ? " disabled" : "") + '>Resume schedule</button>'
+            : '<button type="button" class="cmd-btn cmd-btn--sm" data-action="pause" data-agent="' + esc(id) + '"' + (busy ? " disabled" : "") + '>Pause schedule</button>';
+        }
+        actions += '<button type="button" class="cmd-btn cmd-btn--sm cmd-btn--danger" data-action="stop" data-agent="' + esc(id) + '"' + (busy ? " disabled" : "") + '>Stop agent</button>';
+      } else {
+        actions += '<button type="button" class="cmd-btn cmd-btn--sm cmd-btn--primary" data-action="start" data-agent="' + esc(id) + '"' + (busy ? " disabled" : "") + '>' + (busy === "start" ? "Starting…" : "Start agent") + '</button>';
+      }
+
+      var scheduleText = scheduled
+        ? (paused ? "paused by owner" : "scheduled") + (c && c.connected ? "" : " · agent stopped")
+        : "on-demand only (no timer to pause)";
+
+      var jobHtml = job
+        ? '<div class="cmd-kv"><span>Job: <strong>' + esc(job.job || "—") + '</strong></span><span>Status: <strong>' + esc(job.status || "—") + '</strong></span><span>Measured: <strong>' + (job.hasMeasuredActivity ? "Yes" : "No (declared only)") + '</strong></span></div>' +
+          '<div class="cmd-agent-detail">Last run: ' + esc(job.lastMeasuredAt ? timeStr(job.lastMeasuredAt, true) : "Never") + '</div>' +
+          '<div class="cmd-agent-detail">Result: ' + esc(job.lastResult || "No activity yet") + '</div>' +
+          '<div class="cmd-agent-detail">Duration: ' + (job.durationMs != null ? esc(job.durationMs) + "ms" : "not measured") + '</div>' +
+          '<div class="cmd-agent-detail">Schedule: ' + esc(job.nextRun || "—") + '</div>'
+        : '<div class="cmd-muted">No job definition loaded.</div>';
+
+      var perfHtml = perf
+        ? '<div class="cmd-kv"><span>Tasks: <strong>' + esc(perf.tasks) + '</strong></span><span>Success: <strong>' + esc(perf.successes) + '</strong></span><span>Failed: <strong>' + esc(perf.failures) + '</strong></span><span>Avg: <strong>' + esc(perf.avgMs) + 'ms</strong></span></div>'
+        : '<div class="cmd-muted">No completed engine tasks recorded yet.</div>';
+
+      var toolsHtml = tools.length
+        ? tools.map(function(t) { return '<span class="cmd-tool-chip">' + esc(t) + '</span>'; }).join("") +
+          (toolDetails ? toolDetails.map(function(t) { return '<div class="cmd-tool-row"><strong>' + esc(t.name) + '</strong> — ' + esc(t.description || "") + '</div>'; }).join("") : "")
+        : '<div class="cmd-muted">' + (c ? "No tools registered for this agent." : "Connector status unavailable.") + '</div>';
+
+      var rows = taskRowsFor(id);
+      var tasksHtml = rows.length
+        ? rows.slice(0, 8).map(function(t) {
+            var when = t.completedAt || t.failedAt || t.createdAt;
+            return '<div class="cmd-mem-item"><div class="cmd-mem-meta">' + esc(when ? timeStr(when, true) : "—") + ' · ' + esc(t.status || "") + ' · ' + esc(t.createdBy || "?") + ' → ' + esc(t.assignedTo || "unassigned") + '</div><div class="cmd-mem-text">' + esc(t.title || "") + (t.error ? '<br><span style="color:var(--cmd-danger)">' + esc(t.error) + '</span>' : '') + '</div></div>';
+          }).join("")
+        : '<div class="cmd-muted">No tasks recorded for this agent yet.</div>';
+
+      var mem = state.memory || { shared: [], agentMemory: [] };
+      var agentMem = Array.isArray(mem.agentMemory) ? mem.agentMemory : [];
+      var sharedForAgent = (Array.isArray(mem.shared) ? mem.shared : []).filter(function(m) { return String(m.source || "").toLowerCase() === id.toLowerCase(); });
+      var allMem = agentMem.concat(sharedForAgent).slice(0, 8);
+      var memHtml = allMem.length
+        ? allMem.map(function(m) {
+            return '<div class="cmd-mem-item"><div class="cmd-mem-meta">' + esc(m.at ? timeStr(m.at, true) : "—") + ' · ' + esc(m.source || "memory") + (m.verified ? " · verified" : "") + '</div><div class="cmd-mem-text">' + esc(m.content || "") + '</div></div>';
+          }).join("")
+        : '<div class="cmd-muted">No memory recorded for this agent yet.</div>';
+
+      var evs = state.events.filter(function(e) { return String(e.agent || "").toLowerCase() === id.toLowerCase(); }).slice(0, 8);
+      var eventsHtml = evs.length
+        ? evs.map(function(e) {
+            return '<div class="cmd-mem-item"><div class="cmd-mem-meta">' + esc(timeStr(e.at, true)) + ' · ' + (e.ok ? "ok" : "failed") + (e.ms != null ? ' · ' + esc(e.ms) + 'ms' : '') + '</div><div class="cmd-mem-text">' + esc(e.text || "") + '</div></div>';
+          }).join("")
+        : '<div class="cmd-muted">No events recorded for this agent yet.</div>';
+
+      var msg = state.detailMsg;
+      body.innerHTML =
+        '<div class="cmd-detail-head">' +
+          '<div>' +
+            '<div class="cmd-detail-title">' + esc(id) + ' ' + esc(role.name) + ' <span class="cmd-pill ' + (st.key === "offline" ? "cmd-pill--bad" : st.key === "unknown" ? "cmd-pill--warn" : "cmd-pill--ok") + '">' + esc(st.label) + '</span></div>' +
+            '<div class="cmd-detail-charter">' + esc(role.charter || role.role || "") + '</div>' +
+            '<div class="cmd-kv" style="margin-top:8px">' +
+              '<span>Category: <strong>' + esc(role.category || "—") + '</strong></span>' +
+              '<span>Connected: <strong>' + (c ? (c.connected ? "Yes" : "No") : "Unknown") + '</strong></span>' +
+              '<span>Since: <strong>' + esc(c && c.connectedAt ? timeStr(c.connectedAt, true) : "—") + '</strong></span>' +
+              '<span>Permissions: <strong>' + esc((role.permissions || []).join(", ") || "none") + '</strong></span>' +
+              '<span>Schedule: <strong>' + esc(scheduleText) + '</strong></span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cmd-detail-actions">' + actions + '</div>' +
+        '</div>' +
+        '<div id="detail-msg" class="cmd-msg' + (msg ? (msg.kind === "ok" ? " cmd-msg--ok" : " cmd-msg--err") : "") + '">' + esc(msg ? msg.text : "") + '</div>' +
+        '<div class="cmd-detail-grid" style="margin-top:12px">' +
+          '<div class="cmd-detail-block"><h4>Job</h4>' + jobHtml + '</div>' +
+          '<div class="cmd-detail-block"><h4>Performance</h4>' + perfHtml + '</div>' +
+          '<div class="cmd-detail-block" id="detail-tools"><h4>Tools (' + tools.length + ')</h4>' + toolsHtml + '</div>' +
+          '<div class="cmd-detail-block" id="detail-tasks"><h4>Task history</h4>' + tasksHtml + '</div>' +
+          '<div class="cmd-detail-block" id="detail-memory"><h4>Memory</h4>' + memHtml + '</div>' +
+          '<div class="cmd-detail-block" id="detail-events"><h4>Recent events</h4>' + eventsHtml + '</div>' +
+        '</div>';
+    }
+
+    // ---------- Delegation ----------
+    function renderDelegateOptions() {
+      var fromSel = $("delegate-from");
+      var toSel = $("delegate-to");
+      if (!fromSel || !toSel) return;
+      var canDelegate = state.roles.filter(function(r) {
+        return Array.isArray(r.permissions) && r.permissions.indexOf("read") >= 0;
+      });
+      var prevFrom = fromSel.value;
+      var prevTo = toSel.value;
+      fromSel.innerHTML = canDelegate.map(function(r) {
+        return '<option value="' + esc(r.id) + '">' + esc(r.id + " " + r.name) + '</option>';
+      }).join("");
+      if (prevFrom && canDelegate.some(function(r) { return r.id === prevFrom; })) fromSel.value = prevFrom;
+      var fromId = fromSel.value;
+      var targets = state.roles.filter(function(r) { return r.id !== fromId; });
+      toSel.innerHTML = targets.map(function(r) {
+        return '<option value="' + esc(r.id) + '">' + esc(r.id + " " + r.name) + '</option>';
+      }).join("");
+      if (prevTo && targets.some(function(r) { return r.id === prevTo; })) toSel.value = prevTo;
+      var disabled = !canDelegate.length || !targets.length;
+      $("delegate-submit").disabled = disabled;
+    }
+    function renderDelegations() {
+      var el = $("delegation-list");
+      if (!el) return;
+      var list = state.delegations || [];
+      if (!list.length) {
+        el.innerHTML = '<div class="cmd-empty">No delegations recorded yet. Use the form above to hand a real task from 001 or 002 to another agent.</div>';
+        return;
+      }
+      el.innerHTML = list.slice(0, 10).map(function(d) {
+        var cls = d.status === "completed" ? "cmd-pill--ok" : d.status === "failed" ? "cmd-pill--bad" : "cmd-pill--warn";
+        return '<div class="cmd-delegation-row">' +
+          '<div><div class="cmd-delegation-route">' + esc(d.from) + ' → ' + esc(d.to) + '</div>' +
+          '<div class="cmd-muted" style="font-size:11.5px">' + esc(d.title || "Delegated task") + ' · ' + esc(d.at ? timeStr(d.at, true) : "—") + '</div></div>' +
+          '<span class="cmd-pill ' + cls + '">' + esc(d.status || "assigned") + '</span></div>';
+      }).join("");
+    }
+
+    // ---------- Legacy panels ----------
+    function renderAlerts() {
+      var el = $("agent-alerts");
+      if (!el) return;
+      var items = [];
+      (state.errors || []).forEach(function(e) {
+        items.push({ at: e.at, kind: "error", label: "ERROR · " + (e.source || "server"), text: e.message || "" });
+      });
+      (state.intrusions || []).forEach(function(i) {
+        items.push({ at: i.at, kind: "warn", label: "ALERT · intrusion", text: (i.reason || "Blocked request") + " from " + (i.ip || "unknown IP") + (i.route ? " · " + i.route : "") });
+      });
+      (state.tasks.history || []).forEach(function(t) {
+        if (t.status === "failed") items.push({ at: t.failedAt || t.createdAt, kind: "error", label: "TASK FAILED · " + (t.assignedTo || "system"), text: (t.title || "") + (t.error ? " — " + t.error : "") });
+      });
+      (state.events || []).forEach(function(e) {
+        if (e.ok === false) items.push({ at: e.at, kind: "error", label: "EVENT FAILED · " + (e.agent || "system"), text: e.text || "" });
+      });
+      items.sort(function(a, b) { return String(b.at || "").localeCompare(String(a.at || "")); });
+      if (!items.length) {
+        el.innerHTML = '<div class="cmd-empty">No errors or alerts recorded.</div>';
+        return;
+      }
+      el.innerHTML = items.slice(0, 12).map(function(a) {
+        return '<div class="cmd-alert-item cmd-alert-item--' + a.kind + '"><div class="cmd-mem-meta">' + esc(timeStr(a.at, true)) + ' · ' + esc(a.label) + '</div><div class="cmd-mem-text">' + esc(a.text) + '</div></div>';
+      }).join("");
+    }
+    function renderLegacy() {
+      var e = state.engine || {};
+      var s = schedulerInfo();
+      var estEl = $("engine-status");
+      if (estEl) {
+        estEl.className = "";
+        estEl.innerHTML =
+          '<div style="padding:5px 0"><strong>Shared Memory:</strong> ' + esc(e.sharedMemory == null ? "—" : e.sharedMemory) + ' entries</div>' +
+          '<div style="padding:5px 0"><strong>Task Queue:</strong> ' + esc(e.taskQueue == null ? "—" : e.taskQueue) + ' pending</div>' +
+          '<div style="padding:5px 0"><strong>Task History:</strong> ' + esc(e.taskHistory == null ? "—" : e.taskHistory) + ' completed/failed</div>' +
+          '<div style="padding:5px 0"><strong>Audit Log:</strong> ' + esc(e.auditLog == null ? "—" : e.auditLog) + ' entries</div>' +
+          '<div style="padding:5px 0"><strong>Agent Memory:</strong> ' + esc(e.agentMemory == null ? "—" : e.agentMemory) + ' agents with memory</div>' +
+          '<div style="padding:5px 0"><strong>Scheduler:</strong> ' + (s ? (s.running ? "running" : "stopped") + (Array.isArray(s.paused) && s.paused.length ? " · paused " + s.paused.join(", ") : "") : "unavailable") + '</div>';
+      }
+      var shared = (state.memory && Array.isArray(state.memory.shared)) ? state.memory.shared : [];
+      $("shared-memory").className = shared.length ? "" : "cmd-empty";
+      $("shared-memory").innerHTML = shared.length
+        ? shared.slice(0, 5).map(function(m) {
+            return '<div class="cmd-mem-item"><div class="cmd-mem-meta">' + esc(timeStr(m.at, true)) + ' · ' + esc(m.source || "memory") + '</div><div class="cmd-mem-text">' + esc(truncate(m.content, 300)) + '</div></div>';
+          }).join("")
+        : "No shared memory entries yet.";
+
+      var evEl = $("agent-events");
+      if (state.events.length) {
+        evEl.className = "";
+        evEl.innerHTML = state.events.slice(0, 20).map(function(e) {
+          return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)">' +
+            '<span class="cmd-mono">' + esc(timeStr(e.at)) + '</span> ' +
+            '<strong>' + esc(e.agent) + '</strong> ' +
+            (e.ok ? '<span style="color:var(--cmd-success)">✓</span>' : '<span style="color:var(--cmd-danger)">✗</span>') + ' ' +
+            esc(e.text) +
+            (e.ms != null ? ' <span class="cmd-muted">(' + esc(e.ms) + 'ms)</span>' : '') +
+          '</div>';
+        }).join("");
+      } else {
+        evEl.className = "cmd-empty";
+        evEl.textContent = "No agent events recorded yet.";
+      }
+
+      var tqEl = $("task-queue");
+      var queue = Array.isArray(state.tasks.queue) ? state.tasks.queue : [];
+      var history = Array.isArray(state.tasks.history) ? state.tasks.history : [];
+      var allTasks = queue.concat(history);
+      if (allTasks.length) {
+        tqEl.className = "";
+        tqEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>From</th><th>To</th><th>Status</th><th>Task</th></tr></thead><tbody>' +
+          allTasks.slice(0, 15).map(function(t) {
+            var when = t.completedAt || t.failedAt || t.createdAt;
+            return '<tr><td class="cmd-mono">' + esc(when ? new Date(when).toLocaleString() : "") + '</td><td>' + esc(t.createdBy || "system") + '</td><td>' + esc(t.assignedTo || "unassigned") + '</td><td>' + esc(t.status) + '</td><td>' + esc(t.title) + (t.error ? ' — ' + esc(t.error) : '') + '</td></tr>';
+          }).join("") + '</tbody></table></div>';
+      } else {
+        tqEl.className = "cmd-empty";
+        tqEl.textContent = "No tasks recorded yet.";
+      }
+
+      var audit = Array.isArray(state.audit) ? state.audit : [];
+      var auEl = $("engine-audit");
+      if (audit.length) {
+        auEl.className = "";
+        auEl.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Detail</th></tr></thead><tbody>' +
+          audit.slice(0, 15).map(function(a) {
+            return '<tr><td class="cmd-mono">' + esc(a.at ? new Date(a.at).toLocaleTimeString() : "") + '</td><td>' + esc(a.action) + '</td><td>' + esc(a.actor) + '</td><td>' + esc(a.detail) + '</td></tr>';
+          }).join("") + '</tbody></table></div>';
+      } else {
+        auEl.className = "cmd-empty";
+        auEl.textContent = "No audit entries yet.";
+      }
+    }
+
+    // ---------- Load everything ----------
+    async function loadMemoryFor(id) {
+      if (!id) return;
+      var r = await safeApi("/api/admin/engine/memory?agent=" + encodeURIComponent(id), { shared: [], agentMemory: null });
+      if (r.ok && r.data) state.memory = { shared: Array.isArray(r.data.shared) ? r.data.shared : [], agentMemory: Array.isArray(r.data.agentMemory) ? r.data.agentMemory : [] };
+    }
+    async function loadAll() {
+      if (state.loading) return;
+      state.loading = true;
+      try {
+        var rolesRes = await safeApi("/api/admin/agent-roles", { agents: [] });
+        var roles = rolesRes.ok && rolesRes.data && Array.isArray(rolesRes.data.agents) ? rolesRes.data.agents : [];
+        if (roles.length) state.roles = roles;
+        if (roles.length && (!state.selected || !roleById(state.selected))) state.selected = String(state.roles[0].id);
+        var sel = state.selected;
+
+        var results = await Promise.all([
+          safeApi("/api/admin/agent-jobs", { jobs: [] }),
+          safeApi("/api/admin/agent-events", { events: [] }),
+          safeApi("/api/admin/engine/status", { engine: null, agents: [], perf: {}, scheduler: null, delegations: [] }),
+          safeApi("/api/admin/engine/tasks", { queue: [], history: [] }),
+          safeApi("/api/admin/engine/audit", { audit: [] }),
+          safeApi("/api/admin/engine/memory?agent=" + encodeURIComponent(sel || ""), { shared: [], agentMemory: [] }),
+          safeApi("/api/admin/errors", { errors: [] }),
+          safeApi("/api/admin/intrusions", { intrusions: [] })
+        ]);
+        var jobsR = results[0], eventsR = results[1], statusR = results[2], tasksR = results[3], auditR = results[4], memR = results[5], errorsR = results[6], intrR = results[7];
+        state.loadErrors = [];
+        if (!rolesRes.ok) state.loadErrors.push("agent roles: " + rolesRes.error);
+        [jobsR, eventsR, statusR, tasksR, auditR, memR, errorsR, intrR].forEach(function(r) { if (!r.ok) state.loadErrors.push(r.error || "request failed"); });
+
+        if (jobsR.ok && jobsR.data && Array.isArray(jobsR.data.jobs)) state.jobs = jobsR.data.jobs;
+        if (eventsR.ok && eventsR.data && Array.isArray(eventsR.data.events)) state.events = eventsR.data.events;
+        if (statusR.ok && statusR.data) {
+          state.engine = statusR.data.engine || null;
+          state.agents = Array.isArray(statusR.data.agents) ? statusR.data.agents : [];
+          state.perf = statusR.data.perf && typeof statusR.data.perf === "object" ? statusR.data.perf : {};
+          state.scheduler = statusR.data.scheduler || null;
+          if (Array.isArray(statusR.data.delegations)) state.delegations = statusR.data.delegations;
+        }
+        if (tasksR.ok && tasksR.data) state.tasks = { queue: Array.isArray(tasksR.data.queue) ? tasksR.data.queue : [], history: Array.isArray(tasksR.data.history) ? tasksR.data.history : [] };
+        if (auditR.ok && auditR.data && Array.isArray(auditR.data.audit)) state.audit = auditR.data.audit;
+        if (memR.ok && memR.data) state.memory = { shared: Array.isArray(memR.data.shared) ? memR.data.shared : [], agentMemory: Array.isArray(memR.data.agentMemory) ? memR.data.agentMemory : [] };
+        if (errorsR.ok && errorsR.data && Array.isArray(errorsR.data.errors)) state.errors = errorsR.data.errors;
+        if (intrR.ok && intrR.data && Array.isArray(intrR.data.intrusions)) state.intrusions = intrR.data.intrusions;
+
+        // Audit fallback if engine status didn't carry delegations.
+        if (!state.delegations.length) {
+          state.delegations = state.audit.filter(function(a) { return a.action === "delegation" && a.from && a.to; }).map(function(a) {
+            return { id: a.id, at: a.at, from: a.from, to: a.to, taskId: a.taskId || null, title: a.title || a.detail || "Delegated task", status: "recorded" };
+          });
+        }
+
+        renderBrain();
+        renderTopology();
+        renderDetail();
+        renderDelegateOptions();
+        renderDelegations();
+        renderAlerts();
+        renderLegacy();
+
+        state.lastUpdated = new Date();
+        $("centre-updated").textContent = "Updated " + state.lastUpdated.toLocaleTimeString() + " · auto-refresh 15s" +
+          (state.loadErrors.length ? " · " + state.loadErrors.length + " API error(s)" : "");
+      } finally {
+        state.loading = false;
+      }
+    }
+
+    // ---------- Events / actions ----------
+    $("agent-grid").addEventListener("click", function(ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest(".cmd-agent-node") : null;
+      if (!btn) return;
+      var id = btn.getAttribute("data-agent");
+      if (!id) return;
+      state.selected = id;
+      state.detailMsg = null;
+      renderTopology();
+      renderDetail();
+      drawLinks();
+      loadMemoryFor(id).then(function() { renderDetail(); renderLegacy(); });
+    });
+
+    $("detail-body").addEventListener("click", async function(ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest("button[data-action]") : null;
+      if (!btn) return;
+      var action = btn.getAttribute("data-action");
+      var id = btn.getAttribute("data-agent");
+      if (!id || !action) return;
+      if (action === "stop" && !window.confirm("Stop agent " + id + "? It will stop accepting runs until started again.")) return;
+      if (action === "pause" && !window.confirm("Pause the schedule for agent " + id + "?")) return;
+      state.busy[id] = action;
+      state.detailMsg = null;
+      renderDetail();
+      // Reflect the in-flight state on the map immediately (Working while a run request is pending).
+      renderTopology();
+      try {
+        var res = await api("/api/admin/engine/agents/" + encodeURIComponent(id) + "/" + action, { method: "POST", body: {} });
+        if (action === "run") {
+          state.detailMsg = { kind: "ok", text: "Run complete for " + id + (res && res.ms != null ? " in " + res.ms + "ms" : "") + "." };
+        } else if (action === "stop") {
+          state.detailMsg = { kind: "ok", text: "Agent " + id + " stopped." };
+        } else if (action === "start") {
+          state.detailMsg = { kind: "ok", text: "Agent " + id + " started." };
+        } else if (action === "pause") {
+          state.detailMsg = { kind: "ok", text: "Schedule paused for " + id + "." };
+        } else if (action === "resume") {
+          state.detailMsg = { kind: "ok", text: "Schedule resumed for " + id + "." };
+        }
+      } catch (e) {
+        state.detailMsg = { kind: "err", text: (e && e.message) || "Action failed." };
+      }
+      delete state.busy[id];
+      await loadAll();
+      // If loading was skipped because another refresh was in flight, redraw the map once more.
+      renderTopology();
+    });
+
+    $("scheduler-start").addEventListener("click", async function() {
+      setMsg("brain-msg", "Starting scheduler…", "");
+      try {
+        await api("/api/admin/engine/scheduler/start", { method: "POST", body: {} });
+        setMsg("brain-msg", "Scheduler started.", "ok");
+      } catch (e) {
+        setMsg("brain-msg", (e && e.message) || "Could not start scheduler.", "err");
+      }
+      await loadAll();
+    });
+    $("scheduler-stop").addEventListener("click", async function() {
+      if (!window.confirm("Stop all scheduled agent timers?")) return;
+      setMsg("brain-msg", "Stopping scheduler…", "");
+      try {
+        await api("/api/admin/engine/scheduler/stop", { method: "POST", body: {} });
+        setMsg("brain-msg", "Scheduler stopped.", "ok");
+      } catch (e) {
+        setMsg("brain-msg", (e && e.message) || "Could not stop scheduler.", "err");
+      }
+      await loadAll();
+    });
+    $("refresh-centre").addEventListener("click", function() {
+      $("centre-updated").textContent = "Refreshing…";
+      loadAll();
+    });
+
+    $("delegate-from").addEventListener("change", function() {
+      // Rebuild target options for the newly selected source.
+      var fromSel = $("delegate-from");
+      var toSel = $("delegate-to");
+      var fromId = fromSel.value;
+      var prevTo = toSel.value;
+      var targets = state.roles.filter(function(r) { return r.id !== fromId; });
+      toSel.innerHTML = targets.map(function(r) { return '<option value="' + esc(r.id) + '">' + esc(r.id + " " + r.name) + '</option>'; }).join("");
+      if (prevTo && targets.some(function(r) { return r.id === prevTo; })) toSel.value = prevTo;
+    });
+    $("delegate-form").addEventListener("submit", async function(ev) {
+      ev.preventDefault();
+      var from = $("delegate-from").value;
+      var to = $("delegate-to").value;
+      var title = $("delegate-title").value.trim();
+      var desc = $("delegate-desc").value.trim();
+      var priority = $("delegate-priority").value;
+      if (!from || !to) return setMsg("delegate-msg", "Choose a source and target agent.", "err");
+      if (!title) return setMsg("delegate-msg", "Enter a task title.", "err");
+      var btn = $("delegate-submit");
+      btn.disabled = true;
+      setMsg("delegate-msg", "Delegating…", "");
+      try {
+        await api("/api/admin/engine/delegate", { method: "POST", body: { from: from, to: to, task: { title: title, description: desc, priority: priority } } });
+        $("delegate-title").value = "";
+        $("delegate-desc").value = "";
+        state.selected = to;
+        state.detailMsg = { kind: "ok", text: "Task delegated from " + from + " to " + to + ": " + title };
+        setMsg("delegate-msg", "Delegated " + from + " → " + to + ": " + title, "ok");
+        await loadAll();
+      } catch (e) {
+        setMsg("delegate-msg", (e && e.message) || "Delegation failed.", "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Initial load + measured auto refresh.
+    loadAll();
+    setInterval(function() { if (!document.hidden && !state.loading) loadAll(); }, 15000);
   })();
 </script>
 </body>

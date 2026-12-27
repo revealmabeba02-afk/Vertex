@@ -95,6 +95,12 @@ needed for a fully working public app):
   (plus `IMAGE_ANALYSIS_MODEL` / `IMAGE_VISION_GROQ_ONLY=true` if you use Groq).
 - `ADMIN_PIN` and `ADMIN_ENTRY_KEY` — long random values; without them
   `/api/admin/*` fails closed and `/admin` + `/brain` return 404.
+- `COMMAND_PROXY_SECRET` — a long random value set to the **same** value on
+  the backend service and the separate Vertex Command service. Command signs
+  every proxied backend call with this secret (`X-Vertex-Command`); the
+  browser never sees it. If it is missing or different on either service,
+  Command's owner calls fail closed with a 401. `ADMIN_ENTRY_KEY` and
+  `ADMIN_EMAIL` are also required on the Command service (it has no PIN).
 - `PUBLIC_BASE_URL=https://vertex-9s4c.onrender.com` and
   `CORS_ORIGIN=https://vertex-9s4c.onrender.com` — needed for outbound email,
   webhooks and keepalive.

@@ -28,21 +28,28 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Finance Guardian</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Read-only</span></div></div>
-    <div class="cmd-alert cmd-alert--info">Finance data is read-only. Mark-paid and credit adjustments are available on the Approvals page.</div>
+    <div class="cmd-topbar"><h1>Finance Guardian</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
+    <div class="cmd-alert cmd-alert--info">Finance data is read-only here. Mark-paid and credit adjustments are performed on the Approvals page.</div>
     <div class="cmd-metrics" id="fin-metrics">
-      <div class="cmd-metric"><div class="cmd-metric-value" id="f-orders">—</div><div class="cmd-metric-label">Total Orders</div></div>
-      <div class="cmd-metric"><div class="cmd-metric-value" id="f-pending">—</div><div class="cmd-metric-label">Pending</div></div>
-      <div class="cmd-metric"><div class="cmd-metric-value" id="f-paid">—</div><div class="cmd-metric-label">Paid</div></div>
-      <div class="cmd-metric"><div class="cmd-metric-value" id="f-revenue">—</div><div class="cmd-metric-label">Revenue</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="f-revenue">—</div><div class="cmd-metric-label">Revenue All-Time</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="f-paying">—</div><div class="cmd-metric-label">Paying Users</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="f-pending">—</div><div class="cmd-metric-label">Pending Orders (48h)</div></div>
+      <div class="cmd-metric"><div class="cmd-metric-value" id="f-pending-value">—</div><div class="cmd-metric-label">Pending Value</div></div>
     </div>
     <div class="cmd-card">
-      <div class="cmd-card-title">Recent Orders</div>
-      <div id="orders" class="cmd-empty">Loading…</div>
+      <div class="cmd-card-title">Recent Paid Orders</div>
+      <div id="paid-orders" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Paid credit orders from admin_list_buyers, newest first (up to 200).</div>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Pending Orders</div>
+      <div id="pending-orders" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Opened checkouts from the last 48 hours. Not revenue until verified and marked paid in Approvals.</div>
     </div>
     <div class="cmd-card">
       <div class="cmd-card-title">Credit Balances</div>
       <div id="balances" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">"—" means the backend reported the value as unavailable, never zero.</div>
     </div>
   </main>
   <nav class="cmd-bottom-nav">
@@ -58,35 +65,65 @@
   (function() {
     var api = window.VertexCommandAuth.api;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    function money(n) { return (n === null || n === undefined || n === "" || isNaN(Number(n))) ? "—" : "$" + Number(n).toFixed(2); }
+    function num(n) { return (n === null || n === undefined || n === "" || isNaN(Number(n))) ? "—" : Number(n).toLocaleString(); }
+    function when(v) { return v && !isNaN(new Date(v).getTime()) ? new Date(v).toLocaleString() : "—"; }
+
     async function load() {
       try {
-        var orders = await api("/api/admin/orders");
-        var el = document.getElementById("orders");
-        if (orders && orders.orders && orders.orders.length > 0) {
-          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>User</th><th>Bundle</th><th>Scans</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' +
-            orders.orders.map(function(o) {
-              return '<tr><td class="cmd-mono">' + esc(String(o.id).slice(0,8)) + '</td><td class="cmd-mono">' + esc(String(o.user_id).slice(0,8)) + '</td><td>' + esc(o.bundle) + '</td><td>' + (o.scans||0) + '</td><td>$' + (o.amount_usd||0).toFixed(2) + '</td><td>' + esc(o.status) + '</td><td class="cmd-mono">' + esc(o.created_at ? new Date(o.created_at).toLocaleDateString() : "") + '</td></tr>';
+        var s = await api("/api/admin/stats");
+        document.getElementById("f-revenue").textContent = money(s.totalRevenue);
+        document.getElementById("f-paying").textContent = num(s.payingUsers);
+        document.getElementById("f-pending").textContent = num(s.pendingCount);
+        document.getElementById("f-pending-value").textContent = money(s.pendingAmountUsd);
+      } catch (e) {
+        ["f-revenue", "f-paying", "f-pending", "f-pending-value"].forEach(function(id) { document.getElementById(id).textContent = "—"; });
+      }
+
+      try {
+        var b = await api("/api/admin/buyers");
+        var buyers = (b && Array.isArray(b.buyers)) ? b.buyers : [];
+        var pel = document.getElementById("paid-orders");
+        if (buyers.length > 0) {
+          pel.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Email</th><th>Name</th><th>Bundle</th><th>Scans</th><th>Amount</th><th>Source</th><th>Paid At</th></tr></thead><tbody>' +
+            buyers.map(function(r) {
+              return '<tr><td>' + esc(r.email) + '</td><td>' + esc(r.full_name || "—") + '</td><td>' + esc(r.bundle) + '</td><td>' + num(r.scans) + '</td><td>$' + Number(r.amount_usd || 0).toFixed(2) + '</td><td>' + esc(r.source || "—") + '</td><td class="cmd-mono">' + esc(when(r.paid_at)) + '</td></tr>';
             }).join("") + '</tbody></table></div>';
-          var pending = orders.orders.filter(function(o){ return o.status === "pending"; }).length;
-          var paid = orders.orders.filter(function(o){ return o.status === "paid"; }).length;
-          var revenue = orders.orders.filter(function(o){ return o.status === "paid"; }).reduce(function(s,o){ return s + (o.amount_usd||0); }, 0);
-          document.getElementById("f-orders").textContent = orders.orders.length;
-          document.getElementById("f-pending").textContent = pending;
-          document.getElementById("f-paid").textContent = paid;
-          document.getElementById("f-revenue").textContent = "$" + revenue.toFixed(2);
         } else {
-          el.innerHTML = '<div class="cmd-empty">No orders found.</div>';
+          pel.innerHTML = '<div class="cmd-empty">No paid orders recorded.</div>';
         }
       } catch (e) {
-        document.getElementById("orders").innerHTML = '<div class="cmd-empty">Could not load orders: ' + esc(e.message) + '</div>';
+        document.getElementById("paid-orders").innerHTML = '<div class="cmd-empty">Could not load paid orders: ' + esc(e.message) + '</div>';
       }
+
+      try {
+        var orders = await api("/api/admin/orders");
+        var pending = (orders && Array.isArray(orders.orders)) ? orders.orders : [];
+        var oel = document.getElementById("pending-orders");
+        if (pending.length > 0) {
+          oel.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>Email</th><th>Bundle</th><th>Scans</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' +
+            pending.map(function(o) {
+              return '<tr><td class="cmd-mono">' + esc(String(o.id).slice(0,8)) + '</td><td>' + esc(o.email || String(o.user_id || "").slice(0,8)) + '</td><td>' + esc(o.bundle) + '</td><td>' + num(o.scans) + '</td><td>$' + Number(o.amount_usd || 0).toFixed(2) + '</td><td>' + esc(o.status || "pending") + '</td><td class="cmd-mono">' + esc(when(o.created_at)) + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          oel.innerHTML = '<div class="cmd-empty">No pending orders in the last 48 hours.</div>';
+        }
+      } catch (e) {
+        document.getElementById("pending-orders").innerHTML = '<div class="cmd-empty">Could not load pending orders: ' + esc(e.message) + '</div>';
+      }
+
       try {
         var users = await api("/api/admin/users");
+        var list = (users && Array.isArray(users.users)) ? users.users : [];
         var bel = document.getElementById("balances");
-        if (users && users.users && users.users.length > 0) {
-          bel.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>User</th><th>Email</th><th>Balance</th><th>Scans</th></tr></thead><tbody>' +
-            users.users.map(function(u) {
-              return '<tr><td class="cmd-mono">' + esc(String(u.id).slice(0,8)) + '</td><td>' + esc(u.email) + '</td><td class="cmd-mono">' + (u.balance||0) + '</td><td>' + (u.scans||0) + '</td></tr>';
+        if (list.length > 0) {
+          bel.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Email</th><th>Name</th><th>Balance</th><th>Pair Scans</th><th>Image Scans</th><th>Total Scans</th><th>Paid USD</th><th>Banned</th></tr></thead><tbody>' +
+            list.map(function(u) {
+              var balKnown = u.balance !== null && u.balance !== undefined;
+              var pairKnown = u.pair_scans !== null && u.pair_scans !== undefined;
+              var imgKnown = u.image_scans !== null && u.image_scans !== undefined;
+              var totalScans = (pairKnown || imgKnown) ? num(Number(u.pair_scans || 0) + Number(u.image_scans || 0)) : "—";
+              return '<tr><td>' + esc(u.email) + '</td><td>' + esc(u.full_name || "—") + '</td><td class="cmd-mono">' + (balKnown ? num(u.balance) : "—") + '</td><td class="cmd-mono">' + (pairKnown ? num(u.pair_scans) : "—") + '</td><td class="cmd-mono">' + (imgKnown ? num(u.image_scans) : "—") + '</td><td class="cmd-mono">' + totalScans + '</td><td class="cmd-mono">' + money(u.paid_usd) + '</td><td>' + (u.banned === true ? "Yes" : (u.banned === false ? "No" : "—")) + '</td></tr>';
             }).join("") + '</tbody></table></div>';
         } else {
           bel.innerHTML = '<div class="cmd-empty">No users found.</div>';

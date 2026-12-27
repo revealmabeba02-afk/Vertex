@@ -9,15 +9,19 @@ const AGENTS = Object.freeze([
   {
     id: "001",
     name: "Operator",
+    category: "Operations",
     role: "ops · money · health",
+    charter: "Monitors platform health, money signals and errors; reports measured facts only.",
     job: "Hourly report",
     schedule: "Hourly (schedule, not measured)",
     permissions: ["read"]
   },
   {
     id: "002",
-    name: "Strategist",
+    name: "Intel",
+    category: "Intelligence",
     role: "strategy · research",
+    charter: "Researches markets and drafts evidence-backed briefs; never invents numbers or sources.",
     job: "Daily brief",
     schedule: "Daily 06:00 UTC (schedule, not measured)",
     permissions: ["read", "brief"]
@@ -25,15 +29,19 @@ const AGENTS = Object.freeze([
   {
     id: "003",
     name: "Warden",
+    category: "Security",
     role: "provider fallback",
+    charter: "Guards provider fallback, permissions and security audits; never changes production data.",
     job: "Provider fallback",
     schedule: "On demand (schedule, not measured)",
     permissions: ["switch_provider"]
   },
   {
     id: "004",
-    name: "Watcher",
-    role: "intrusion watch",
+    name: "Watchman",
+    category: "Monitoring",
+    role: "intrusion + market watch",
+    charter: "Watches intrusions and market alerts; escalates to the owner and never acts silently.",
     job: "Intrusion watch",
     schedule: "Continuous (schedule, not measured)",
     permissions: ["kick", "ban"]
@@ -41,7 +49,9 @@ const AGENTS = Object.freeze([
   {
     id: "q2",
     name: "Q2 Drafts",
+    category: "Drafts",
     role: "drafts only",
+    charter: "Drafts replies and admin summaries for owner approval; never sends them.",
     job: "Drafts",
     schedule: "On demand (schedule, not measured)",
     permissions: ["draft"]
@@ -49,7 +59,9 @@ const AGENTS = Object.freeze([
   {
     id: "q3",
     name: "Q3 Explainer",
+    category: "Explainer",
     role: "explain only",
+    charter: "Explains scan output in plain language; never gives trade advice.",
     job: "Explainer",
     schedule: "On demand (schedule, not measured)",
     permissions: ["explain"]
@@ -57,7 +69,9 @@ const AGENTS = Object.freeze([
   {
     id: "p1",
     name: "P1 Digest",
+    category: "Inbox",
     role: "digest only",
+    charter: "Summarises the owner inbox; read-only, never sends or deletes mail.",
     job: "Digest",
     schedule: "On demand (schedule, not measured)",
     permissions: ["digest"]
@@ -65,7 +79,9 @@ const AGENTS = Object.freeze([
   {
     id: "opencode",
     name: "OpenCode",
+    category: "Engineering",
     role: "relay",
+    charter: "Advises on code and product through the relay; cannot edit files or deploy.",
     job: "Relay",
     schedule: "On demand (schedule, not measured)",
     permissions: ["relay"]
@@ -73,7 +89,9 @@ const AGENTS = Object.freeze([
   {
     id: "support",
     name: "Support",
+    category: "Support",
     role: "tickets",
+    charter: "Triages support tickets and drafts replies; never contacts customers directly.",
     job: "Tickets",
     schedule: "On demand (schedule, not measured)",
     permissions: ["tickets"]

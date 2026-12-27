@@ -6,6 +6,7 @@ require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 
 const express = require("express");
 const path = require("path");
+const commandProof = require("./commandProof");
 const { entryKeyMiddleware, authMiddleware, isAdminEmail, ADMIN_ENTRY_KEY, ADMIN_EMAIL } = require("./commandAuth");
 
 // Local runs must not inherit PORT from server/.env (the backend's port).
@@ -69,11 +70,12 @@ for (const page of COMMAND_PAGES) {
   });
 }
 
-// --- API proxy (read-only, whitelisted endpoints) ---
+// --- API proxy (whitelisted endpoints only) ---
+// Every entry matches a call made by a Command page. Nothing else is reachable.
 const ALLOWED_GET = [
   "/api/health",
+  "/api/maintenance",
   "/api/admin/stats",
-  "/api/admin/analytics",
   "/api/admin/agent-roles",
   "/api/admin/agent-jobs",
   "/api/admin/agent-events",
@@ -85,11 +87,17 @@ const ALLOWED_GET = [
   "/api/admin/broker-accounts",
   "/api/admin/audit-log",
   "/api/admin/q2",
+  "/api/admin/q3",
   "/api/admin/q4",
   "/api/admin/health",
+  "/api/admin/truth",
+  "/api/admin/briefing",
+  "/api/admin/engine/status",
+  "/api/admin/engine/tasks",
+  "/api/admin/engine/audit",
+  "/api/admin/engine/memory",
   "/api/watch/feed",
-  "/api/growth/feed",
-  "/api/credits/balance"
+  "/api/growth/feed"
 ];
 
 const ALLOWED_POST = [
@@ -98,9 +106,25 @@ const ALLOWED_POST = [
   "/api/admin/orders/:id/mark-paid",
   "/api/admin/credits/adjust",
   "/api/admin/users/ban",
-  "/api/brain",
-  "/api/brain/phone-test"
+  "/api/admin/agents/chat",
+  "/api/admin/engine/delegate",
+  "/api/admin/engine/scheduler/start",
+  "/api/admin/engine/scheduler/stop",
+  "/api/admin/engine/agents/:id/run",
+  "/api/admin/engine/agents/:id/start",
+  "/api/admin/engine/agents/:id/stop",
+  "/api/admin/engine/agents/:id/pause",
+  "/api/admin/engine/agents/:id/resume"
 ];
+
+// Owner proof for the backend: HMAC over timestamp + method + URL + the
+// owner's Bearer token, keyed by COMMAND_PROXY_SECRET (server-only; never sent
+// to the browser). The backend still verifies the Bearer token and ADMIN_EMAIL
+// on every route; this replaces the legacy /admin PIN cookie for Command.
+const COMMAND_PROXY_SECRET = (process.env.COMMAND_PROXY_SECRET || "").trim();
+function signCommandProof(method, urlPath, authorization) {
+  return commandProof.sign(COMMAND_PROXY_SECRET, method, urlPath, authorization);
+}
 
 function isAllowed(method, urlPath) {
   const path = urlPath.split("?")[0];
@@ -133,6 +157,8 @@ app.all("/api/*", authMiddleware, async (req, res) => {
       "Content-Type": req.headers["content-type"] || "application/json",
       "Authorization": req.headers.authorization || ""
     };
+    const proof = signCommandProof(method, urlPath, headers.Authorization);
+    if (proof) headers["X-Vertex-Command"] = proof;
     const fetchOpts = { method, headers, signal: AbortSignal.timeout(15000) };
     if (method !== "GET" && method !== "HEAD" && req.body) {
       fetchOpts.body = JSON.stringify(req.body);
@@ -156,6 +182,7 @@ app.use((req, res) => {
 app.listen(PORT, () => {
   console.log(`Vertex Command running at http://localhost:${PORT}`);
   console.log(`Backend: ${VERTEX_BACKEND}`);
+  console.log(`Backend owner proof: ${COMMAND_PROXY_SECRET ? "configured" : "NOT SET (backend will reject admin calls)"}`);
   console.log(`Entry key: ${ADMIN_ENTRY_KEY ? "configured" : "NOT SET"}`);
   console.log(`Admin email: ${ADMIN_EMAIL}`);
 });

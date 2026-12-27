@@ -18,6 +18,20 @@
 //   - audit: security audit
 //   - research: market research
 
+// Runtime data providers registered by server.js once the live watcher and
+// growth agent exist. When a provider is not registered (e.g. an isolated
+// script), the tool reports that plainly instead of inventing data.
+const RUNTIME = {
+  watcherFeed: null,
+  growthFeed: null
+};
+
+function setRuntimeProviders(providers) {
+  if (!providers || typeof providers !== "object") return;
+  if (typeof providers.watcherFeed === "function") RUNTIME.watcherFeed = providers.watcherFeed;
+  if (typeof providers.growthFeed === "function") RUNTIME.growthFeed = providers.growthFeed;
+}
+
 // Tool definitions (name, description, handler, requires)
 const TOOL_REGISTRY = {
   // --- 001 Operator tools ---
@@ -35,14 +49,6 @@ const TOOL_REGISTRY = {
         nodeVersion: process.version,
         platform: process.platform
       };
-    },
-    requires: ["read"]
-  },
-  "money_summary": {
-    agent: "001",
-    description: "Read-only financial summary (credits, orders, revenue)",
-    handler: async (params, ctx) => {
-      return { note: "Read-only financial summary. Actual data from /api/admin/stats." };
     },
     requires: ["read"]
   },
@@ -94,25 +100,84 @@ const TOOL_REGISTRY = {
   // --- 002 Intel tools ---
   "research_brief": {
     agent: "002",
-    description: "Generate a research brief from market data and growth feed",
+    description: "Build a grounded market snapshot from the live watcher feed and growth feed",
     handler: async (params, ctx) => {
-      return { note: "Research brief generation. Uses watcher feed + AI text + growth agent." };
-    },
-    requires: ["read", "brief"]
-  },
-  "competitor_analysis": {
-    agent: "002",
-    description: "Analyze competitors and market positioning",
-    handler: async (params, ctx) => {
-      return { note: "Competitor analysis. Uses growth agent research capabilities." };
+      if (typeof RUNTIME.watcherFeed !== "function" && typeof RUNTIME.growthFeed !== "function") {
+        return { error: "Live watcher/growth feeds are not available in this runtime." };
+      }
+      const wf = typeof RUNTIME.watcherFeed === "function" ? RUNTIME.watcherFeed({ limit: 5, full: false }) : null;
+      const gf = typeof RUNTIME.growthFeed === "function" ? RUNTIME.growthFeed(3) : null;
+      const alerts = (Array.isArray(wf?.alerts) ? wf.alerts : []).slice(0, 5).map((a) => ({
+        at: a.at || null,
+        symbol: a.symbol || null,
+        timeframe: a.timeframe || null,
+        severity: a.severity || null,
+        title: a.title || "",
+        detail: String(a.detail || "").slice(0, 200)
+      }));
+      const briefs = (Array.isArray(gf?.briefs) ? gf.briefs : []).slice(0, 3).map((b) => ({
+        at: b.at || null,
+        kind: b.kind || null,
+        label: b.label || "",
+        text: String(b.text || "").slice(0, 240),
+        ungrounded: !!b.ungrounded
+      }));
+      return {
+        at: new Date().toISOString(),
+        watcher: wf ? {
+          enabled: !!wf.enabled,
+          marketOpen: !!wf.marketOpen,
+          symbols: Array.isArray(wf.symbols) ? wf.symbols : [],
+          ticks: wf.ticks || 0,
+          callsToday: wf.callsToday || 0,
+          lastError: wf.lastError || null,
+          openAlerts: alerts.length,
+          alerts
+        } : null,
+        growth: gf ? {
+          ready: !!gf.ready,
+          runsToday: gf.runsToday || 0,
+          maxRunsPerDay: gf.maxRunsPerDay || 0,
+          lastError: gf.lastError || null,
+          briefsToday: briefs.length,
+          briefs
+        } : null,
+        summary: "Grounded snapshot built from the live watcher feed and growth feed. Facts only — no forecasts."
+      };
     },
     requires: ["read", "brief"]
   },
   "growth_metrics": {
     agent: "002",
-    description: "Read growth metrics (scans, users, revenue trends)",
+    description: "Read growth agent status and today's briefs from the live growth feed",
     handler: async (params, ctx) => {
-      return { note: "Growth metrics. Reads from /api/admin/stats and /api/admin/analytics." };
+      if (typeof RUNTIME.growthFeed !== "function") {
+        return { error: "Growth feed is not available in this runtime." };
+      }
+      const gf = RUNTIME.growthFeed(5) || {};
+      const briefs = Array.isArray(gf.briefs) ? gf.briefs : [];
+      const byKind = {};
+      for (const b of briefs) {
+        const k = String(b.kind || "other");
+        byKind[k] = (byKind[k] || 0) + 1;
+      }
+      return {
+        at: new Date().toISOString(),
+        ready: !!gf.ready,
+        runsToday: gf.runsToday || 0,
+        maxRunsPerDay: gf.maxRunsPerDay || 0,
+        lastError: gf.lastError || null,
+        briefs: briefs.length,
+        byKind,
+        latest: briefs.slice(0, 3).map((b) => ({
+          at: b.at || null,
+          kind: b.kind || null,
+          label: b.label || "",
+          text: String(b.text || "").slice(0, 200),
+          ungrounded: !!b.ungrounded,
+          sources: Array.isArray(b.sources) ? b.sources.length : 0
+        }))
+      };
     },
     requires: ["read", "brief"]
   },
@@ -197,9 +262,32 @@ const TOOL_REGISTRY = {
   },
   "watch_status": {
     agent: "004",
-    description: "Check market watcher status and alerts",
+    description: "Check the live market watcher status, symbols and recent alerts",
     handler: async (params, ctx) => {
-      return { note: "Watcher status. Reads from watcher.feed()." };
+      if (typeof RUNTIME.watcherFeed !== "function") {
+        return { error: "Watcher feed is not available in this runtime." };
+      }
+      const wf = RUNTIME.watcherFeed({ limit: 5, full: false }) || {};
+      return {
+        at: new Date().toISOString(),
+        enabled: !!wf.enabled,
+        marketOpen: !!wf.marketOpen,
+        intervalMinutes: wf.intervalMinutes != null ? wf.intervalMinutes : null,
+        symbols: Array.isArray(wf.symbols) ? wf.symbols : [],
+        timeframes: Array.isArray(wf.timeframes) ? wf.timeframes : [],
+        lastTickAt: wf.lastTickAt || null,
+        nextTickAt: wf.nextTickAt || null,
+        callsToday: wf.callsToday || 0,
+        maxCallsPerDay: wf.maxCallsPerDay || 0,
+        ticks: wf.ticks || 0,
+        lastError: wf.lastError || null,
+        alerts: (Array.isArray(wf.alerts) ? wf.alerts : []).slice(0, 5).map((a) => ({
+          at: a.at || null,
+          symbol: a.symbol || null,
+          severity: a.severity || null,
+          title: a.title || ""
+        }))
+      };
     },
     requires: ["kick", "ban"]
   },
@@ -296,5 +384,6 @@ module.exports = {
   TOOL_REGISTRY,
   getToolsForAgent,
   executeTool,
-  listAllTools
+  listAllTools,
+  setRuntimeProviders
 };
