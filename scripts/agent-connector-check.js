@@ -32,10 +32,10 @@ test("listAllTools returns all registered tools", () => {
 });
 
 // 3. Agent connection
-test("connectAllAgents connects all 4 main agents", () => {
+test("connectAllAgents connects all 9 agents", () => {
   const results = connector.connectAllAgents();
   assert(Array.isArray(results), "must be array");
-  assert(results.length === 4, "expected 4 results");
+  assert(results.length === 9, "expected 9 results");
   for (const r of results) {
     assert(r.ok, "agent connection failed: " + JSON.stringify(r));
   }
