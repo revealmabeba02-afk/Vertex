@@ -50,10 +50,10 @@
     <a href="/command/settings" class="active"><span>⚙️</span>Settings</a>
   </nav>
 </div>
+<script src="/command/command-auth.js"></script>
 <script>
   (function() {
-    var token = localStorage.getItem("vx_command_token");
-    function api(path) { var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{headers:h}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    var api = window.VertexCommandAuth.api;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
     async function load() {
       try {

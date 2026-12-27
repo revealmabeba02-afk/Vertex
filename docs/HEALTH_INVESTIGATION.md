@@ -40,3 +40,41 @@ Date: 2026-12-27 · Read-only investigation. No production SQL, no data changes,
 3. Store refresh token + refresh session, and redirect to `/command/login` on 401 from every Command page.
 4. Fix `customers.html` columns to real API fields; show `—` for unknown balance/scans (no fake zeros).
 5. Gate all `/command/*` pages behind a verified HMAC entry cookie (same as main server).
+
+---
+
+## Fixes applied locally (2026-12-27) — awaiting owner review
+
+All five confirmed Command problems were fixed locally; **no deploy, no push, no production SQL or data change.**
+
+| # | Fix | Files |
+|---|---|---|
+| 1 | Command serves `/config.js` (`window.APP_CONFIG` with Supabase URL/anon key/ready) so the login page initialises Supabase | `server/command.js` |
+| 2 | Local Command uses `COMMAND_PORT` (default 3001); platform `PORT` only used when `RENDER=true`. Proxy default now follows the backend's `PORT` from `server/.env` (8777) instead of dead 3000 | `server/command.js` |
+| 3 | Login stores access + refresh tokens; shared `command-auth.js` renews expired/401 sessions via Supabase refresh-token grant and redirects to login (clearing tokens) when renewal fails; every Command page uses it | `command/public/command-auth.js` (new), `command/public/command.js`, `command/pages/login.html`, all 11 content pages |
+| 4 | Customers table uses real API fields: `balance` (em dash when unknown), `pair_scans + image_scans` (em dash when unknown), `banned` Yes/No/em dash | `command/pages/customers.html` |
+| 5 | Entry gate now covers all pages, static assets and API; cookie is HMAC-signed and expiry-checked with constant-time compare; `Secure` only over HTTPS; forged/missing cookies 404 | `server/commandAuth.js`, `server/command.js` |
+
+### Verification evidence
+- `node scripts/command-health-check.js` → **42/42 passed** (mock Supabase/backend):
+  - listens on COMMAND_PORT (does not steal backend PORT); proxies to backend PORT by default
+  - `/config.js` 200; no PIN / no entry key in config
+  - `/command`, `/command/login`, static assets and API: 404 without signed cookie; forged cookies 404; valid door 302 + HttpOnly cookie
+  - all 12 pages 200 after door; every page loads shared auth helper
+  - API: no token 401 "Please log in."; fake token 401 "Session expired."; non-owner 403 "Not authorized."; owner 200 with user list; non-whitelisted 404
+  - customers page uses `pair_scans` + `image_scans`, em dash for unknown, no `u.balance||0`
+- `node scripts/command-auth-helper-check.js` → **27/27 passed** (offline VM): fresh token, expired-token refresh before request, 401 refresh + single retry, token rotation stored, refresh failure clears tokens + redirects to `/command/login`, no session, non-401 error handling.
+- `node scripts/command-browser-check.js` → **21/21 passed** (headless Chrome + mock Supabase/backend):
+  - door → `/command/login`; `supabase-js` loaded and `supabaseClient` initialised from `/config.js`; no PIN prompt
+  - fresh session: overview shows 13 users; Customers table renders `alpha` (7 / 5 / No) and `beta` (— / — / Yes)
+  - expired access + valid refresh: page auto-renews, rotates refresh token, table still renders
+  - expired access + rejected refresh: redirects to `/command/login`, both tokens cleared
+  - screenshots: `docs/screenshots/command-login.png`, `docs/screenshots/command-customers.png`
+- Real `server/.env` run (backend on 8777, Command on 3001, real Supabase auth): Command `/health` 200, `/config.js` `ready=true` (project host `xeqxxyamqyocjjgbgjaj.supabase.co`), door 302 + cookie, login page 200, proxy no token 401 "Please log in.", fake token 401 "Session expired.".
+- Regression scripts: `admin-dashboard-check` 9/9, `admin-jobs-check` 7/7, `agent-connector-check` 14/14, `agent-engine-check` 29/29, `agent-scheduler-check` 6/6, `agents-jobs-check` 7/7, `launch-security-check` 10/10, `final-security-corrections-check` 7/7, `f19-security-corrections-check` 12/12.
+
+### Still needs the owner (no credentials available locally)
+- Real owner login on `/command/login` with the Supabase owner account and confirmation that **/command/customers lists all 13 users** through the real backend.
+- Local run now needs `ADMIN_ENTRY_KEY` in the environment (same as today; `server/.env` has no entry key, so Command fails closed without it):
+  `$env:ADMIN_ENTRY_KEY="<your entry key>"; node server.js` (backend, port 8777) and `node command.js` (Command, port 3001), then open `http://localhost:3001/<entry key>`.
+- Known cosmetic issue noticed in the customer screenshot (not in the five fixes): `.cmd-bottom-nav` shows unstyled top-right on desktop because the hide-on-desktop rule is missing in `command.css`. Left untouched.

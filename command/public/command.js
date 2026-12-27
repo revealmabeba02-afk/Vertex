@@ -2,8 +2,10 @@
 (function () {
   "use strict";
 
-  // Auth guard: redirect to login if no token
-  if (!localStorage.getItem("vx_command_token")) {
+  const auth = window.VertexCommandAuth;
+
+  // Auth guard: redirect to login if there is no access or refresh token.
+  if (!auth || !auth.hasSession()) {
     window.location.replace("/command/login");
     return;
   }
@@ -14,7 +16,7 @@
     if (btn) {
       btn.addEventListener("click", function (e) {
         e.preventDefault();
-        localStorage.removeItem("vx_command_token");
+        auth.clearSession();
         window.location.replace("/command/login");
       });
     }
@@ -30,27 +32,10 @@
     });
   }
 
+  // Shared session-aware API helper: refreshes the token when needed and
+  // redirects to the login page when the session cannot be renewed.
   async function api(path, opts) {
-    opts = opts || {};
-    const headers = { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" };
-    // Get token from localStorage (set by auth flow)
-    const token = localStorage.getItem("vx_command_token");
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const r = await fetch(API_BASE + path, {
-      method: opts.method || "GET",
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    });
-    if (r.status === 401) {
-      localStorage.removeItem("vx_command_token");
-      window.location.replace("/command/login");
-      throw new Error("Session expired. Please sign in again.");
-    }
-    if (!r.ok) {
-      const err = await r.json().catch(() => ({ error: "Request failed" }));
-      throw new Error(err.error || "Request failed (" + r.status + ")");
-    }
-    return r.json();
+    return auth.api(API_BASE + path, opts);
   }
 
   function fmtNum(n) {

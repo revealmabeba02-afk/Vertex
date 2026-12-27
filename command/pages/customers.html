@@ -46,10 +46,10 @@
     <a href="/command/settings"><span>⚙️</span>Settings</a>
   </nav>
 </div>
+<script src="/command/command-auth.js"></script>
 <script>
   (function() {
-    var token = localStorage.getItem("vx_command_token");
-    function api(path) { var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{headers:h}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    var api = window.VertexCommandAuth.api;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
     async function load() {
       try {
@@ -58,7 +58,12 @@
         if (data && data.users && data.users.length > 0) {
           el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>Email</th><th>Balance</th><th>Scans</th><th>Banned</th></tr></thead><tbody>' +
             data.users.map(function(u) {
-              return '<tr><td class="cmd-mono">' + esc(String(u.id).slice(0,8)) + '</td><td>' + esc(u.email) + '</td><td class="cmd-mono">' + (u.balance||0) + '</td><td>' + (u.scans||0) + '</td><td>' + (u.banned ? "Yes" : "No") + '</td></tr>';
+              var BAL_UNKNOWN = (u.balance === null || u.balance === undefined);
+              var pairKnown = (u.pair_scans !== null && u.pair_scans !== undefined);
+              var imageKnown = (u.image_scans !== null && u.image_scans !== undefined);
+              var scansLabel = (pairKnown || imageKnown) ? String((pairKnown ? Number(u.pair_scans) : 0) + (imageKnown ? Number(u.image_scans) : 0)) : "&mdash;";
+              var bannedLabel = u.banned === true ? "Yes" : (u.banned === false ? "No" : "&mdash;");
+              return '<tr><td class="cmd-mono">' + esc(String(u.id).slice(0,8)) + '</td><td>' + esc(u.email) + '</td><td class="cmd-mono">' + (BAL_UNKNOWN ? "&mdash;" : esc(String(u.balance))) + '</td><td>' + scansLabel + '</td><td>' + bannedLabel + '</td></tr>';
             }).join("") + '</tbody></table></div>';
         } else {
           el.innerHTML = '<div class="cmd-empty">No customers found.</div>';
