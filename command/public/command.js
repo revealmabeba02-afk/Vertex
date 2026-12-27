@@ -162,11 +162,17 @@
         }
       }
     } catch (e) {
+      const msg = "Unavailable: " + e.message;
+      // Metric cards: show error state instead of leaving the initial dash
+      ["m-scans", "m-logins", "m-current-checkouts", "m-scanners", "m-users", "m-revenue"].forEach(function (id) {
+        if (el(id)) el(id).textContent = "err";
+      });
       const ids = ["usage-summary", "login-summary", "pending-summary"];
-      ids.forEach(function (id) { if (el(id)) el(id).textContent = "Unavailable: " + e.message; });
+      ids.forEach(function (id) { if (el(id)) el(id).textContent = msg; });
       ["usage-bars", "login-list", "pending-list"].forEach(function (id) {
         if (el(id)) el(id).innerHTML = '<div class="cmd-empty">' + esc(e.message) + '</div>';
       });
+      console.error("Overview stats failed:", e.message);
     }
 
     // Agents Active (24h): registered roster from agent-roles, measured activity

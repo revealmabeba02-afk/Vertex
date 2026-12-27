@@ -4504,7 +4504,12 @@ app.get("/api/admin/stats", requireUser, async (req, res) => {
       soft("recent scans", () => adminReadRpc("admin_recent_scans_secure", { p_limit: 500 }, req))
     ]);
     if (totalUsers === null) {
-      return res.status(502).json({ error: "Could not load admin stats. Has supabase/admin_setup.sql been run yet?" });
+      return res.status(502).json({
+        error: "Could not load admin stats. The Supabase RPC 'admin_user_count' is missing or failed. " +
+          "Has supabase/admin_setup.sql been run on project xeqxxyamqyocjjgbgjaj? " +
+          "See docs/DEPLOY.md pre-deploy checklist.",
+        warnings
+      });
     }
     const totalRevenue = Array.isArray(paidSummary)
       ? paidSummary.reduce((sum, row) => sum + Number(row.paid_usd || 0), 0)
