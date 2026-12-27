@@ -150,6 +150,67 @@ service **Logs** for `[WARN]` / `[FATAL]` lines. On the free plan an idle
 instance sleeps; the first request after inactivity can take ~50 seconds to
 wake, so retry `/api/health` before assuming a failure.
 
+## Pre-deploy readiness checklist
+
+Before triggering a deploy, confirm every item below. This is the gate that
+keeps "finish first, deploy second" honest.
+
+### Code & tests
+- [ ] `node scripts/command-pages-check.js` → 78/78 passed
+- [ ] `node scripts/command-health-check.js` → 48/48 passed
+- [ ] `node scripts/command-browser-check.js` → 87/87 passed
+- [ ] `node scripts/agent-connector-check.js`, `agent-engine-check.js`,
+      `agent-scheduler-check.js`, `delegation-e2e-check.js` all green
+- [ ] `node scripts/launch-security-check.js`, `f18-q2-lockdown-check.js`,
+      `f19-security-corrections-check.js`, `final-security-corrections-check.js` all green
+- [ ] No secrets printed in logs or committed (`git diff` reviewed)
+
+### Backend env vars (Render `vertex-9s4c`)
+- [ ] `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- [ ] `CREDIT_FULFILL_SECRET`, `SUPPORT_FULFILL_SECRET` (match Supabase seeded secrets)
+- [ ] `ADMIN_EMAIL` (must equal `agent_config.admin_email`)
+- [ ] `COMMAND_PROXY_SECRET` (long random; **same value** on Command service)
+- [ ] `ADMIN_ENTRY_KEY` (long random hidden door segment)
+- [ ] `ADMIN_PIN` + `ADMIN_PIN_BACKUP` (long random; fail-closed if missing)
+- [ ] `FXSYNAPSE_API_KEY` (or another vision key)
+- [ ] `PUBLIC_BASE_URL`, `CORS_ORIGIN` set to the production origin
+- [ ] `NODE_ENV=production`
+- [ ] PayPal-only confirmed: `PAYPAL_ONLY` is hardcoded `true` in `server.js`
+
+### Command service env vars (separate Render service)
+- [ ] `COMMAND_PROXY_SECRET` (same value as backend)
+- [ ] `ADMIN_ENTRY_KEY` (same value as backend)
+- [ ] `ADMIN_EMAIL` (same value as backend)
+- [ ] `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+- [ ] `VERTEX_BACKEND_URL` pointing at the backend service
+
+### Security
+- [ ] Rotate the local dev `ADMIN_ENTRY_KEY` used during testing (it was exposed
+      in chat); never reuse it in production
+- [ ] Rotate `COMMAND_PROXY_SECRET` if it was ever printed or shared
+- [ ] No `ADMIN_PIN`/`ADMIN_ENTRY_KEY` left as the local dev value
+- [ ] `/api/admin/*` returns 401 without a valid owner session + proof
+
+### Agent system
+- [ ] All 9 agents connect on startup (`[AgentScheduler] Started: ...` in logs)
+- [ ] Schedules fire: 001 hourly, 002 daily, 004 every 30 min
+- [ ] Owner has verified `/command/workforce` live (9 nodes, 5 lines, Run now,
+      delegation, stop/start, pause/resume)
+- [ ] Agent events/memory/tasks are in-memory (reset on deploy) — owner aware;
+      Supabase migration `supabase/agent_events_migration.sql` available but
+      **not applied** (requires owner approval)
+
+### Customer Vertex
+- [ ] Customer app and Command are separate services on one Vertex Core
+- [ ] PayPal-only mode active (Binance/bank/peach disabled)
+- [ ] No real payment/order tests run against production
+
+### Not yet in scope (post-launch)
+- [ ] Persist agent events/memory/tasks to Supabase (migration ready, owner approval needed)
+- [ ] Wire sub-agent role tools (q2/q3/p1/opencode/support) to deeper live data
+- [ ] GitHub token lacks `workflow` scope — `.github/workflows/vertex-cloud-agent.yml`
+      left untracked; push separately if desired
+
 ## Owner checklist
 
 Only two interactive actions are required from you; everything else above is

@@ -307,6 +307,119 @@ const TOOL_REGISTRY = {
   },
 
   // --- Shared read-only tools ---
+  // --- Sub-agent role tools (read-only / draft only, never send or contact) ---
+
+  "draft_summary": {
+    agent: "q2",
+    description: "Draft an admin summary from recent agent events and errors (draft only, never sent)",
+    handler: async (params, ctx) => {
+      const { getAgentEvents } = require("./agentEvents");
+      const { getErrors } = require("./errorFeed");
+      const events = (getAgentEvents(20) || []).slice(0, 20);
+      const errors = (getErrors(20) || []).slice(0, 20);
+      const failed = events.filter((e) => !e.ok);
+      const lines = [];
+      lines.push(`Draft admin summary (${new Date().toISOString()})`);
+      lines.push(`Events: ${events.length} total, ${failed.length} failed.`);
+      if (failed.length) lines.push(`Failed agents: ${[...new Set(failed.map((e) => e.agent))].join(", ")}.`);
+      if (errors.length) lines.push(`Recent errors: ${errors.length} (${errors.filter((e) => e.level === "error").length} errors, ${errors.filter((e) => e.level === "warn").length} warnings).`);
+      if (!events.length && !errors.length) lines.push("No activity recorded yet.");
+      lines.push("NOTE: draft only — owner must review and approve before sending.");
+      return { draft: lines.join(" "), events: events.length, errors: errors.length, failed: failed.length, approvalRequired: true };
+    },
+    requires: ["draft"]
+  },
+
+  "explain_status": {
+    agent: "q3",
+    description: "Explain current agent and system status in plain language (no trade advice)",
+    handler: async (params, ctx) => {
+      const { getAgents } = require("./agents");
+      const { getAgentEvents } = require("./agentEvents");
+      const { getErrors } = require("./errorFeed");
+      const agents = getAgents();
+      const events = getAgentEvents(10) || [];
+      const errors = getErrors(10) || [];
+      const connected = agents.filter((a) => true).length;
+      const lines = [];
+      lines.push(`Plain-language status (${new Date().toISOString()}):`);
+      lines.push(`${agents.length} agents are registered. ${events.length} recent events recorded, ${errors.length} recent errors/warnings.`);
+      const recentFailures = events.filter((e) => !e.ok).map((e) => e.agent);
+      if (recentFailures.length) lines.push(`Agents with recent failures: ${[...new Set(recentFailures)].join(", ")}.`);
+      else lines.push("No agent failures in the recent event window.");
+      lines.push("This is a status explanation only — not trading or financial advice.");
+      return { explanation: lines.join(" "), agents: agents.length, events: events.length, errors: errors.length, adviceGiven: false };
+    },
+    requires: ["explain"]
+  },
+
+  "digest_summary": {
+    agent: "p1",
+    description: "Build a read-only digest of recent agent activity and errors (never sends or deletes)",
+    handler: async (params, ctx) => {
+      const { getAgentEvents } = require("./agentEvents");
+      const { getErrors } = require("./errorFeed");
+      const events = getAgentEvents(40) || [];
+      const errors = getErrors(40) || [];
+      const byAgent = {};
+      for (const e of events) {
+        const k = e.agent || "unknown";
+        if (!byAgent[k]) byAgent[k] = { ok: 0, fail: 0 };
+        if (e.ok) byAgent[k].ok++; else byAgent[k].fail++;
+      }
+      return {
+        at: new Date().toISOString(),
+        events: events.length,
+        errors: errors.length,
+        byAgent,
+        latestErrors: errors.slice(0, 5).map((e) => ({ level: e.level, source: e.source, message: String(e.message || "").slice(0, 160), at: e.at })),
+        readOnly: true,
+        sendsNothing: true
+      };
+    },
+    requires: ["digest"]
+  },
+
+  "relay_status": {
+    agent: "opencode",
+    description: "Relay current agent/engine status (read-only, cannot edit files or deploy)",
+    handler: async (params, ctx) => {
+      const { getAgents } = require("./agents");
+      const engine = require("./agentEngine");
+      const status = engine.getEngineStatus ? engine.getEngineStatus() : {};
+      return {
+        at: new Date().toISOString(),
+        agents: getAgents().map((a) => ({ id: a.id, name: a.name, permissions: a.permissions })),
+        engine: { tasks: status.taskQueue ? status.taskQueue.length : 0, perf: status.perf ? Object.keys(status.perf).length : 0 },
+        readOnly: true,
+        canEditFiles: false,
+        canDeploy: false
+      };
+    },
+    requires: ["relay"]
+  },
+
+  "ticket_triage": {
+    agent: "support",
+    description: "Triage recent errors and intrusions into a support summary (never contacts customers)",
+    handler: async (params, ctx) => {
+      const { getErrors } = require("./errorFeed");
+      const intrusions = require("./intrusions");
+      const errors = (getErrors(30) || []).slice(0, 30);
+      const recentIntrusions = (typeof intrusions.getIntrusions === "function" ? intrusions.getIntrusions(20) : []) || [];
+      return {
+        at: new Date().toISOString(),
+        errors: errors.length,
+        intrusions: recentIntrusions.length,
+        highSeverity: recentIntrusions.filter((i) => i.severity === "high" || i.severity === "critical").length,
+        topErrors: errors.slice(0, 5).map((e) => ({ level: e.level, source: e.source, message: String(e.message || "").slice(0, 160) })),
+        contactsCustomers: false,
+        approvalRequired: true
+      };
+    },
+    requires: ["tickets"]
+  },
+
   "agent_status": {
     agent: "*",
     description: "Get status of all agents",

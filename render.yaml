@@ -25,5 +25,11 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         sync: false
+      - key: ADMIN_PIN
+        sync: false
+      - key: ADMIN_PIN_BACKUP
+        sync: false
+      - key: ADMIN_ENTRY_KEY
+        sync: false
       - key: COMMAND_PROXY_SECRET
         sync: false
