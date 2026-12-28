@@ -9,3 +9,6 @@ npm-debug.log*
 
 NOTRACK-CODE.md
 annotated-preview.png
+
+# Staging secret (local only, never commit)
+server/.staging-secret
