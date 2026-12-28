@@ -51,7 +51,7 @@ if (PERSIST_LOCAL) {
       if (raw.taskHistory) TASK_HISTORY.push(...raw.taskHistory.slice(-MAX_TASK_HISTORY));
       if (raw.auditLog) AUDIT_LOG.push(...raw.auditLog.slice(-MAX_AUDIT));
       if (raw.agentMemory) Object.assign(AGENT_MEMORY, raw.agentMemory);
-      if (raw.perfMetrics) Object.assign(PERM_METRICS, raw.perfMetrics);
+      if (raw.perfMetrics) Object.assign(PERF_METRICS, raw.perfMetrics);
       console.log(`[AgentEngine] Loaded persisted state: ${SHARED_MEMORY.length} memories, ${TASK_HISTORY.length} tasks`);
     }
   } catch (err) {
@@ -247,9 +247,36 @@ function delegateTask(fromAgent, toAgent, task) {
     assignedTo: toAgent
   });
   assignTask(t.id, toAgent);
-  logAudit("delegation", fromAgent, `Delegated to ${toAgent}: ${t.title}`);
+  logAudit("delegation", fromAgent, `Delegated to ${toAgent}: ${t.title}`, {
+    from: fromAgent,
+    to: toAgent,
+    taskId: t.id,
+    title: t.title
+  });
   logAgentEvent(fromAgent, true, `Delegated to ${toAgent}: ${t.title}`, null);
   return { ok: true, task: t };
+}
+
+// Structured list of recorded delegations (newest first) with live task state.
+function getDelegations(limit = 30) {
+  const n = Math.max(1, Math.min(MAX_AUDIT, Number(limit) || 30));
+  const allTasks = [...TASK_QUEUE, ...TASK_HISTORY];
+  return AUDIT_LOG
+    .filter((e) => e.action === "delegation" && e.from && e.to)
+    .slice(-n)
+    .reverse()
+    .map((e) => {
+      const task = allTasks.find((t) => t.id === e.taskId);
+      return {
+        id: e.id,
+        at: e.at,
+        from: e.from,
+        to: e.to,
+        taskId: e.taskId || null,
+        title: e.title || (task && task.title) || "",
+        status: task ? task.status : "unknown"
+      };
+    });
 }
 
 // === VERIFICATION ENGINE ===
@@ -310,7 +337,7 @@ function checkPermission(agentId, action) {
 
 // === AUDIT HISTORY ===
 
-function logAudit(action, actor, detail) {
+function logAudit(action, actor, detail, meta) {
   const entry = {
     id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     at: new Date().toISOString(),
@@ -318,6 +345,11 @@ function logAudit(action, actor, detail) {
     actor: String(actor || "system").slice(0, 80),
     detail: String(detail || "").slice(0, 500)
   };
+  if (meta && typeof meta === "object") {
+    for (const key of Object.keys(meta)) {
+      if (!(key in entry)) entry[key] = meta[key];
+    }
+  }
   AUDIT_LOG.push(entry);
   if (AUDIT_LOG.length > MAX_AUDIT) {
     AUDIT_LOG.splice(0, AUDIT_LOG.length - MAX_AUDIT);
@@ -413,6 +445,7 @@ module.exports = {
   getTaskHistory,
   // Delegation
   delegateTask,
+  getDelegations,
   // Verification
   verifyResult,
   // Permission guardian

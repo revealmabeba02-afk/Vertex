@@ -28,16 +28,12 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Central Brain</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
-    <div class="cmd-alert cmd-alert--info">Chat with any agent. Responses are read-only — no automated actions are triggered.</div>
+    <div class="cmd-topbar"><h1>Central Brain</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
+    <div class="cmd-alert cmd-alert--info">Chat with any of the nine agents. Responses are read-only — no automated actions are triggered.</div>
     <div class="cmd-card">
       <div class="cmd-card-title">Agent Selector</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <button class="cmd-btn cmd-btn--primary" onclick="selectAgent('001')">001 Operator</button>
-        <button class="cmd-btn" onclick="selectAgent('002')">002 Intel</button>
-        <button class="cmd-btn" onclick="selectAgent('003')">003 Warden</button>
-        <button class="cmd-btn" onclick="selectAgent('004')">004 Watchman</button>
-        <button class="cmd-btn" onclick="selectAgent('follower')">Follower</button>
+      <div id="agent-selector" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <div class="cmd-empty" style="padding:8px">Loading agents…</div>
       </div>
       <div id="chat-log" style="min-height:200px;max-height:400px;overflow-y:auto;padding:12px;background:var(--cmd-surface-2);border-radius:var(--cmd-radius-sm);margin-bottom:12px">
         <div class="cmd-empty">Select an agent and ask a question.</div>
@@ -56,37 +52,81 @@
     <a href="/command/settings"><span>⚙️</span>Settings</a>
   </nav>
 </div>
+<script src="/command/command-auth.js"></script>
 <script>
   (function() {
-    var token = localStorage.getItem("vx_command_token");
+    var api = window.VertexCommandAuth.api;
+    function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
     var currentAgent = "001";
-    function api(path, opts) {
-      opts = opts || {};
-      var h = { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" };
-      if (token) h["Authorization"] = "Bearer " + token;
-      return fetch(path, { method: opts.method || "GET", headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined }).then(function(r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
+    var currentName = "001";
+    var history = [];
+    var sending = false;
+
+    function selectAgent(id, label) {
+      currentAgent = id;
+      currentName = label || id;
+      history = [];
+      var sel = document.getElementById("agent-selector");
+      sel.querySelectorAll("button[data-agent]").forEach(function(b) {
+        b.classList.toggle("cmd-btn--primary", b.getAttribute("data-agent") === id);
+      });
+      document.getElementById("chat-log").innerHTML = '<div class="cmd-empty">Chatting with ' + esc(currentName) + '. Ask a question.</div>';
+    }
+
+    function renderSelector(agents) {
+      var sel = document.getElementById("agent-selector");
+      sel.innerHTML = agents.map(function(a) {
+        var active = a.id === currentAgent;
+        return '<button type="button" class="cmd-btn' + (active ? ' cmd-btn--primary' : '') + '" data-agent="' + esc(a.id) + '">' + esc(a.id) + ' ' + esc(a.name) + '</button>';
+      }).join("");
+      sel.querySelectorAll("button[data-agent]").forEach(function(btn) {
+        btn.addEventListener("click", function() { selectAgent(btn.getAttribute("data-agent"), btn.textContent); });
       });
     }
-    function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-    window.selectAgent = function(a) { currentAgent = a; document.getElementById("chat-log").innerHTML = '<div class="cmd-empty">Chatting with ' + esc(a) + '. Ask a question.</div>'; };
+
     window.sendChat = async function() {
+      if (sending) return;
       var input = document.getElementById("chat-input");
       var msg = input.value.trim();
       if (!msg) return;
+      sending = true;
       var log = document.getElementById("chat-log");
+      if (log.querySelector(".cmd-empty")) log.innerHTML = "";
       log.innerHTML += '<div style="padding:6px 0"><strong>You:</strong> ' + esc(msg) + '</div>';
       input.value = "";
+      log.scrollTop = log.scrollHeight;
       try {
-        var data = await api("/api/brain", { method: "POST", body: { agent: currentAgent, message: msg } });
-        log.innerHTML += '<div style="padding:6px 0;color:var(--cmd-accent)"><strong>' + esc(currentAgent) + ':</strong> ' + esc(data.reply || "No response") + '</div>';
+        var data = await api("/api/admin/agents/chat", { method: "POST", body: { agent: currentAgent, message: msg, history: history.slice(-20) } });
+        if (data && data.pending) {
+          log.innerHTML += '<div style="padding:6px 0;color:var(--cmd-accent)"><strong>' + esc(currentName) + ':</strong> Queued for the live OpenCode bridge (message ' + esc(data.id || "") + '). No reply yet.</div>';
+        } else {
+          var reply = (data && data.reply) ? data.reply : "No response";
+          log.innerHTML += '<div class="cmd-pre" style="padding:6px 0;color:var(--cmd-accent)"><strong>' + esc(currentName) + ':</strong> ' + esc(reply) + (data && data.note ? ' <span class="cmd-muted">(' + esc(data.note) + ')</span>' : '') + '</div>';
+          history.push({ role: "user", content: msg });
+          history.push({ role: "assistant", content: reply });
+        }
       } catch (e) {
         log.innerHTML += '<div style="padding:6px 0;color:var(--cmd-danger)"><strong>Error:</strong> ' + esc(e.message) + '</div>';
       }
+      sending = false;
       log.scrollTop = log.scrollHeight;
     };
+
+    async function init() {
+      try {
+        var data = await api("/api/admin/agent-roles");
+        var agents = (data && Array.isArray(data.agents)) ? data.agents : [];
+        if (agents.length === 0) throw new Error("No agents returned.");
+        currentAgent = agents[0].id;
+        currentName = agents[0].id + " " + agents[0].name;
+        renderSelector(agents);
+      } catch (e) {
+        document.getElementById("agent-selector").innerHTML = '<div class="cmd-empty">Could not load agents: ' + esc(e.message) + '</div>';
+      }
+    }
+
     document.getElementById("chat-input").addEventListener("keydown", function(e) { if (e.key === "Enter") sendChat(); });
+    init();
   })();
 </script>
 </body>

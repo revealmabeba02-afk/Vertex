@@ -60,23 +60,42 @@ async function runAgentTool(agentId, toolName, params) {
   return result;
 }
 
+function isAgentConnected(agentId) {
+  const key = String(agentId || "").toLowerCase();
+  return !!(AGENT_CONNECTIONS[key] && AGENT_CONNECTIONS[key].connected);
+}
+
 // Get agent connection status
 function getAgentConnectionStatus() {
   const { getAgents } = require("./agents");
   const agents = getAgents();
-  return agents.map((a) => ({
-    id: a.id,
-    name: a.name,
-    role: a.role,
-    connected: !!(AGENT_CONNECTIONS[a.id] && AGENT_CONNECTIONS[a.id].connected),
-    connectedAt: AGENT_CONNECTIONS[a.id]?.connectedAt || null,
-    toolCount: (AGENT_CONNECTIONS[a.id]?.tools || []).length,
-    tools: (AGENT_CONNECTIONS[a.id]?.tools || []).map((t) => t.name)
-  }));
+  return agents.map((a) => {
+    const conn = AGENT_CONNECTIONS[a.id];
+    const tools = conn?.tools || [];
+    return {
+      id: a.id,
+      name: a.name,
+      role: a.role,
+      connected: !!(conn && conn.connected),
+      connectedAt: conn?.connectedAt || null,
+      toolCount: tools.length,
+      tools: tools.map((t) => t.name),
+      toolDetails: tools.map((t) => ({ name: t.name, description: t.description, requires: t.requires }))
+    };
+  });
 }
 
-// Connect all four main agents
+// Connect all nine agents (4 main + 5 sub-agents)
 function connectAllAgents() {
+  const results = [];
+  for (const id of ["001", "002", "003", "004", "q2", "q3", "p1", "opencode", "support"]) {
+    results.push(connectAgent(id));
+  }
+  return results;
+}
+
+// Connect only the four main agents (backward compat)
+function connectMainAgents() {
   const results = [];
   for (const id of ["001", "002", "003", "004"]) {
     results.push(connectAgent(id));
@@ -103,9 +122,11 @@ async function getSystemStatus() {
 module.exports = {
   connectAgent,
   disconnectAgent,
+  isAgentConnected,
   runAgentTool,
   getAgentConnectionStatus,
   connectAllAgents,
+  connectMainAgents,
   checkModelProvider,
   getSystemStatus,
   AGENT_CONNECTIONS

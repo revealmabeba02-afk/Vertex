@@ -30,6 +30,7 @@
     <a class="cmd-nav-item" href="/command/audit" data-page="audit"><span class="cmd-nav-icon">&#9776;</span> Audit Trail</a>
     <a class="cmd-nav-item" href="/command/customers" data-page="customers"><span class="cmd-nav-icon">&#9679;</span> Customers</a>
     <a class="cmd-nav-item" href="/command/settings" data-page="settings"><span class="cmd-nav-icon">&#9881;</span> System Settings</a>
+    <a class="cmd-nav-item" href="#" id="cmd-logout" style="margin-top:auto"><span class="cmd-nav-icon">&#10005;</span> Logout</a>
   </nav>
 
   <!-- Main content -->
@@ -37,7 +38,7 @@
     <div class="cmd-topbar">
       <h1>Command Overview</h1>
       <div class="cmd-topbar-status">
-        <span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span>
+        <span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span>
         <span id="uptime">-</span>
       </div>
     </div>
@@ -69,7 +70,7 @@
       </div>
       <div class="cmd-metric">
         <div class="cmd-metric-value" id="m-agents">-</div>
-        <div class="cmd-metric-label">Agents Online</div>
+        <div class="cmd-metric-label">Agents Active (24h)</div>
       </div>
     </div>
 
@@ -119,6 +120,7 @@
   </nav>
 </div>
 
+<script src="/command/command-auth.js"></script>
 <script src="/command/command.js"></script>
 </body>
 </html>

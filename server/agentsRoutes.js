@@ -9,12 +9,13 @@
 // ring buffers in agentEvents.js / errorFeed.js / intrusions.js, and a missing
 // event reads as "No activity yet", never as a fabricated timestamp.
 
-const { getAgents } = require("./agents");
+const { getAgents, getAgentById } = require("./agents");
 const { getAgentEvents, logAgentEvent } = require("./agentEvents");
 const { getErrors } = require("./errorFeed");
 const intrusions = require("./intrusions");
 const engine = require("./agentEngine");
 const connector = require("./agentConnector");
+const scheduler = require("./agentScheduler");
 
 module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL }) {
   app.get("/api/admin/agent-roles", requireUser, async (req, res) => {
@@ -120,7 +121,15 @@ module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL })
     const status = engine.getEngineStatus();
     const connStatus = connector.getAgentConnectionStatus();
     const perf = engine.getPerfMetrics();
-    res.json({ ok: true, engine: status, agents: connStatus, perf, source: "agentEngine" });
+    res.json({
+      ok: true,
+      engine: status,
+      agents: connStatus,
+      perf,
+      scheduler: scheduler.getSchedulerStatus(),
+      delegations: engine.getDelegations(30),
+      source: "agentEngine"
+    });
   });
 
   app.get("/api/admin/engine/tasks", requireUser, async (req, res) => {
@@ -154,8 +163,79 @@ module.exports = function registerAgentRoutes(app, { requireUser, ADMIN_EMAIL })
     if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
     const { from, to, task } = req.body || {};
     if (!from || !to || !task) return res.status(400).json({ error: "Missing from/to/task." });
-    const result = engine.delegateTask(from, to, task);
+    const title = String(task.title || "").trim().slice(0, 200);
+    if (!title) return res.status(400).json({ error: "Task title is required." });
+    if (String(from).toLowerCase() === String(to).toLowerCase()) {
+      return res.status(400).json({ error: "Choose two different agents." });
+    }
+    const result = engine.delegateTask(from, to, {
+      title,
+      description: String(task.description || "").trim().slice(0, 1000),
+      priority: ["low", "normal", "high"].includes(task.priority) ? task.priority : "normal"
+    });
     if (result.error) return res.status(400).json(result);
-    res.json({ ok: true, ...result });
+    res.json({ ok: true, ...result, delegations: engine.getDelegations(30) });
+  });
+
+  // --- Scheduler controls (real timers: 001 hourly, 002 daily, 004 30min) ---
+
+  app.post("/api/admin/engine/scheduler/start", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    scheduler.startSchedulers();
+    res.json({ ok: true, scheduler: scheduler.getSchedulerStatus() });
+  });
+
+  app.post("/api/admin/engine/scheduler/stop", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    scheduler.stopSchedulers();
+    res.json({ ok: true, scheduler: scheduler.getSchedulerStatus() });
+  });
+
+  // --- Per-agent controls: start/stop connector, pause/resume schedule, run now ---
+
+  app.post("/api/admin/engine/agents/:id/start", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    const id = String(req.params.id || "").toLowerCase();
+    if (!getAgentById(id)) return res.status(404).json({ error: "Unknown agent." });
+    if (!connector.isAgentConnected(id)) {
+      const result = connector.connectAgent(id);
+      if (result.error) return res.status(400).json(result);
+    }
+    res.json({ ok: true, agent: id, connected: true, agents: connector.getAgentConnectionStatus(), scheduler: scheduler.getSchedulerStatus() });
+  });
+
+  app.post("/api/admin/engine/agents/:id/stop", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    const id = String(req.params.id || "").toLowerCase();
+    if (!getAgentById(id)) return res.status(404).json({ error: "Unknown agent." });
+    connector.disconnectAgent(id);
+    res.json({ ok: true, agent: id, connected: false, agents: connector.getAgentConnectionStatus(), scheduler: scheduler.getSchedulerStatus() });
+  });
+
+  app.post("/api/admin/engine/agents/:id/pause", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    const result = scheduler.pauseAgent(String(req.params.id || "").toLowerCase());
+    if (result.error) return res.status(400).json(result);
+    res.json({ ok: true, ...result, scheduler: scheduler.getSchedulerStatus() });
+  });
+
+  app.post("/api/admin/engine/agents/:id/resume", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    const result = scheduler.resumeAgent(String(req.params.id || "").toLowerCase());
+    if (result.error) return res.status(400).json(result);
+    res.json({ ok: true, ...result, scheduler: scheduler.getSchedulerStatus() });
+  });
+
+  app.post("/api/admin/engine/agents/:id/run", requireUser, async (req, res) => {
+    if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) return res.status(403).json({ error: "Not authorized." });
+    const id = String(req.params.id || "").toLowerCase();
+    if (!getAgentById(id)) return res.status(404).json({ error: "Unknown agent." });
+    if (!connector.isAgentConnected(id)) {
+      return res.status(409).json({ error: `Agent ${id} is stopped. Start it before running a task.` });
+    }
+    const result = await scheduler.runAgentManually(id);
+    if (result && result.error) return res.status(400).json(result);
+    const ok = result && result.ok !== false;
+    res.status(ok ? 200 : 500).json({ ...result, agent: id, scheduler: scheduler.getSchedulerStatus() });
   });
 };

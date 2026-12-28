@@ -2,11 +2,25 @@
 (function () {
   "use strict";
 
-  // Auth guard: redirect to login if no token
-  if (!localStorage.getItem("vx_command_token")) {
+  const auth = window.VertexCommandAuth;
+
+  // Auth guard: redirect to login if there is no access or refresh token.
+  if (!auth || !auth.hasSession()) {
     window.location.replace("/command/login");
     return;
   }
+
+  // Logout handler
+  document.addEventListener("DOMContentLoaded", function () {
+    const btn = document.getElementById("cmd-logout");
+    if (btn) {
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        auth.clearSession();
+        window.location.replace("/command/login");
+      });
+    }
+  });
 
   const API_BASE = "";
 
@@ -18,27 +32,10 @@
     });
   }
 
+  // Shared session-aware API helper: refreshes the token when needed and
+  // redirects to the login page when the session cannot be renewed.
   async function api(path, opts) {
-    opts = opts || {};
-    const headers = { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" };
-    // Get token from localStorage (set by auth flow)
-    const token = localStorage.getItem("vx_command_token");
-    if (token) headers["Authorization"] = "Bearer " + token;
-    const r = await fetch(API_BASE + path, {
-      method: opts.method || "GET",
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    });
-    if (r.status === 401) {
-      localStorage.removeItem("vx_command_token");
-      window.location.replace("/command/login");
-      throw new Error("Session expired. Please sign in again.");
-    }
-    if (!r.ok) {
-      const err = await r.json().catch(() => ({ error: "Request failed" }));
-      throw new Error(err.error || "Request failed (" + r.status + ")");
-    }
-    return r.json();
+    return auth.api(API_BASE + path, opts);
   }
 
   function fmtNum(n) {
@@ -165,18 +162,36 @@
         }
       }
     } catch (e) {
+      const msg = "Unavailable: " + e.message;
+      // Metric cards: show error state instead of leaving the initial dash
+      ["m-scans", "m-logins", "m-current-checkouts", "m-scanners", "m-users", "m-revenue"].forEach(function (id) {
+        if (el(id)) el(id).textContent = "err";
+      });
       const ids = ["usage-summary", "login-summary", "pending-summary"];
-      ids.forEach(function (id) { if (el(id)) el(id).textContent = "Unavailable: " + e.message; });
+      ids.forEach(function (id) { if (el(id)) el(id).textContent = msg; });
       ["usage-bars", "login-list", "pending-list"].forEach(function (id) {
         if (el(id)) el(id).innerHTML = '<div class="cmd-empty">' + esc(e.message) + '</div>';
       });
+      console.error("Overview stats failed:", e.message);
     }
 
+    // Agents Active (24h): registered roster from agent-roles, measured activity
+    // (status running/done = an event within the last 24h) from agent-jobs.
     try {
-      const agents = await api("/api/admin/agent-jobs");
-      if (agents && agents.jobs && el("m-agents")) {
-        const online = agents.jobs.filter(function (j) { return j.status === "running" || j.status === "done"; }).length;
-        el("m-agents").textContent = online + "/" + agents.jobs.length;
+      const results = await Promise.all([
+        api("/api/admin/agent-roles"),
+        api("/api/admin/agent-jobs")
+      ]);
+      const roles = results[0];
+      const jobs = results[1];
+      if (el("m-agents")) {
+        const total = roles && typeof roles.count === "number"
+          ? roles.count
+          : (roles && Array.isArray(roles.agents) ? roles.agents.length : null);
+        const active = jobs && Array.isArray(jobs.jobs)
+          ? jobs.jobs.filter(function (j) { return j.status === "running" || j.status === "done"; }).length
+          : null;
+        el("m-agents").textContent = (total !== null && active !== null) ? active + "/" + total : "-";
       }
     } catch (e) {
       if (el("m-agents")) el("m-agents").textContent = "-";

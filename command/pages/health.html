@@ -28,7 +28,7 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Product Health</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-topbar"><h1>Product Health</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
     <div class="cmd-metrics" id="health-metrics">
       <div class="cmd-metric"><div class="cmd-metric-value" id="h-status">—</div><div class="cmd-metric-label">Server Status</div></div>
       <div class="cmd-metric"><div class="cmd-metric-value" id="h-uptime">—</div><div class="cmd-metric-label">Uptime</div></div>
@@ -36,7 +36,7 @@
       <div class="cmd-metric"><div class="cmd-metric-value" id="h-commit">—</div><div class="cmd-metric-label">Commit</div></div>
     </div>
     <div class="cmd-card">
-      <div class="cmd-card-title">Provider Status</div>
+      <div class="cmd-card-title">Providers &amp; Configuration</div>
       <div id="providers" class="cmd-empty">Loading…</div>
     </div>
     <div class="cmd-card">
@@ -52,10 +52,10 @@
     <a href="/command/settings"><span>⚙️</span>Settings</a>
   </nav>
 </div>
+<script src="/command/command-auth.js"></script>
 <script>
   (function() {
-    var token = localStorage.getItem("vx_command_token");
-    function api(path) { var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{headers:h}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    var api = window.VertexCommandAuth.api;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
     async function load() {
       try {
@@ -70,17 +70,53 @@
       try {
         var ah = await api("/api/admin/health");
         var el = document.getElementById("admin-health");
-        el.innerHTML = '<pre style="font-size:12px;white-space:pre-wrap">' + esc(JSON.stringify(ah, null, 2).slice(0,2000)) + '</pre>';
+        var checks = (ah && Array.isArray(ah.checks)) ? ah.checks : [];
+        if (ah && typeof ah.percent === "number") {
+          var passCount = checks.filter(function(c) { return c.ok; }).length;
+          el.innerHTML = '<div class="cmd-kv"><span>Health score: <strong>' + esc(ah.percent) + '%</strong></span><span>Checks passing: <strong>' + passCount + ' / ' + checks.length + '</strong></span></div>' +
+            checks.map(function(c) {
+              return '<div style="padding:8px 0;border-bottom:1px solid var(--cmd-border);display:flex;gap:10px;align-items:flex-start">' +
+                '<span class="cmd-pill ' + (c.ok ? "cmd-pill--ok" : "cmd-pill--bad") + '">' + (c.ok ? "PASS" : "FAIL") + '</span>' +
+                '<div><div><strong>' + esc(c.name) + '</strong>' + (c.skipped ? ' <span class="cmd-muted">(skipped)</span>' : '') + '</div>' +
+                '<div class="cmd-muted" style="font-size:12px;margin-top:2px">' + esc(c.detail || "") + '</div></div></div>';
+            }).join("");
+        } else {
+          el.innerHTML = '<div class="cmd-empty">No health checks returned.</div>';
+        }
       } catch (e) {
         document.getElementById("admin-health").innerHTML = '<div class="cmd-empty">Could not load admin health: ' + esc(e.message) + '</div>';
       }
       try {
         var ps = await api("/api/admin/truth");
         var pel = document.getElementById("providers");
-        if (ps && ps.providers) {
-          pel.innerHTML = Object.entries(ps.providers).map(function(kv) {
-            return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)"><strong>' + esc(kv[0]) + '</strong>: ' + esc(JSON.stringify(kv[1])) + '</div>';
+        if (ps && ps.ai) {
+          var rows = Object.keys(ps.ai).map(function(k) {
+            return '<span>' + esc(k) + ': <strong>' + (ps.ai[k] ? "key set" : "not set") + '</strong></span>';
           }).join("");
+          var html = '<div class="cmd-kv">' + rows + '<span>Image scan: <strong>' + (ps.imageScan ? "key set" : "not set") + '</strong></span></div>';
+          if (ps.money) {
+            var m = ps.money;
+            html += '<div class="cmd-kv">' +
+              '<span>Users: <strong>' + esc(m.users) + '</strong></span>' +
+              '<span>Paying: <strong>' + esc(m.payingUsers) + '</strong></span>' +
+              '<span>Revenue: <strong>$' + Number(m.revenueUsd || 0).toFixed(2) + '</strong></span>' +
+              '<span>Orders: <strong>' + esc(m.orders) + '</strong></span>' +
+              '<span>Paid scans sold: <strong>' + esc(m.paidScansSold) + '</strong></span>' +
+              '<span>Scans 14d: <strong>' + esc(m.scansLast14Days) + '</strong></span>' +
+              '<span>Pending orders: <strong>' + esc(m.pendingOrders) + '</strong></span>' +
+              '</div>';
+          }
+          if (ps.limits) {
+            var L = ps.limits;
+            html += '<div class="cmd-kv">' +
+              '<span>Free scans/user/day: <strong>' + esc(L.freeScansPerUserPerDay) + '</strong></span>' +
+              '<span>Network scans/hour: <strong>' + esc(L.scansPerNetworkPerHour) + '</strong></span>' +
+              '<span>Network scans/day: <strong>' + esc(L.scansPerNetworkPerDay) + '</strong></span>' +
+              '<span>Burst/minute: <strong>' + esc(L.burstPerMinute) + '</strong></span>' +
+              '</div>';
+          }
+          html += '<div class="cmd-note">' + esc(ps.note || "") + (ps.at ? " · Snapshot " + esc(new Date(ps.at).toLocaleString()) : "") + '</div>';
+          pel.innerHTML = html;
         } else {
           pel.innerHTML = '<div class="cmd-empty">No provider data.</div>';
         }

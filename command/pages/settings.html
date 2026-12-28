@@ -28,10 +28,15 @@
     <a class="cmd-nav-item active" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>System Settings</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--green"></span> Online</span></div></div>
+    <div class="cmd-topbar"><h1>System Settings</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
     <div class="cmd-card">
       <div class="cmd-card-title">Feature Flags</div>
       <div id="flags" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Read-only view of current backend flags. No toggle is offered here.</div>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">AI Providers (Q4)</div>
+      <div id="q4" class="cmd-empty">Loading…</div>
     </div>
     <div class="cmd-card">
       <div class="cmd-card-title">Environment Status</div>
@@ -50,41 +55,100 @@
     <a href="/command/settings" class="active"><span>⚙️</span>Settings</a>
   </nav>
 </div>
+<script src="/command/command-auth.js"></script>
 <script>
   (function() {
-    var token = localStorage.getItem("vx_command_token");
-    function api(path) { var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{headers:h}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    var api = window.VertexCommandAuth.api;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    function flagRow(label, value, pillClass) {
+      return '<div class="cmd-kv" style="margin-bottom:6px"><span>' + esc(label) + ': <strong class="' + (pillClass || "") + '">' + esc(value) + '</strong></span></div>';
+    }
+    function settledValue(r) {
+      return (r && r.status === "fulfilled") ? r.value : null;
+    }
+    function settledError(r) {
+      return (r && r.status === "rejected") ? (r.reason && r.reason.message ? r.reason.message : String(r.reason)) : null;
+    }
+
     async function load() {
-      try {
-        var q2 = await api("/api/admin/q2");
-        var q4 = await api("/api/admin/q4");
-        var el = document.getElementById("flags");
-        el.innerHTML = '<div style="padding:6px 0"><strong>Q2 Autopilot:</strong> ' + (q2 && q2.enabled ? "ON" : "OFF") + '</div>' +
-          '<div style="padding:6px 0"><strong>Q3 Insight:</strong> ' + (q4 && q4.enabled ? "ON" : "OFF") + '</div>' +
-          '<div style="padding:6px 0"><strong>Maintenance:</strong> ' + (q2 && q2.maintenance ? "ON" : "OFF") + '</div>';
-      } catch (e) {
-        document.getElementById("flags").innerHTML = '<div class="cmd-empty">Could not load flags: ' + esc(e.message) + '</div>';
+      var results = await Promise.allSettled([
+        api("/api/admin/q2"),
+        api("/api/admin/q3"),
+        api("/api/admin/q4"),
+        api("/api/maintenance")
+      ]);
+      var q2 = settledValue(results[0]);
+      var q3 = settledValue(results[1]);
+      var q4 = settledValue(results[2]);
+      var maint = settledValue(results[3]);
+      var fl = document.getElementById("flags");
+      var rows = [];
+      if (q2) {
+        rows.push(flagRow("Q2 Autopilot", q2.retired ? "Retired" : (q2.enabled ? "ON" : "OFF")));
+        rows.push(flagRow("Q2 Auto-send", q2.retired ? "Retired" : (q2.autoSendEnabled ? "ON" : "OFF")));
+      } else {
+        rows.push(flagRow("Q2 Autopilot", "Unavailable: " + settledError(results[0])));
       }
+      if (q3) {
+        rows.push(flagRow("Q3 Insight", q3.retired ? "Retired" : (q3.enabled ? "ON" : "OFF")));
+      } else {
+        rows.push(flagRow("Q3 Insight", "Unavailable: " + settledError(results[1])));
+      }
+      if (maint) {
+        rows.push(flagRow("Maintenance mode", maint.enabled ? "ON" : "OFF") + (maint.message ? '<div class="cmd-note">Message: ' + esc(maint.message) + '</div>' : ""));
+      } else {
+        rows.push(flagRow("Maintenance mode", "Unavailable: " + settledError(results[3])));
+      }
+      fl.className = "";
+      fl.innerHTML = rows.join("");
+
+      var q4el = document.getElementById("q4");
+      if (q4) {
+        var providers = Array.isArray(q4.providers) ? q4.providers : [];
+        var head = '<div class="cmd-kv"><span>Ready: <strong>' + esc(q4.ready) + ' / ' + esc(q4.total) + '</strong></span></div>';
+        if (providers.length > 0) {
+          q4el.className = "";
+          q4el.innerHTML = head + '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Id</th><th>Name</th><th>Model</th><th>API key env</th><th>Status</th></tr></thead><tbody>' +
+            providers.map(function(p) {
+              var status = p.ready ? '<span class="cmd-pill cmd-pill--ok">Ready</span>' : '<span class="cmd-pill cmd-pill--bad">Not configured</span>';
+              return '<tr><td class="cmd-mono">' + esc(p.id) + '</td><td>' + esc(p.name) + (p.keyless ? ' <span class="cmd-muted">(keyless)</span>' : '') + '</td><td class="cmd-mono">' + esc(p.model || "—") + '</td><td class="cmd-mono">' + esc(p.env || (p.keyless ? "none" : "—")) + '</td><td>' + status + '</td></tr>';
+            }).join("") + '</tbody></table></div>';
+        } else {
+          q4el.className = "cmd-empty";
+          q4el.textContent = "No AI providers configured.";
+        }
+      } else {
+        q4el.className = "cmd-empty";
+        q4el.textContent = "Could not load AI providers: " + settledError(results[2]);
+      }
+
       try {
         var h = await api("/api/health");
         var el2 = document.getElementById("env");
-        el2.innerHTML = '<div style="padding:6px 0"><strong>Server:</strong> ' + (h.ok ? "OK" : "DOWN") + '</div>' +
-          '<div style="padding:6px 0"><strong>Accounts:</strong> ' + (h.accounts ? "Ready" : "Not configured") + '</div>' +
-          '<div style="padding:6px 0"><strong>Credits:</strong> ' + (h.credits ? "Ready" : "Not configured") + '</div>' +
-          '<div style="padding:6px 0"><strong>Node:</strong> ' + esc(h.nodeVersion || "—") + '</div>' +
-          '<div style="padding:6px 0"><strong>Commit:</strong> ' + esc(h.commit || "—") + '</div>' +
-          '<div style="padding:6px 0"><strong>Uptime:</strong> ' + (h.uptimeSec ? Math.round(h.uptimeSec/60) + "m" : "—") + '</div>';
+        el2.className = "";
+        el2.innerHTML = '<div class="cmd-kv">' +
+          '<span>Server: <strong>' + (h.ok ? "OK" : "DOWN") + '</strong></span>' +
+          '<span>Provider: <strong>' + esc(h.provider || "—") + '</strong></span>' +
+          '<span>Accounts: <strong>' + (h.accounts ? "Ready" : "Not configured") + '</strong></span>' +
+          '<span>Credits: <strong>' + (h.credits ? "Ready" : "Not configured") + '</strong></span>' +
+          '<span>Node: <strong>' + esc(h.nodeVersion || "—") + '</strong></span>' +
+          '<span>Commit: <strong>' + esc(h.commit || "—") + '</strong></span>' +
+          '<span>Uptime: <strong>' + (typeof h.uptimeSec === "number" ? Math.round(h.uptimeSec/60) + "m" : "—") + '</strong></span>' +
+          '</div>';
       } catch (e) {
         document.getElementById("env").innerHTML = '<div class="cmd-empty">Could not load env status: ' + esc(e.message) + '</div>';
       }
+
       try {
         var agents = await api("/api/admin/agent-roles");
+        var list = (agents && Array.isArray(agents.agents)) ? agents.agents : [];
         var el3 = document.getElementById("agent-config");
-        if (agents && agents.agents) {
-          el3.innerHTML = agents.agents.map(function(a) {
-            return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)"><strong>' + esc(a.id) + '</strong> ' + esc(a.name) + ' — ' + esc(a.role) + ' <span class="cmd-muted">(' + esc(a.schedule) + ')</span></div>';
-          }).join("");
+        if (list.length > 0) {
+          el3.className = "";
+          el3.innerHTML = '<div class="cmd-kv"><span>Registered agents: <strong>' + esc(agents.count != null ? agents.count : list.length) + '</strong></span><span>Source: <strong>' + esc(agents.source || "—") + '</strong></span></div>' +
+            list.map(function(a) {
+              return '<div style="padding:6px 0;border-bottom:1px solid var(--cmd-border)"><strong>' + esc(a.id) + '</strong> ' + esc(a.name) + ' — ' + esc(a.role) + ' <span class="cmd-muted">(' + esc(a.schedule) + ')</span></div>';
+            }).join("");
         } else {
           el3.innerHTML = '<div class="cmd-empty">No agent config.</div>';
         }

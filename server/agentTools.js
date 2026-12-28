@@ -18,6 +18,20 @@
 //   - audit: security audit
 //   - research: market research
 
+// Runtime data providers registered by server.js once the live watcher and
+// growth agent exist. When a provider is not registered (e.g. an isolated
+// script), the tool reports that plainly instead of inventing data.
+const RUNTIME = {
+  watcherFeed: null,
+  growthFeed: null
+};
+
+function setRuntimeProviders(providers) {
+  if (!providers || typeof providers !== "object") return;
+  if (typeof providers.watcherFeed === "function") RUNTIME.watcherFeed = providers.watcherFeed;
+  if (typeof providers.growthFeed === "function") RUNTIME.growthFeed = providers.growthFeed;
+}
+
 // Tool definitions (name, description, handler, requires)
 const TOOL_REGISTRY = {
   // --- 001 Operator tools ---
@@ -35,14 +49,6 @@ const TOOL_REGISTRY = {
         nodeVersion: process.version,
         platform: process.platform
       };
-    },
-    requires: ["read"]
-  },
-  "money_summary": {
-    agent: "001",
-    description: "Read-only financial summary (credits, orders, revenue)",
-    handler: async (params, ctx) => {
-      return { note: "Read-only financial summary. Actual data from /api/admin/stats." };
     },
     requires: ["read"]
   },
@@ -94,25 +100,84 @@ const TOOL_REGISTRY = {
   // --- 002 Intel tools ---
   "research_brief": {
     agent: "002",
-    description: "Generate a research brief from market data and growth feed",
+    description: "Build a grounded market snapshot from the live watcher feed and growth feed",
     handler: async (params, ctx) => {
-      return { note: "Research brief generation. Uses watcher feed + AI text + growth agent." };
-    },
-    requires: ["read", "brief"]
-  },
-  "competitor_analysis": {
-    agent: "002",
-    description: "Analyze competitors and market positioning",
-    handler: async (params, ctx) => {
-      return { note: "Competitor analysis. Uses growth agent research capabilities." };
+      if (typeof RUNTIME.watcherFeed !== "function" && typeof RUNTIME.growthFeed !== "function") {
+        return { error: "Live watcher/growth feeds are not available in this runtime." };
+      }
+      const wf = typeof RUNTIME.watcherFeed === "function" ? RUNTIME.watcherFeed({ limit: 5, full: false }) : null;
+      const gf = typeof RUNTIME.growthFeed === "function" ? RUNTIME.growthFeed(3) : null;
+      const alerts = (Array.isArray(wf?.alerts) ? wf.alerts : []).slice(0, 5).map((a) => ({
+        at: a.at || null,
+        symbol: a.symbol || null,
+        timeframe: a.timeframe || null,
+        severity: a.severity || null,
+        title: a.title || "",
+        detail: String(a.detail || "").slice(0, 200)
+      }));
+      const briefs = (Array.isArray(gf?.briefs) ? gf.briefs : []).slice(0, 3).map((b) => ({
+        at: b.at || null,
+        kind: b.kind || null,
+        label: b.label || "",
+        text: String(b.text || "").slice(0, 240),
+        ungrounded: !!b.ungrounded
+      }));
+      return {
+        at: new Date().toISOString(),
+        watcher: wf ? {
+          enabled: !!wf.enabled,
+          marketOpen: !!wf.marketOpen,
+          symbols: Array.isArray(wf.symbols) ? wf.symbols : [],
+          ticks: wf.ticks || 0,
+          callsToday: wf.callsToday || 0,
+          lastError: wf.lastError || null,
+          openAlerts: alerts.length,
+          alerts
+        } : null,
+        growth: gf ? {
+          ready: !!gf.ready,
+          runsToday: gf.runsToday || 0,
+          maxRunsPerDay: gf.maxRunsPerDay || 0,
+          lastError: gf.lastError || null,
+          briefsToday: briefs.length,
+          briefs
+        } : null,
+        summary: "Grounded snapshot built from the live watcher feed and growth feed. Facts only — no forecasts."
+      };
     },
     requires: ["read", "brief"]
   },
   "growth_metrics": {
     agent: "002",
-    description: "Read growth metrics (scans, users, revenue trends)",
+    description: "Read growth agent status and today's briefs from the live growth feed",
     handler: async (params, ctx) => {
-      return { note: "Growth metrics. Reads from /api/admin/stats and /api/admin/analytics." };
+      if (typeof RUNTIME.growthFeed !== "function") {
+        return { error: "Growth feed is not available in this runtime." };
+      }
+      const gf = RUNTIME.growthFeed(5) || {};
+      const briefs = Array.isArray(gf.briefs) ? gf.briefs : [];
+      const byKind = {};
+      for (const b of briefs) {
+        const k = String(b.kind || "other");
+        byKind[k] = (byKind[k] || 0) + 1;
+      }
+      return {
+        at: new Date().toISOString(),
+        ready: !!gf.ready,
+        runsToday: gf.runsToday || 0,
+        maxRunsPerDay: gf.maxRunsPerDay || 0,
+        lastError: gf.lastError || null,
+        briefs: briefs.length,
+        byKind,
+        latest: briefs.slice(0, 3).map((b) => ({
+          at: b.at || null,
+          kind: b.kind || null,
+          label: b.label || "",
+          text: String(b.text || "").slice(0, 200),
+          ungrounded: !!b.ungrounded,
+          sources: Array.isArray(b.sources) ? b.sources.length : 0
+        }))
+      };
     },
     requires: ["read", "brief"]
   },
@@ -197,9 +262,32 @@ const TOOL_REGISTRY = {
   },
   "watch_status": {
     agent: "004",
-    description: "Check market watcher status and alerts",
+    description: "Check the live market watcher status, symbols and recent alerts",
     handler: async (params, ctx) => {
-      return { note: "Watcher status. Reads from watcher.feed()." };
+      if (typeof RUNTIME.watcherFeed !== "function") {
+        return { error: "Watcher feed is not available in this runtime." };
+      }
+      const wf = RUNTIME.watcherFeed({ limit: 5, full: false }) || {};
+      return {
+        at: new Date().toISOString(),
+        enabled: !!wf.enabled,
+        marketOpen: !!wf.marketOpen,
+        intervalMinutes: wf.intervalMinutes != null ? wf.intervalMinutes : null,
+        symbols: Array.isArray(wf.symbols) ? wf.symbols : [],
+        timeframes: Array.isArray(wf.timeframes) ? wf.timeframes : [],
+        lastTickAt: wf.lastTickAt || null,
+        nextTickAt: wf.nextTickAt || null,
+        callsToday: wf.callsToday || 0,
+        maxCallsPerDay: wf.maxCallsPerDay || 0,
+        ticks: wf.ticks || 0,
+        lastError: wf.lastError || null,
+        alerts: (Array.isArray(wf.alerts) ? wf.alerts : []).slice(0, 5).map((a) => ({
+          at: a.at || null,
+          symbol: a.symbol || null,
+          severity: a.severity || null,
+          title: a.title || ""
+        }))
+      };
     },
     requires: ["kick", "ban"]
   },
@@ -219,6 +307,119 @@ const TOOL_REGISTRY = {
   },
 
   // --- Shared read-only tools ---
+  // --- Sub-agent role tools (read-only / draft only, never send or contact) ---
+
+  "draft_summary": {
+    agent: "q2",
+    description: "Draft an admin summary from recent agent events and errors (draft only, never sent)",
+    handler: async (params, ctx) => {
+      const { getAgentEvents } = require("./agentEvents");
+      const { getErrors } = require("./errorFeed");
+      const events = (getAgentEvents(20) || []).slice(0, 20);
+      const errors = (getErrors(20) || []).slice(0, 20);
+      const failed = events.filter((e) => !e.ok);
+      const lines = [];
+      lines.push(`Draft admin summary (${new Date().toISOString()})`);
+      lines.push(`Events: ${events.length} total, ${failed.length} failed.`);
+      if (failed.length) lines.push(`Failed agents: ${[...new Set(failed.map((e) => e.agent))].join(", ")}.`);
+      if (errors.length) lines.push(`Recent errors: ${errors.length} (${errors.filter((e) => e.level === "error").length} errors, ${errors.filter((e) => e.level === "warn").length} warnings).`);
+      if (!events.length && !errors.length) lines.push("No activity recorded yet.");
+      lines.push("NOTE: draft only — owner must review and approve before sending.");
+      return { draft: lines.join(" "), events: events.length, errors: errors.length, failed: failed.length, approvalRequired: true };
+    },
+    requires: ["draft"]
+  },
+
+  "explain_status": {
+    agent: "q3",
+    description: "Explain current agent and system status in plain language (no trade advice)",
+    handler: async (params, ctx) => {
+      const { getAgents } = require("./agents");
+      const { getAgentEvents } = require("./agentEvents");
+      const { getErrors } = require("./errorFeed");
+      const agents = getAgents();
+      const events = getAgentEvents(10) || [];
+      const errors = getErrors(10) || [];
+      const connected = agents.filter((a) => true).length;
+      const lines = [];
+      lines.push(`Plain-language status (${new Date().toISOString()}):`);
+      lines.push(`${agents.length} agents are registered. ${events.length} recent events recorded, ${errors.length} recent errors/warnings.`);
+      const recentFailures = events.filter((e) => !e.ok).map((e) => e.agent);
+      if (recentFailures.length) lines.push(`Agents with recent failures: ${[...new Set(recentFailures)].join(", ")}.`);
+      else lines.push("No agent failures in the recent event window.");
+      lines.push("This is a status explanation only — not trading or financial advice.");
+      return { explanation: lines.join(" "), agents: agents.length, events: events.length, errors: errors.length, adviceGiven: false };
+    },
+    requires: ["explain"]
+  },
+
+  "digest_summary": {
+    agent: "p1",
+    description: "Build a read-only digest of recent agent activity and errors (never sends or deletes)",
+    handler: async (params, ctx) => {
+      const { getAgentEvents } = require("./agentEvents");
+      const { getErrors } = require("./errorFeed");
+      const events = getAgentEvents(40) || [];
+      const errors = getErrors(40) || [];
+      const byAgent = {};
+      for (const e of events) {
+        const k = e.agent || "unknown";
+        if (!byAgent[k]) byAgent[k] = { ok: 0, fail: 0 };
+        if (e.ok) byAgent[k].ok++; else byAgent[k].fail++;
+      }
+      return {
+        at: new Date().toISOString(),
+        events: events.length,
+        errors: errors.length,
+        byAgent,
+        latestErrors: errors.slice(0, 5).map((e) => ({ level: e.level, source: e.source, message: String(e.message || "").slice(0, 160), at: e.at })),
+        readOnly: true,
+        sendsNothing: true
+      };
+    },
+    requires: ["digest"]
+  },
+
+  "relay_status": {
+    agent: "opencode",
+    description: "Relay current agent/engine status (read-only, cannot edit files or deploy)",
+    handler: async (params, ctx) => {
+      const { getAgents } = require("./agents");
+      const engine = require("./agentEngine");
+      const status = engine.getEngineStatus ? engine.getEngineStatus() : {};
+      return {
+        at: new Date().toISOString(),
+        agents: getAgents().map((a) => ({ id: a.id, name: a.name, permissions: a.permissions })),
+        engine: { tasks: status.taskQueue ? status.taskQueue.length : 0, perf: status.perf ? Object.keys(status.perf).length : 0 },
+        readOnly: true,
+        canEditFiles: false,
+        canDeploy: false
+      };
+    },
+    requires: ["relay"]
+  },
+
+  "ticket_triage": {
+    agent: "support",
+    description: "Triage recent errors and intrusions into a support summary (never contacts customers)",
+    handler: async (params, ctx) => {
+      const { getErrors } = require("./errorFeed");
+      const intrusions = require("./intrusions");
+      const errors = (getErrors(30) || []).slice(0, 30);
+      const recentIntrusions = (typeof intrusions.getIntrusions === "function" ? intrusions.getIntrusions(20) : []) || [];
+      return {
+        at: new Date().toISOString(),
+        errors: errors.length,
+        intrusions: recentIntrusions.length,
+        highSeverity: recentIntrusions.filter((i) => i.severity === "high" || i.severity === "critical").length,
+        topErrors: errors.slice(0, 5).map((e) => ({ level: e.level, source: e.source, message: String(e.message || "").slice(0, 160) })),
+        contactsCustomers: false,
+        approvalRequired: true
+      };
+    },
+    requires: ["tickets"]
+  },
+
   "agent_status": {
     agent: "*",
     description: "Get status of all agents",
@@ -296,5 +497,6 @@ module.exports = {
   TOOL_REGISTRY,
   getToolsForAgent,
   executeTool,
-  listAllTools
+  listAllTools,
+  setRuntimeProviders
 };

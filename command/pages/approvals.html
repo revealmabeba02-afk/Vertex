@@ -28,11 +28,30 @@
     <a class="cmd-nav-item" href="/command/settings"><span class="cmd-nav-icon">⚙️</span> System Settings</a>
   </nav>
   <main class="cmd-main">
-    <div class="cmd-topbar"><h1>Approvals</h1><div class="cmd-topbar-status"><span><span class="cmd-status-dot cmd-status-dot--yellow"></span> Pending actions</span></div></div>
-    <div class="cmd-alert cmd-alert--warning">All write actions require PIN re-verification. Finance Guardian is read-only; actions here are owner-approved.</div>
+    <div class="cmd-topbar"><h1>Approvals</h1><div class="cmd-topbar-status"><span id="cmd-conn"><span class="cmd-status-dot cmd-status-dot--yellow"></span> Checking...</span></div></div>
+    <div class="cmd-alert cmd-alert--warning">Every action here is a real, owner-approved change: Mark Paid credits the buyer's scans and emails a receipt; a credit adjustment changes that account's balance. Finance Guardian is read-only.</div>
     <div class="cmd-card">
       <div class="cmd-card-title">Pending Orders</div>
       <div id="pending-orders" class="cmd-empty">Loading…</div>
+      <div id="orders-msg" class="cmd-msg"></div>
+      <div class="cmd-note">Checkouts opened in the last 48 hours, oldest first. Confirm the payment arrived before clicking Mark Paid.</div>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Adjust Credits</div>
+      <form id="credit-form" class="cmd-form">
+        <label class="cmd-field">Customer email
+          <input class="cmd-input" id="credit-email" type="email" autocomplete="off" placeholder="customer@example.com" required />
+        </label>
+        <label class="cmd-field">Delta (whole scans)
+          <input class="cmd-input" id="credit-delta" type="number" step="1" placeholder="e.g. 10 or -5" required />
+        </label>
+        <label class="cmd-field" style="flex:1;min-width:200px">Reason
+          <input class="cmd-input" id="credit-reason" type="text" maxlength="300" placeholder="Why this adjustment is being made" required />
+        </label>
+        <button type="submit" class="cmd-btn cmd-btn--primary" id="credit-submit">Apply Adjustment</button>
+      </form>
+      <div id="credit-msg" class="cmd-msg"></div>
+      <div class="cmd-note">Positive delta adds scans, negative removes them. A non-zero whole number and a reason are required; the adjustment is written to the admin audit log.</div>
     </div>
   </main>
   <nav class="cmd-bottom-nav">
@@ -43,39 +62,82 @@
     <a href="/command/settings"><span>⚙️</span>Settings</a>
   </nav>
 </div>
+<script src="/command/command-auth.js"></script>
 <script>
   (function() {
-    var token = localStorage.getItem("vx_command_token");
-    function api(path, opts) { opts = opts || {}; var h = {"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"}; if (token) h["Authorization"]="Bearer "+token; return fetch(path,{method:opts.method||"GET",headers:h,body:opts.body?JSON.stringify(opts.body):undefined}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }); }
+    var api = window.VertexCommandAuth.api;
+    var busy = false;
     function esc(v) { return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+    function setMsg(id, text, ok) {
+      var el = document.getElementById(id);
+      el.textContent = text || "";
+      el.className = "cmd-msg" + (text ? (ok ? " cmd-msg--ok" : " cmd-msg--err") : "");
+    }
+
     async function load() {
       try {
         var orders = await api("/api/admin/orders");
-        var pending = (orders && orders.orders) ? orders.orders.filter(function(o){ return o.status === "pending"; }) : [];
+        // The backend returns only pending orders from the last 48h; rows have
+        // no status column, so every returned row is pending.
+        var pending = (orders && Array.isArray(orders.orders)) ? orders.orders : [];
         var el = document.getElementById("pending-orders");
         if (pending.length > 0) {
-          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>User</th><th>Bundle</th><th>Amount</th><th>Created</th><th>Action</th></tr></thead><tbody>' +
+          el.innerHTML = '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>ID</th><th>Email</th><th>Bundle</th><th>Scans</th><th>Amount</th><th>Created</th><th>Action</th></tr></thead><tbody>' +
             pending.map(function(o) {
-              return '<tr><td class="cmd-mono">' + esc(String(o.id).slice(0,8)) + '</td><td class="cmd-mono">' + esc(String(o.user_id).slice(0,8)) + '</td><td>' + esc(o.bundle) + '</td><td>$' + (o.amount_usd||0).toFixed(2) + '</td><td class="cmd-mono">' + esc(o.created_at ? new Date(o.created_at).toLocaleDateString() : "") + '</td><td><button class="cmd-btn cmd-btn--primary" onclick="markPaid(\'' + esc(o.id) + '\')">Mark Paid</button></td></tr>';
+              return '<tr><td class="cmd-mono">' + esc(String(o.id).slice(0,8)) + '</td><td>' + esc(o.email || String(o.user_id || "").slice(0,8)) + '</td><td>' + esc(o.bundle) + '</td><td>' + esc(o.scans == null ? "—" : o.scans) + '</td><td>$' + Number(o.amount_usd || 0).toFixed(2) + '</td><td class="cmd-mono">' + esc(o.created_at ? new Date(o.created_at).toLocaleString() : "") + '</td><td><button type="button" class="cmd-btn cmd-btn--sm cmd-btn--primary" data-paid="' + esc(o.id) + '" data-label="' + esc((o.email || "order") + " · " + o.bundle + " · $" + Number(o.amount_usd || 0).toFixed(2)) + '">Mark Paid</button></td></tr>';
             }).join("") + '</tbody></table></div>';
+          el.querySelectorAll("button[data-paid]").forEach(function(btn) {
+            btn.addEventListener("click", function() { markPaid(btn.getAttribute("data-paid"), btn.getAttribute("data-label")); });
+          });
         } else {
-          el.innerHTML = '<div class="cmd-empty">No pending orders.</div>';
+          el.innerHTML = '<div class="cmd-empty">No pending orders in the last 48 hours.</div>';
         }
       } catch (e) {
         document.getElementById("pending-orders").innerHTML = '<div class="cmd-empty">Could not load: ' + esc(e.message) + '</div>';
       }
     }
-    window.markPaid = async function(id) {
-      var pin = prompt("Enter PIN to confirm mark-paid:");
-      if (!pin) return;
+
+    async function markPaid(id, label) {
+      if (busy) return;
+      if (!confirm("Mark " + label + " as PAID?\n\nThis credits the buyer's scans and sends them a receipt email.")) return;
+      busy = true;
+      setMsg("orders-msg", "Marking paid…", true);
       try {
-        await api("/api/admin/orders/" + id + "/mark-paid", { method: "POST", body: { pin: pin } });
-        alert("Order marked as paid.");
-        load();
+        await api("/api/admin/orders/" + encodeURIComponent(id) + "/mark-paid", { method: "POST", body: {} });
+        setMsg("orders-msg", "Marked paid and credited: " + label + ".", true);
+        await load();
       } catch (e) {
-        alert("Failed: " + e.message);
+        setMsg("orders-msg", "Failed: " + e.message, false);
       }
-    };
+      busy = false;
+    }
+
+    document.getElementById("credit-form").addEventListener("submit", async function(ev) {
+      ev.preventDefault();
+      if (busy) return;
+      var email = document.getElementById("credit-email").value.trim();
+      var delta = Number(document.getElementById("credit-delta").value);
+      var reason = document.getElementById("credit-reason").value.trim();
+      if (!email) return setMsg("credit-msg", "Email is required.", false);
+      if (!Number.isInteger(delta) || delta === 0) return setMsg("credit-msg", "Delta must be a non-zero whole number.", false);
+      if (!reason) return setMsg("credit-msg", "A reason is required.", false);
+      if (!confirm("Adjust credits by " + (delta > 0 ? "+" : "") + delta + " for " + email + "?\n\nReason: " + reason)) return;
+      busy = true;
+      var btn = document.getElementById("credit-submit");
+      btn.disabled = true;
+      setMsg("credit-msg", "Applying adjustment…", true);
+      try {
+        var res = await api("/api/admin/credits/adjust", { method: "POST", body: { email: email, delta: delta, reason: reason } });
+        var bal = (res && res.newBalance !== null && res.newBalance !== undefined) ? " New balance: " + res.newBalance + "." : "";
+        setMsg("credit-msg", "Adjusted " + email + " by " + (delta > 0 ? "+" : "") + delta + "." + bal, true);
+        document.getElementById("credit-form").reset();
+      } catch (e) {
+        setMsg("credit-msg", "Failed: " + e.message, false);
+      }
+      btn.disabled = false;
+      busy = false;
+    });
+
     load(); setInterval(load, 30000);
   })();
 </script>
