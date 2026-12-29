@@ -1826,6 +1826,36 @@
     updateScanBtnState();
   })();
 
+  // Always scan with a current access token. getSession() alone can return a
+  // stale-but-cached session (or null on a swallowed error), and a scan can
+  // run for minutes while supabase-js rotates the token underneath us — so
+  // the POST and every poll ask for a fresh token here instead of reusing
+  // whatever was captured when the scan started. Returns null only when no
+  // session can be obtained even after a refresh attempt.
+  async function freshAccessToken(forceRefresh) {
+    if (!window.Auth || !Auth.client) return null;
+    let session = null;
+    try { session = await Auth.getSession(); } catch { session = null; }
+    const expiresMs = session ? Number(session.expires_at || 0) * 1000 : 0;
+    if (session && session.access_token && !forceRefresh && (!expiresMs || expiresMs > Date.now() + 60000)) {
+      return session.access_token;
+    }
+    try {
+      const { data } = await Auth.client.auth.refreshSession();
+      if (data && data.session && data.session.access_token) return data.session.access_token;
+    } catch { /* fall through to the re-read below */ }
+    try {
+      const again = await Auth.getSession();
+      return again && again.access_token ? again.access_token : null;
+    } catch { return null; }
+  }
+
+  function authScanError() {
+    const err = new Error("Your session has expired. Please log in again, then press Scan — your chart and timeframe are still here.");
+    err.code = "auth";
+    return err;
+  }
+
   async function runScan(timeframe, imageFile) {
     const requestId = getScanRequestId(timeframe, imageFile);
     scanInFlight = true;
@@ -1836,15 +1866,27 @@
     showState("loading");
     startScanHud();
 
-    async function pollImageScan(scanId, authHeaders) {
+    async function pollImageScan(scanId) {
       const deadline = Date.now() + IMAGE_SCAN_POLL_DEADLINE_MS;
+      let authFailures = 0;
       while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
+
+        // Fresh token every poll: a scan can outlive the token it started
+        // with, and supabase-js may rotate it mid-scan. A missing token is
+        // retried a few times (refresh may be in flight) instead of being
+        // treated as a sign-out — the session is never cleared from here.
+        const token = await freshAccessToken(authFailures > 0);
+        if (!token) {
+          authFailures += 1;
+          if (authFailures >= 3) throw authScanError();
+          continue;
+        }
 
         let pollRes;
         try {
           pollRes = await fetch(`/api/analyze-image/${encodeURIComponent(scanId)}`, {
-            headers: authHeaders,
+            headers: { Authorization: "Bearer " + token },
             signal: AbortSignal.timeout(15000)
           });
         } catch (err) {
@@ -1853,11 +1895,11 @@
         }
 
         if (pollRes.status === 401) {
-          finishScanHud(false);
-          await Auth.clearSession();
-          location.replace("/login?next=/app");
-          throw new Error("Session expired. Please log in again.");
+          authFailures += 1;
+          if (authFailures >= 3) throw authScanError();
+          continue;
         }
+        authFailures = 0;
 
         const raw = await pollRes.text();
         let data;
@@ -1886,17 +1928,18 @@
     const timeoutId = setTimeout(() => controller.abort(), IMAGE_SCAN_START_TIMEOUT_MS);
 
     try {
-      // Ask for the session at scan time rather than caching it: supabase-js
-      // refreshes the access token when it is close to expiring.
-      const session = await Auth.getSession();
-      const headers = {};
-      if (session) headers.Authorization = `Bearer ${session.access_token}`;
+      // Never send a scan without a token: refresh first if needed, and if
+      // no session can be obtained, fail in place (the catch below keeps the
+      // uploaded chart and timeframe on screen) instead of bouncing away.
+      const token = await freshAccessToken(false);
+      if (!token) throw authScanError();
+      const headers = { Authorization: `Bearer ${token}` };
 
       const body = new FormData();
       body.append("chart", imageFile);
       body.append("timeframe", timeframe);
       body.append("requestId", requestId);
-      const res = await fetch("/api/analyze-image", {
+      let res = await fetch("/api/analyze-image", {
         method: "POST",
         headers,
         body,
@@ -1904,12 +1947,18 @@
       });
 
       if (res.status === 401) {
-        // The server did not accept the token. Drop it here too, otherwise the
-        // log in page would see a stored session and send the user straight back.
-        finishScanHud(false);
-        await Auth.clearSession();
-        location.replace("/login?next=/app");
-        return;
+        // One refresh-and-retry: a 401 here means requireUser rejected the
+        // token before any credit was spent or job created, and the same
+        // requestId makes a retry safe against double-charging.
+        const retryToken = await freshAccessToken(true);
+        if (!retryToken) throw authScanError();
+        res = await fetch("/api/analyze-image", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${retryToken}` },
+          body,
+          signal: controller.signal
+        });
+        if (res.status === 401) throw authScanError();
       }
 
       // The server always replies with JSON, but a slow host (waking up from
@@ -1935,7 +1984,7 @@
       }
 
       if (imageFile && data.status === "pending" && data.scanId) {
-        data = await pollImageScan(data.scanId, headers);
+        data = await pollImageScan(data.scanId);
       }
 
       finishScanHud(true);
@@ -1960,9 +2009,11 @@
         const reason = err.name === "AbortError"
           ? "The server took too long to start the scan."
           : String(err.message || "").replace(/\s+/g, " ").trim().slice(0, 140);
-        errorText.textContent = reason
-          ? `The image reader failed: ${reason}. Your image is still here — try again shortly.`
-          : "The image reader failed. Your image is still here — try again shortly.";
+        errorText.textContent = err.code === "auth" && reason
+          ? reason
+          : reason
+            ? `The image reader failed: ${reason}. Your image is still here — try again shortly.`
+            : "The image reader failed. Your image is still here — try again shortly.";
         if (imageFallbackBtn) imageFallbackBtn.hidden = false;
         showState("error");
         window.scrollTo({ top: 0, behavior: "smooth" });
