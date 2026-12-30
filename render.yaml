@@ -33,3 +33,42 @@ services:
         sync: false
       - key: COMMAND_PROXY_SECRET
         sync: false
+  # Controlled test service for the scanner session-bounce fix. Deploys the
+  # feature branch only, with STAGING Supabase and staging-only secrets.
+  # Never point this service at production Supabase or reuse production
+  # secrets/credits here. Creating it does not change vertex-9s4c.
+  - type: web
+    name: vertex-test
+    runtime: node
+    plan: free
+    branch: fix/scanner-session-bounce
+    rootDir: server
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: node --max-old-space-size=384 server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PORT
+        value: "3000"
+      - key: SUPABASE_URL
+        value: "https://wdiiuuopujutpexbwvjm.supabase.co"
+      - key: ADMIN_EMAIL
+        value: "revealmabeba02@gmail.com"
+      - key: FXSYNAPSE_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CREDIT_FULFILL_SECRET
+        sync: false
+      - key: SUPPORT_FULFILL_SECRET
+        sync: false
+      - key: ADMIN_PIN
+        sync: false
+      - key: ADMIN_ENTRY_KEY
+        sync: false
+      - key: COMMAND_PROXY_SECRET
+        sync: false
