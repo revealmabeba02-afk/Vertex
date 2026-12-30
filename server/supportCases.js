@@ -68,8 +68,37 @@ function refundGuidance(categoryKey) {
   return null;
 }
 
-function createCaseStore() {
+function createCaseStore(options) {
+  const fs = require("fs");
+  const persistFile = options && options.persistFile ? String(options.persistFile) : null;
   const cases = new Map(); // id -> {state, history:[], refundRecommendation}
+
+  // Optional local persistence (same AGENT_EVENTS_PERSIST=local opt-in gate
+  // as the engine/scheduler). Loaded once at creation; saved on every
+  // mutation. Off by default: `persisted` stays false and state is volatile.
+  if (persistFile) {
+    try {
+      if (fs.existsSync(persistFile)) {
+        const saved = JSON.parse(fs.readFileSync(persistFile, "utf8"));
+        if (saved && Array.isArray(saved.cases)) {
+          for (const c of saved.cases) {
+            if (c && c.id) cases.set(String(c.id), { state: c.state || null, history: Array.isArray(c.history) ? c.history : [], refundRecommendation: c.refundRecommendation || null });
+          }
+        }
+      }
+    } catch (err) {
+      console.error("[SupportCases] Could not load persisted cases:", err.message);
+    }
+  }
+  function save() {
+    if (!persistFile) return;
+    try {
+      const rows = Array.from(cases.entries()).map(([id, v]) => ({ id, state: v.state, history: v.history, refundRecommendation: v.refundRecommendation }));
+      fs.writeFileSync(persistFile, JSON.stringify({ cases: rows, savedAt: new Date().toISOString() }), { mode: 0o600 });
+    } catch (err) {
+      console.error("[SupportCases] Could not persist cases:", err.message);
+    }
+  }
 
   function entry(id) {
     if (!id) return null;
@@ -80,7 +109,7 @@ function createCaseStore() {
   }
 
   return {
-    persisted: false,
+    persisted: Boolean(persistFile),
     get(id) { return id ? cases.get(id) || null : null; },
     setState(id, state, note) {
       if (!STATES.includes(state)) return { error: `Unknown state: ${state}` };
@@ -89,6 +118,7 @@ function createCaseStore() {
       const from = e.state;
       e.state = state;
       e.history.push({ at: new Date().toISOString(), event: "state_changed", detail: `${from || "new"} -> ${state}${note ? ": " + String(note).slice(0, 200) : ""}` });
+      save();
       return { ok: true, state };
     },
     setRefundRecommendation(id, recommendation) {
@@ -101,6 +131,7 @@ function createCaseStore() {
         requiresOwnerApproval: true
       };
       e.history.push({ at: new Date().toISOString(), event: "refund_recommendation_recorded", detail: e.refundRecommendation.recommendation });
+      save();
       return { ok: true };
     },
     _size() { return cases.size; }

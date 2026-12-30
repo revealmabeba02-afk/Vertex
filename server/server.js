@@ -5524,7 +5524,11 @@ app.get("/api/admin/support", requireUser, async (req, res) => {
 // Support cases (P3): categorised workflow over the messages above. Case
 // state/history live in memory only (persisted:false — see supportCases.js);
 // refund recommendations record guidance for the owner and NEVER move money.
-const supportCaseStore = require("./supportCases").createCaseStore();
+const supportCaseStore = require("./supportCases").createCaseStore(
+  process.env.AGENT_EVENTS_PERSIST === "local"
+    ? { persistFile: process.env.SUPPORT_CASES_PERSIST_FILE || require("path").join(__dirname, ".support-cases.local.json") }
+    : {}
+);
 function supportOwnerGate(req, res) {
   if (!SUPABASE_READY) { res.status(503).json({ error: "Accounts are not set up on this server yet." }); return false; }
   if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) { res.status(403).json({ error: "Not authorized." }); return false; }
@@ -5537,31 +5541,31 @@ app.get("/api/admin/support/cases", requireUser, async (req, res) => {
     const { buildCases, STATES } = require("./supportCases");
     res.json({
       ok: true,
-      persisted: false,
-      note: "Case states/history are held in memory and reset on restart until database persistence (P1) is approved and applied.",
+      persisted: supportCaseStore.persisted,
+      note: supportCaseStore.persisted ? "Case states/history are persisted to a local file (dev opt-in). Production database persistence (P1) still pending approval." : "Case states/history are held in memory and reset on restart until database persistence (P1) is approved and applied.",
       states: STATES,
       cases: buildCases(Array.isArray(messages) ? messages : [], supportCaseStore)
     });
   } catch (err) {
     console.error("Admin support cases error:", err.message);
-    res.status(502).json({ error: "Could not load support cases. Has supabase/support_setup.sql been run?", persisted: false });
+    res.status(502).json({ error: "Could not load support cases. Has supabase/support_setup.sql been run?", persisted: supportCaseStore.persisted });
   }
 });
 app.post("/api/admin/support/cases/:id/state", requireUser, async (req, res) => {
   if (!supportOwnerGate(req, res)) return;
   const result = supportCaseStore.setState(String(req.params.id || ""), String(req.body?.state || ""), req.body?.note || "");
-  if (result.error) return res.status(400).json({ error: result.error, persisted: false });
+  if (result.error) return res.status(400).json({ error: result.error, persisted: supportCaseStore.persisted });
   logAdminAction(req.user.token, "support_case_state", `${req.params.id} -> ${result.state}`);
-  res.json({ ok: true, persisted: false, ...result });
+  res.json({ ok: true, persisted: supportCaseStore.persisted, ...result });
 });
 app.post("/api/admin/support/cases/:id/refund-recommendation", requireUser, async (req, res) => {
   if (!supportOwnerGate(req, res)) return;
   const recommendation = String(req.body?.recommendation || "").trim();
-  if (!recommendation) return res.status(400).json({ error: "Recommendation text is required.", persisted: false });
+  if (!recommendation) return res.status(400).json({ error: "Recommendation text is required.", persisted: supportCaseStore.persisted });
   const result = supportCaseStore.setRefundRecommendation(String(req.params.id || ""), recommendation);
-  if (result.error) return res.status(400).json({ error: result.error, persisted: false });
+  if (result.error) return res.status(400).json({ error: result.error, persisted: supportCaseStore.persisted });
   logAdminAction(req.user.token, "support_refund_recommendation", `${req.params.id}: ${recommendation.slice(0, 120)}`);
-  res.json({ ok: true, persisted: false, movesMoney: false, requiresOwnerApproval: true });
+  res.json({ ok: true, persisted: supportCaseStore.persisted, movesMoney: false, requiresOwnerApproval: true });
 });
 
 // Q2 legacy autopilot is retired. GET is status-only and never reads the

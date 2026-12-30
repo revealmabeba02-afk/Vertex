@@ -26,6 +26,34 @@ const SCHEDULED_AGENTS = ["001", "002", "004"];
 let _schedulerRunning = false;
 let _startedAt = null;
 
+// Optional local persistence for pause state, same opt-in gate as the engine
+// (AGENT_EVENTS_PERSIST=local). Default OFF: pause state is in-memory only and
+// getSchedulerStatus().pausePersisted honestly reports false. Production
+// persistence belongs to the approved Supabase migration (P1), not this file.
+const fs = require("fs");
+const path = require("path");
+const PAUSE_PERSIST = process.env.AGENT_EVENTS_PERSIST === "local";
+const PAUSE_FILE = process.env.AGENT_SCHEDULER_PERSIST_FILE || path.join(__dirname, ".agent-scheduler.local.json");
+try {
+  if (PAUSE_PERSIST && fs.existsSync(PAUSE_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(PAUSE_FILE, "utf8"));
+    if (Array.isArray(saved.paused)) {
+      for (const id of saved.paused) if (SCHEDULED_AGENTS.includes(id)) PAUSED.add(id);
+      console.log(`[AgentScheduler] Restored paused schedules from local file: ${Array.from(PAUSED).join(", ") || "none"}`);
+    }
+  }
+} catch (err) {
+  console.error("[AgentScheduler] Could not load pause state:", err.message);
+}
+function persistPauses() {
+  if (!PAUSE_PERSIST) return;
+  try {
+    fs.writeFileSync(PAUSE_FILE, JSON.stringify({ paused: Array.from(PAUSED), savedAt: new Date().toISOString() }), { mode: 0o600 });
+  } catch (err) {
+    console.error("[AgentScheduler] Could not persist pause state:", err.message);
+  }
+}
+
 // Reliability policy (env-tunable for tests; defaults are production-safe).
 function retryPolicy() {
   const num = (name, fallback) => {
@@ -290,10 +318,13 @@ function startSchedulers() {
   SCHEDULERS["004"].unref();
 
   console.log("[AgentScheduler] Started: 001 (hourly), 002 (daily), 004 (30min)");
-  // Recovery record for Operator/owner: pause state is NOT persisted yet,
-  // so after a restart every schedule is active again — say so explicitly.
-  logAgentEvent("001", true, "Scheduler (re)started: timers resumed for 001/002/004. Pause state is not persisted — all schedules active after restart.", null);
-  return { ok: true, running: true, recovered, startedAt: _startedAt, pausePersisted: false };
+  // Recovery record for Operator/owner: say exactly what survived. With the
+  // local opt-in file, pauses were restored at module load; without it, all
+  // schedules are active again after restart.
+  logAgentEvent("001", true, PAUSE_PERSIST
+    ? `Scheduler (re)started: timers resumed for 001/002/004. Pause state restored from local file: ${Array.from(PAUSED).join(", ") || "none"}.`
+    : "Scheduler (re)started: timers resumed for 001/002/004. Pause state is not persisted — all schedules active after restart.", null);
+  return { ok: true, running: true, recovered, startedAt: _startedAt, pausePersisted: PAUSE_PERSIST };
 }
 
 // Stop all schedulers
@@ -317,6 +348,7 @@ function pauseAgent(agentId) {
     return { error: `Agent ${agent.id} is on-demand only — it has no schedule to pause.` };
   }
   PAUSED.add(agent.id);
+  persistPauses();
   logAgentEvent(agent.id, true, "Schedule paused by owner", null);
   return { ok: true, agent: agent.id, paused: true };
 }
@@ -328,6 +360,7 @@ function resumeAgent(agentId) {
     return { error: `Agent ${agent.id} is on-demand only — it has no schedule to resume.` };
   }
   PAUSED.delete(agent.id);
+  persistPauses();
   logAgentEvent(agent.id, true, "Schedule resumed by owner", null);
   return { ok: true, agent: agent.id, paused: false };
 }
@@ -404,7 +437,7 @@ function getSchedulerStatus() {
   return {
     running: _schedulerRunning,
     startedAt: _startedAt,
-    pausePersisted: false,
+    pausePersisted: PAUSE_PERSIST,
     scheduledAgents: SCHEDULED_AGENTS.slice(),
     paused: Array.from(PAUSED),
     inFlight: { ...IN_FLIGHT },
