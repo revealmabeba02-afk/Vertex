@@ -92,6 +92,7 @@ const ALLOWED_GET = [
   "/api/admin/health",
   "/api/admin/truth",
   "/api/admin/briefing",
+  "/api/admin/growth/funnel",
   "/api/admin/engine/status",
   "/api/admin/engine/tasks",
   "/api/admin/engine/audit",

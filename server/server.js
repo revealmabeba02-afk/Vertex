@@ -4546,6 +4546,54 @@ app.get("/api/admin/analytics", requireUser, async (req, res) => {
   }
 });
 
+// Growth funnel (Intel): clicks -> registrations -> first scans -> paying
+// users, from the same admin RPCs the stats endpoint uses. Read-only; every
+// source fails soft into warnings so a missing migration shows as
+// "unavailable", never as invented numbers. See server/growthFunnel.js.
+app.get("/api/admin/growth/funnel", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) {
+    return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "Not authorized." });
+  }
+  const warnings = {};
+  const soft = async (label, fn) => {
+    try {
+      return await fn();
+    } catch (err) {
+      warnings[label] = "unavailable";
+      console.error(`Growth funnel ${label} failed:`, err.message);
+      return null;
+    }
+  };
+  try {
+    const { computeFunnel } = require("./growthFunnel");
+    const [clicks, totalUsers, users, recentScans, paidSummary, pendingOrders] = await Promise.all([
+      soft("link clicks", () => supabaseRpc("admin_link_click_summary", {}, req.user.token)),
+      soft("user count", () => supabaseRpc("admin_user_count", {}, req.user.token)),
+      soft("users list", () => adminReadRpc("admin_list_users_secure", {}, req)),
+      soft("recent scans", () => adminReadRpc("admin_recent_scans_secure", { p_limit: 500 }, req)),
+      soft("paid summary", () => adminReadRpc("admin_paid_summary_secure", {}, req)),
+      soft("pending orders", () => adminReadRpc("admin_list_pending_orders_secure", {}, req))
+    ]);
+    const funnel = computeFunnel({
+      clicksByPlatform: Array.isArray(clicks) ? clicks : null,
+      totalUsers: typeof totalUsers === "number" ? totalUsers : null,
+      usersList: Array.isArray(users) ? users : null,
+      recentScans: Array.isArray(recentScans) ? recentScans : null,
+      paidSummary: Array.isArray(paidSummary) ? paidSummary : null,
+      pendingOrders: Array.isArray(pendingOrders) ? pendingOrders : null,
+      warnings,
+      now: new Date()
+    });
+    res.json({ ok: true, funnel, warnings });
+  } catch (err) {
+    console.error("Growth funnel error:", err.message);
+    res.status(502).json({ error: "Could not load the growth funnel.", warnings });
+  }
+});
+
 // Which day of the week credits actually get bought on — a read-only report
 // off existing paid orders, no scheduled job needed: it's just grouped by
 // weekday fresh every time the admin page asks.

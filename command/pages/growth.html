@@ -35,6 +35,11 @@
       <div class="cmd-note">Built from live health checks, user counts, support tickets and pending payments. The source is labelled AI or fallback template.</div>
     </div>
     <div class="cmd-card">
+      <div class="cmd-card-title">Growth Funnel — clicks → signups → first scans → paying</div>
+      <div id="funnel" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Real counts only. “—” means that source could not be loaded (see warnings). First/returning scans are measured in the latest recent-scans window. Clicks are anonymous, so conversions are population ratios, not per-person joins.</div>
+    </div>
+    <div class="cmd-card">
       <div class="cmd-card-title">002 Growth Agent Feed</div>
       <div id="growth-feed" class="cmd-empty">Loading…</div>
     </div>
@@ -68,6 +73,42 @@
         }
       } catch (e) {
         document.getElementById("brief").innerHTML = '<div class="cmd-empty">Could not load briefing: ' + esc(e.message) + '</div>';
+      }
+
+      try {
+        var fr = await api("/api/admin/growth/funnel");
+        var fel = document.getElementById("funnel");
+        var f = fr && fr.funnel;
+        if (f && typeof f === "object") {
+          function stageRow(label, value, extra) {
+            return '<tr><td>' + esc(label) + '</td><td><strong>' + num(value) + '</strong></td><td class="cmd-muted">' + esc(extra || "") + '</td></tr>';
+          }
+          var conv = Array.isArray(f.conversions) ? f.conversions : [];
+          var convText = conv.map(function(c) {
+            return esc(c.fromLabel) + " → " + esc(c.toLabel) + ": <strong>" + (c.pct === null ? "—" : c.pct + "%") + "</strong>";
+          }).join(" · ");
+          var platText = (Array.isArray(f.platforms) ? f.platforms : []).map(function(p) {
+            return esc(p.platform) + ": <strong>" + num(p.total) + "</strong> clicks" + (p.last24h !== null ? " (" + num(p.last24h) + " in 24h)" : "");
+          }).join(" · ");
+          var warnText = (f.unavailable && f.unavailable.length) ? '<div class="cmd-note" style="color:var(--cmd-warning)">Unavailable sources: ' + esc(f.unavailable.join(", ")) + '.</div>' : "";
+          var dropText = f.biggestDrop ? '<div style="margin-top:8px">Biggest drop-off: <strong>' + esc(f.biggestDrop.fromLabel) + " → " + esc(f.biggestDrop.toLabel) + "</strong> (" + esc(String(f.biggestDrop.pct)) + "% conversion)</div>" : "";
+          var payText = f.payments ? ("Pending: <strong>" + num(f.payments.pending) + "</strong> (" + (f.payments.pendingUsd ? "$" + Number(f.payments.pendingUsd).toFixed(2) : "—") + ") · Failed/expired: <strong>" + num(f.payments.failed) + "</strong>") : "payments: —";
+          fel.innerHTML =
+            '<div class="cmd-table-wrap"><table class="cmd-table"><thead><tr><th>Stage</th><th>Count</th><th>Detail</th></tr></thead><tbody>' +
+            stageRow("Link clicks", f.clicks ? f.clicks.total : null, f.clicks ? (num(f.clicks.last24h) + " in last 24h") : "source unavailable") +
+            stageRow("Registrations", f.registrations ? f.registrations.total : null, f.registrations ? ("+" + num(f.registrations.newToday) + " today · +" + num(f.registrations.new7d) + " in 7d") : "source unavailable") +
+            stageRow("First scans (recent window)", f.scans ? f.scans.firstTimeUsers : null, f.scans ? (num(f.scans.returningUsers) + " returning · " + num(f.scans.windowScans) + " scans in window") : "source unavailable") +
+            stageRow("Paying users", f.purchases ? f.purchases.payingUsers : null, f.purchases ? (num(f.purchases.orders) + " orders · $" + Number(f.purchases.revenueUsd || 0).toFixed(2) + " revenue") : "source unavailable") +
+            '</tbody></table></div>' +
+            '<div style="margin-top:8px">' + (convText || "Conversions unavailable.") + '</div>' +
+            '<div class="cmd-note" style="margin-top:6px">By platform: ' + (platText || "—") + '</div>' +
+            '<div class="cmd-note" style="margin-top:2px">' + payText + '</div>' +
+            dropText + warnText;
+        } else {
+          fel.innerHTML = '<div class="cmd-empty">No funnel data.</div>';
+        }
+      } catch (e) {
+        document.getElementById("funnel").innerHTML = '<div class="cmd-empty">Could not load funnel: ' + esc(e.message) + '</div>';
       }
 
       try {

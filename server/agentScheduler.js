@@ -17,13 +17,86 @@ const modelProvider = require("./modelProvider");
 
 // Scheduler state
 const SCHEDULERS = {};
-const PAUSED = new Set();
+const PAUSED = new Set(); // NOTE: in-memory only — pause state does NOT survive restart (yet).
 const IN_FLIGHT = {};
+const FAILURES = []; // newest-first, capped; in-memory failure records
+const LAST_ERROR = {}; // agentId -> {message, at} of the last failed run
+const LAST_SUCCESS = {}; // agentId -> ISO time of last success
 const SCHEDULED_AGENTS = ["001", "002", "004"];
 let _schedulerRunning = false;
+let _startedAt = null;
+
+// Reliability policy (env-tunable for tests; defaults are production-safe).
+function retryPolicy() {
+  const num = (name, fallback) => {
+    const v = Number(process.env[name]);
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  };
+  return {
+    maxAttempts: Math.min(5, Math.max(1, Math.floor(num("SCHEDULER_MAX_ATTEMPTS", 3)))),
+    baseDelayMs: num("SCHEDULER_RETRY_BASE_MS", 30000),
+    maxDelayMs: num("SCHEDULER_RETRY_MAX_MS", 300000),
+    jobTimeoutMs: num("SCHEDULER_JOB_TIMEOUT_MS", 240000)
+  };
+}
+
+function recordFailure(agentId, message, attempts, ms) {
+  const rec = { agent: agentId, error: String(message || "unknown").slice(0, 300), attempts, ms: Math.round(ms || 0), at: new Date().toISOString() };
+  LAST_ERROR[agentId] = rec;
+  FAILURES.unshift(rec);
+  if (FAILURES.length > 50) FAILURES.length = 50;
+  return rec;
+}
 
 function canScheduledRun(agentId) {
-  return _schedulerRunning && !PAUSED.has(agentId) && connector.isAgentConnected(agentId);
+  // Duplicate-job protection: never start a scheduled run while one is in
+  // flight for the same agent.
+  return _schedulerRunning && !PAUSED.has(agentId) && connector.isAgentConnected(agentId) && !IN_FLIGHT[agentId];
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Run one scheduled job with timeout, bounded exponential-backoff retries,
+// and failure recording. Manual runs do NOT go through here (owner-initiated,
+// never retried automatically). A result of {ok:false} from runAgentTask
+// counts as a failure for retry purposes.
+async function runScheduledWithRetry(agentId, taskName, jobFn) {
+  if (IN_FLIGHT[agentId]) return { ok: false, skipped: true, reason: "already-running" };
+  const policy = retryPolicy();
+  let lastError = "unknown";
+  const startedAll = Date.now();
+  for (let attempt = 1; attempt <= policy.maxAttempts; attempt += 1) {
+    if (!canScheduledRun(agentId) && attempt > 1) break;
+    let timeoutTimer = null;
+    try {
+      const raced = await Promise.race([
+        jobFn(),
+        new Promise((_, reject) => {
+          timeoutTimer = setTimeout(() => {
+            const e = new Error(`${taskName} timed out after ${policy.jobTimeoutMs}ms`);
+            e.code = "job_timeout";
+            reject(e);
+          }, policy.jobTimeoutMs);
+        })
+      ]);
+      clearTimeout(timeoutTimer);
+      if (raced && raced.ok === false) throw new Error(raced.error || `${taskName} failed`);
+      return raced;
+    } catch (err) {
+      clearTimeout(timeoutTimer);
+      lastError = err.message || String(err);
+      if (attempt >= policy.maxAttempts) break;
+      const delay = Math.min(policy.maxDelayMs, policy.baseDelayMs * Math.pow(2, attempt - 1));
+      logAgentEvent(agentId, false, `${taskName} attempt ${attempt} failed (${lastError}); retrying in ${Math.round(delay / 1000)}s`, null);
+      await sleep(delay);
+      if (!canScheduledRun(agentId)) break; // paused/stopped/disconnected mid-retry
+    }
+  }
+  recordFailure(agentId, lastError, policy.maxAttempts, Date.now() - startedAll);
+  logAgentEvent(agentId, false, `${taskName} failed after retries: ${lastError}`, Date.now() - startedAll);
+  return { ok: false, error: lastError, attempts: policy.maxAttempts };
 }
 
 function beginRun(agentId) {
@@ -42,6 +115,8 @@ async function runAgentTask(agentId, taskName, taskFn) {
   try {
     const result = await taskFn();
     const ms = Date.now() - started;
+    LAST_SUCCESS[agentId] = new Date().toISOString();
+    delete LAST_ERROR[agentId];
     logAgentEvent(agentId, true, `${taskName}: ${JSON.stringify(result).slice(0, 200)}`, ms);
     engine.addAgentMemory(agentId, { content: `${taskName} completed: ${JSON.stringify(result).slice(0, 500)}`, source: "scheduler" });
     return { ok: true, result, ms };
@@ -189,36 +264,36 @@ async function runWatchmanCheck() {
 function startSchedulers() {
   if (_schedulerRunning) return { ok: true, running: true };
   _schedulerRunning = true;
+  _startedAt = new Date().toISOString();
+  const recovered = _startedAt !== null;
+
+  const tick = (agentId, jobFn) => {
+    if (!canScheduledRun(agentId)) return;
+    runScheduledWithRetry(agentId, jobFn.name || agentId, jobFn).catch((err) => console.error(`${agentId} scheduler error:`, err.message));
+  };
 
   // 001 Operator: hourly (every 60 min)
-  SCHEDULERS["001"] = setInterval(() => {
-    if (!canScheduledRun("001")) return;
-    runOperatorHealthCheck().catch((err) => console.error("001 scheduler error:", err.message));
-  }, 60 * 60 * 1000);
+  SCHEDULERS["001"] = setInterval(() => tick("001", runOperatorHealthCheck), 60 * 60 * 1000);
   SCHEDULERS["001"].unref();
 
   // 002 Intel: daily (every 24 hours, but first run after 5 min)
   SCHEDULERS["002"] = setTimeout(() => {
-    if (canScheduledRun("002")) runIntelBrief().catch((err) => console.error("002 scheduler error:", err.message));
-    SCHEDULERS["002"] = setInterval(() => {
-      if (!canScheduledRun("002")) return;
-      runIntelBrief().catch((err) => console.error("002 scheduler error:", err.message));
-    }, 24 * 60 * 60 * 1000);
+    tick("002", runIntelBrief);
+    SCHEDULERS["002"] = setInterval(() => tick("002", runIntelBrief), 24 * 60 * 60 * 1000);
     SCHEDULERS["002"].unref();
   }, 5 * 60 * 1000);
   SCHEDULERS["002"].unref();
 
   // 003 Warden: on-demand (triggered by failures, no automatic schedule)
   // 004 Watchman: every 30 min during market hours
-  SCHEDULERS["004"] = setInterval(() => {
-    if (!canScheduledRun("004")) return;
-    runWatchmanCheck().catch((err) => console.error("004 scheduler error:", err.message));
-  }, 30 * 60 * 1000);
+  SCHEDULERS["004"] = setInterval(() => tick("004", runWatchmanCheck), 30 * 60 * 1000);
   SCHEDULERS["004"].unref();
 
   console.log("[AgentScheduler] Started: 001 (hourly), 002 (daily), 004 (30min)");
-  logAgentEvent("system", true, "Agent scheduler started", null);
-  return { ok: true, running: true };
+  // Recovery record for Operator/owner: pause state is NOT persisted yet,
+  // so after a restart every schedule is active again — say so explicitly.
+  logAgentEvent("001", true, "Scheduler (re)started: timers resumed for 001/002/004. Pause state is not persisted — all schedules active after restart.", null);
+  return { ok: true, running: true, recovered, startedAt: _startedAt, pausePersisted: false };
 }
 
 // Stop all schedulers
@@ -308,17 +383,38 @@ async function runSubAgent(agentId, taskName, taskFn) {
 }
 
 // Get scheduler status
+function agentState(agentId) {
+  if (!connector.isAgentConnected(agentId)) return "offline";
+  if (IN_FLIGHT[agentId]) return "working";
+  if (PAUSED.has(agentId)) return "waiting";
+  if (LAST_ERROR[agentId] && (!LAST_SUCCESS[agentId] || LAST_ERROR[agentId].at > LAST_SUCCESS[agentId])) return "failed";
+  return "idle";
+}
+
 function getSchedulerStatus() {
+  const base = (id, interval, scheduled) => ({
+    scheduled,
+    interval,
+    paused: PAUSED.has(id),
+    running: !!IN_FLIGHT[id],
+    state: agentState(id),
+    lastSuccessAt: LAST_SUCCESS[id] || null,
+    lastError: LAST_ERROR[id] || null
+  });
   return {
     running: _schedulerRunning,
+    startedAt: _startedAt,
+    pausePersisted: false,
     scheduledAgents: SCHEDULED_AGENTS.slice(),
     paused: Array.from(PAUSED),
     inFlight: { ...IN_FLIGHT },
+    failures: FAILURES.slice(0, 20),
+    retryPolicy: retryPolicy(),
     agents: {
-      "001": { scheduled: !!SCHEDULERS["001"], interval: "60min", paused: PAUSED.has("001"), running: !!IN_FLIGHT["001"] },
-      "002": { scheduled: !!SCHEDULERS["002"], interval: "24h (first after 5min)", paused: PAUSED.has("002"), running: !!IN_FLIGHT["002"] },
-      "003": { scheduled: false, interval: "on-demand", paused: false, running: !!IN_FLIGHT["003"] },
-      "004": { scheduled: !!SCHEDULERS["004"], interval: "30min", paused: PAUSED.has("004"), running: !!IN_FLIGHT["004"] }
+      "001": base("001", "60min", !!SCHEDULERS["001"]),
+      "002": base("002", "24h (first after 5min)", !!SCHEDULERS["002"]),
+      "003": base("003", "on-demand", false),
+      "004": base("004", "30min", !!SCHEDULERS["004"])
     }
   };
 }
@@ -330,6 +426,7 @@ module.exports = {
   resumeAgent,
   runAgentManually,
   getSchedulerStatus,
+  runScheduledWithRetry,
   runOperatorHealthCheck,
   runIntelBrief,
   runWardenCheck,
