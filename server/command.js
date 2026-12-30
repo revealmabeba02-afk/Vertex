@@ -93,6 +93,7 @@ const ALLOWED_GET = [
   "/api/admin/truth",
   "/api/admin/briefing",
   "/api/admin/growth/funnel",
+  "/api/admin/support/cases",
   "/api/admin/engine/status",
   "/api/admin/engine/tasks",
   "/api/admin/engine/audit",
@@ -115,7 +116,9 @@ const ALLOWED_POST = [
   "/api/admin/engine/agents/:id/start",
   "/api/admin/engine/agents/:id/stop",
   "/api/admin/engine/agents/:id/pause",
-  "/api/admin/engine/agents/:id/resume"
+  "/api/admin/engine/agents/:id/resume",
+  "/api/admin/support/cases/:id/state",
+  "/api/admin/support/cases/:id/refund-recommendation"
 ];
 
 // Owner proof for the backend: HMAC over timestamp + method + URL + the

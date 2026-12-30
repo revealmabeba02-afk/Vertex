@@ -39,6 +39,12 @@
       <div class="cmd-card-title">Broker Accounts</div>
       <div id="brokers" class="cmd-empty">Loading…</div>
     </div>
+    <div class="cmd-card">
+      <div class="cmd-card-title">Support Cases</div>
+      <div id="cases-msg" class="cmd-msg"></div>
+      <div id="support-cases" class="cmd-empty">Loading…</div>
+      <div class="cmd-note">Case states and refund recommendations are recorded in server memory only and reset on restart (persistence is a separate approved phase). Recommendations never move money — refunds/credits need owner approval in Approvals. Replies are drafted here, sent by the owner from Admin.</div>
+    </div>
   </main>
   <nav class="cmd-bottom-nav">
     <a href="/command"><span>📊</span>Overview</a>
@@ -129,7 +135,67 @@
       busy = false;
     }
 
-    load(); setInterval(load, 30000);
+    function setCasesMsg(text, ok) {
+      var el = document.getElementById("cases-msg");
+      el.textContent = text || "";
+      el.className = "cmd-msg" + (text ? (ok ? " cmd-msg--ok" : " cmd-msg--err") : "");
+    }
+
+    async function loadCases() {
+      var el = document.getElementById("support-cases");
+      try {
+        var data = await api("/api/admin/support/cases");
+        var cases = (data && Array.isArray(data.cases)) ? data.cases : null;
+        if (!cases) { el.innerHTML = '<div class="cmd-empty">No case data.</div>'; return; }
+        if (!cases.length) { el.innerHTML = '<div class="cmd-empty">No support cases yet.</div>'; return; }
+        var states = (data.states && data.states.length) ? data.states : ["new", "open", "waiting_customer", "waiting_owner", "resolved", "closed"];
+        el.innerHTML = cases.map(function(c) {
+          var opts = states.map(function(s) { return '<option value="' + esc(s) + '"' + (s === c.state ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("");
+          var guidance = c.refundGuidance ? '<div class="cmd-note" style="margin-top:4px">Guidance: ' + esc(c.refundGuidance.steps.join(" ")) + ' <strong>(owner approval required — nothing moves automatically)</strong></div>' : "";
+          var sugg = c.suggestedReply ? '<div class="cmd-note" style="margin-top:4px">AI draft reply: ' + esc(String(c.suggestedReply).slice(0, 300)) + '</div>' : "";
+          var rec = c.refundRecommendation ? '<div class="cmd-note" style="margin-top:4px">Recommendation recorded: ' + esc(c.refundRecommendation.recommendation) + '</div>' : "";
+          var hist = (c.history || []).map(function(h) { return esc(h.event) + (h.at ? " · " + esc(new Date(h.at).toLocaleString()) : ""); }).join(" → ");
+          return '<div style="padding:10px 0;border-bottom:1px solid var(--cmd-border)">' +
+            '<div><strong>' + esc(c.category && c.category.label) + '</strong> <span class="cmd-pill">' + esc(c.state) + "</span> " +
+            '<span class="cmd-muted">' + esc(c.email || "") + " · " + esc(c.createdAt ? new Date(c.createdAt).toLocaleString() : "") + "</span></div>" +
+            '<div style="margin-top:4px">' + esc(String(c.message || "").slice(0, 300)) + "</div>" + sugg + guidance + rec +
+            '<div class="cmd-note" style="margin-top:4px">History: ' + hist + "</div>" +
+            '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+            '<select data-case-state="' + esc(c.id) + '">' + opts + "</select>" +
+            '<button type="button" data-case-apply="' + esc(c.id) + '">Apply state</button>' +
+            (c.refundGuidance || c.category.key === "refund" ? '<button type="button" data-case-refund="' + esc(c.id) + '">Record refund recommendation</button>' : "") +
+            "</div></div>";
+        }).join("");
+        el.querySelectorAll("[data-case-apply]").forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = btn.getAttribute("data-case-apply");
+            var sel = el.querySelector('select[data-case-state="' + id + '"]');
+            try {
+              await api("/api/admin/support/cases/" + encodeURIComponent(id) + "/state", { method: "POST", body: { state: sel.value } });
+              setCasesMsg("Case updated to " + sel.value + " (in-memory only).", true);
+              await loadCases();
+            } catch (e) { setCasesMsg("State update failed: " + e.message, false); }
+          });
+        });
+        el.querySelectorAll("[data-case-refund]").forEach(function(btn) {
+          btn.addEventListener("click", async function() {
+            var id = btn.getAttribute("data-case-refund");
+            var text = prompt("Refund recommendation for the owner (records guidance only — moves no money):", "");
+            if (!text) return;
+            try {
+              await api("/api/admin/support/cases/" + encodeURIComponent(id) + "/refund-recommendation", { method: "POST", body: { recommendation: text } });
+              setCasesMsg("Recommendation recorded — owner approval still required for any refund.", true);
+              await loadCases();
+            } catch (e) { setCasesMsg("Recommendation failed: " + e.message, false); }
+          });
+        });
+      } catch (e) {
+        el.innerHTML = '<div class="cmd-empty">Could not load support cases: ' + esc(e.message) + "</div>";
+      }
+    }
+
+    loadCases();
+    load(); setInterval(load, 30000); setInterval(loadCases, 60000);
   })();
 </script>
 </body>
