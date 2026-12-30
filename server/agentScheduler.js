@@ -143,6 +143,16 @@ async function runAgentTask(agentId, taskName, taskFn) {
   try {
     const result = await taskFn();
     const ms = Date.now() - started;
+    // Honest status: a job that could only partially do its work (e.g. its
+    // data provider was unavailable) is NOT a success. Record it as failed/
+    // partial so status, events and the retry wrapper all tell the truth.
+    if (result && result.partial === true) {
+      const reason = String(result.partialReason || "partial completion").slice(0, 300);
+      LAST_ERROR[agentId] = { message: reason, at: new Date().toISOString() };
+      logAgentEvent(agentId, false, `${taskName} PARTIAL: ${reason}`, ms);
+      engine.addAgentMemory(agentId, { content: `Task partially completed: ${taskName} — ${reason}`, source: "scheduler", verified: false });
+      return { ok: false, partial: true, error: reason, result, ms };
+    }
     LAST_SUCCESS[agentId] = new Date().toISOString();
     delete LAST_ERROR[agentId];
     logAgentEvent(agentId, true, `${taskName}: ${JSON.stringify(result).slice(0, 200)}`, ms);
@@ -213,8 +223,18 @@ async function runIntelBrief() {
       }
     }
 
-    // Store the brief in shared memory
-    if (brief) {
+    // Honest status: a tool-level error (provider unavailable in this
+    // runtime) must not read as a successful research job.
+    const researchErr = (research && (research.error || (research.result && research.result.error))) || null;
+    const growthErr = (growth && (growth.error || (growth.result && growth.result.error))) || null;
+    const problems = [];
+    if (researchErr) problems.push(`research_brief: ${researchErr}`);
+    if (growthErr) problems.push(`growth_metrics: ${growthErr}`);
+    const waitingForProvider = Boolean(researchErr && growthErr);
+
+    // Store the brief in shared memory — only when at least one source
+    // actually answered; never store a brief built on provider errors.
+    if (brief && problems.length < 2) {
       engine.addSharedMemory({
         content: brief,
         source: "002",
@@ -224,7 +244,14 @@ async function runIntelBrief() {
       });
     }
 
-    return { research: research.result, growth: growth.result, brief: brief || "No AI available" };
+    return {
+      research: research.result,
+      growth: growth.result,
+      brief: brief || "No AI available",
+      partial: problems.length > 0,
+      partialReason: problems.length ? problems.join("; ") : null,
+      waitingForProvider
+    };
   });
 }
 
@@ -374,23 +401,23 @@ async function runAgentManually(agentId) {
     case "004": return runWatchmanCheck();
     case "q2": return runSubAgent("q2", "Draft generation", async () => {
       const tools = require("./agentTools");
-      return await tools.executeTool("agent_status", {}, "q2", {});
+      return await tools.executeTool("draft_summary", {}, "q2", {});
     });
     case "q3": return runSubAgent("q3", "Explain analysis", async () => {
       const tools = require("./agentTools");
-      return await tools.executeTool("agent_status", {}, "q3", {});
+      return await tools.executeTool("explain_status", {}, "q3", {});
     });
     case "p1": return runSubAgent("p1", "Digest generation", async () => {
       const tools = require("./agentTools");
-      return await tools.executeTool("agent_status", {}, "p1", {});
+      return await tools.executeTool("digest_summary", {}, "p1", {});
     });
     case "opencode": return runSubAgent("opencode", "Relay task", async () => {
       const tools = require("./agentTools");
-      return await tools.executeTool("agent_status", {}, "opencode", {});
+      return await tools.executeTool("relay_status", {}, "opencode", {});
     });
     case "support": return runSubAgent("support", "Ticket assist", async () => {
       const tools = require("./agentTools");
-      return await tools.executeTool("agent_status", {}, "support", {});
+      return await tools.executeTool("ticket_triage", {}, "support", {});
     });
     default: return { error: `Unknown agent: ${agentId}` };
   }
@@ -402,7 +429,12 @@ async function runSubAgent(agentId, taskName, taskFn) {
   const started = Date.now();
   try {
     const result = await taskFn();
+    // A tool envelope carrying an error is a failure, not a success.
+    if (result && result.error) throw new Error(typeof result.error === "string" ? result.error : JSON.stringify(result.error));
+    if (result && result.result && typeof result.result === "object" && result.result.error) throw new Error(String(result.result.error));
     const ms = Date.now() - started;
+    LAST_SUCCESS[agentId] = new Date().toISOString();
+    delete LAST_ERROR[agentId];
     logAgentEvent(agentId, true, `${taskName}: OK`, ms);
     engine.addAgentMemory(agentId, { content: `${taskName} completed`, source: "manual" });
     return { ok: true, result, ms };

@@ -107,6 +107,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check("pause state cleared on restart (documented, not hidden)", scheduler.getSchedulerStatus().paused.length === 0);
   }
 
+  // Honest status (isolated-mode fix): with no watcher/growth providers
+  // registered, Intel must report PARTIAL/failure — never a fake success.
+  // With providers registered (as server.js does at boot), it succeeds.
+  {
+    const partial = await scheduler.runAgentManually("002");
+    check("002 without providers -> partial, not fake success", partial && partial.ok === false && partial.partial === true, JSON.stringify(partial).slice(0, 160));
+    check("002 state = failed while provider unavailable", scheduler.getSchedulerStatus().agents["002"].state === "failed", scheduler.getSchedulerStatus().agents["002"].state);
+    require("../server/agentTools").setRuntimeProviders({
+      watcherFeed: () => ({ enabled: true, marketOpen: false, symbols: ["EURUSD"], alerts: [], ticks: 1, callsToday: 0, lastError: null }),
+      growthFeed: () => ({ ready: true, runsToday: 0, maxRunsPerDay: 6, lastError: null, briefs: [] })
+    });
+    const okRun = await scheduler.runAgentManually("002");
+    check("002 with providers -> genuine success", okRun && okRun.ok === true && !okRun.partial, JSON.stringify(okRun).slice(0, 160));
+    check("002 state back to idle after success", scheduler.getSchedulerStatus().agents["002"].state === "idle", scheduler.getSchedulerStatus().agents["002"].state);
+  }
+
   // Manual run still works (owner-initiated path unchanged).
   {
     const r001 = await scheduler.runAgentManually("001");
