@@ -889,7 +889,7 @@ async function callOllamaVision({ buffer, mimeType, timeframe, timeoutMs = 18000
       body: JSON.stringify({
         model: OLLAMA_VISION_MODEL,
         stream: false,
-        options: { temperature: 0.2, num_predict: 3000 },
+        options: { temperature: 0.2, num_predict: 1500 },
         messages: [{ role: "user", content: prompt, images: [buffer.toString("base64")] }]
       }),
       signal: AbortSignal.timeout(timeoutMs)
