@@ -84,6 +84,14 @@ const storedSession = JSON.stringify({ access_token: "tok-A", refresh_token: "re
   const s4 = await a4.getSession();
   check("empty storage -> null", s4 === null);
 
+  // SessionGuard shadow backup recovery (both stores).
+  const a6 = loadAuth({ localData: { vertex_session_backup: storedSession }, sessionData: {} });
+  const s6 = await a6.getSession();
+  check("recovers from SessionGuard shadow backup (localStorage)", s6 && s6.access_token === "tok-A");
+  const a7 = loadAuth({ localData: {}, sessionData: { vertex_session_backup: storedSession } });
+  const s7 = await a7.getSession();
+  check("recovers from SessionGuard shadow backup (sessionStorage)", s7 && s7.access_token === "tok-A");
+
   // Array-shaped legacy storage value also recovered.
   const a5 = loadAuth({ localData: { [KEY]: JSON.stringify([{ access_token: "tok-B", refresh_token: "ref-B" }, null, null, null, null]) } });
   const s5 = await a5.getSession();

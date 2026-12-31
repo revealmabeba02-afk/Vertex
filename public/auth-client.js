@@ -87,6 +87,71 @@
       : fallback;
   }
 
+  // --- SessionGuard (permanent mobile-session hardening) -------------------
+  // Researched failure modes (Supabase docs/GitHub issues, Dec 2026): a failed
+  // auto-refresh can DELETE the stored session even while the access token is
+  // still valid; multi-tab refresh rotation can revoke the family; mobile
+  // browsers evict sessionStorage. The guard therefore:
+  //   1. keeps a shadow backup of the last good session (sessionStorage
+  //      always; localStorage only when Remember-me is on, respecting the
+  //      user's session-only choice),
+  //   2. proactively refreshes when the tab regains focus/visibility and the
+  //      token is within 2 minutes of expiry (instead of discovering expiry
+  //      mid-scan),
+  //   3. recovers from either store + the shadow backup (recoverStoredSession),
+  //   4. records a token-free diagnostic code for support ("auth_diag").
+  const BACKUP_KEY = "vertex_session_backup";
+  const DIAG_KEY = "vertex_auth_diag";
+
+  function recordDiag(code) {
+    try { localStorage.setItem(DIAG_KEY, JSON.stringify({ code: String(code).slice(0, 60), at: new Date().toISOString() })); } catch { /* ignore */ }
+  }
+
+  function backupSession(sess) {
+    if (!sess || !sess.access_token || !sess.refresh_token) return;
+    const payload = JSON.stringify({ access_token: sess.access_token, refresh_token: sess.refresh_token, expires_at: sess.expires_at || null });
+    try { sessionStorage.setItem(BACKUP_KEY, payload); } catch { /* ignore */ }
+    try { if (remembering()) localStorage.setItem(BACKUP_KEY, payload); } catch { /* ignore */ }
+  }
+
+  function clearBackup() {
+    try { sessionStorage.removeItem(BACKUP_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(BACKUP_KEY); } catch { /* ignore */ }
+  }
+
+  let _guardWired = false;
+  function wireSessionGuard() {
+    if (_guardWired || !client) return;
+    _guardWired = true;
+    try {
+      client.auth.onAuthStateChange((event, session) => {
+        if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && session) backupSession(session);
+        if (event === "SIGNED_OUT") { clearBackup(); recordDiag("signed_out"); }
+      });
+    } catch { /* guard is best-effort; recovery paths below still work */ }
+    const maybeRefresh = async () => {
+      try {
+        const { data } = await client.auth.getSession();
+        const sess = data && data.session;
+        if (!sess) { recordDiag("focus_no_session"); return; }
+        backupSession(sess);
+        const expiresMs = Number(sess.expires_at || 0) * 1000;
+        if (expiresMs && expiresMs - Date.now() < 120000) {
+          const refreshed = await client.auth.refreshSession().catch(() => null);
+          if (refreshed && refreshed.data && refreshed.data.session) backupSession(refreshed.data.session);
+          else recordDiag("focus_refresh_failed");
+        }
+      } catch { recordDiag("focus_check_failed"); }
+    };
+    try {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") maybeRefresh();
+      });
+      window.addEventListener("focus", maybeRefresh);
+      window.addEventListener("pageshow", maybeRefresh);
+    } catch { /* ignore */ }
+  }
+
   // Cross-storage recovery: dualStorage only READS from the store selected
   // by the Remember-me flag. If the flag and the stored session disagree
   // (flag cleared, tab/sessionStorage quirks on mobile, login in another tab
@@ -99,7 +164,7 @@
     try { stores.push(sessionStorage); } catch { /* ignore */ }
     for (const store of stores) {
       let keys = [];
-      try { keys = Object.keys(store).filter((k) => /auth-token/i.test(k)); } catch { continue; }
+      try { keys = Object.keys(store).filter((k) => /auth-token/i.test(k) || k === BACKUP_KEY); } catch { continue; }
       for (const k of keys) {
         let parsed = null;
         try { parsed = JSON.parse(store.getItem(k) || ""); } catch { continue; }
@@ -153,6 +218,7 @@
   // Forget the session in this browser only, without asking the server. Used
   // when the server has already rejected the token.
   async function clearSession() {
+    clearBackup();
     if (!client) return;
     try {
       await client.auth.signOut({ scope: "local" });
@@ -186,6 +252,8 @@
       else localStorage.removeItem(REMEMBER_KEY);
     } catch { /* ignore */ }
   }
+
+  wireSessionGuard();
 
   window.Auth = {
     client,
