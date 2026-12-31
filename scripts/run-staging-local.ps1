@@ -6,7 +6,7 @@
 
 .DESCRIPTION
   Reads server/.env.staging.local (gitignored; create it yourself, never
-  commit it, never paste its values in chat) into the process environment —
+  commit it, never paste its values in chat) into the process environment -
   real process env wins over server/.env in server.js, so production config
   in .env cannot leak into this run. Unknown/missing keys are reported by
   name only.
@@ -33,7 +33,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $stagingEnv = Join-Path $root "server\.env.staging.local"
 
 if (-not (Test-Path $stagingEnv)) {
-  Write-Host "Missing $stagingEnv — create it with STAGING values only (see header of this script). Production .env is NOT used as a fallback."
+  Write-Host "Missing $stagingEnv - create it with STAGING values only (see header of this script). Production .env is NOT used as a fallback."
   exit 1
 }
 
@@ -63,13 +63,16 @@ $backend = Start-Process -FilePath "node" -ArgumentList "server.js" -WorkingDire
 Write-Host "Staging backend starting (pid $($backend.Id)) on http://127.0.0.1:8778"
 
 if ($Tunnel) {
-  if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
-    Write-Host "cloudflared not found — backend only. Install from https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
-  } else {
-    Write-Host "Starting quick tunnel (free, no account): watch for https://*.trycloudflare.com"
+  $cf = Get-Command cloudflared -ErrorAction SilentlyContinue
+  if ($null -eq $cf) {
+    Write-Host "cloudflared not found - backend only."
+  }
+  if ($null -ne $cf) {
+    Write-Host "Starting quick tunnel (free, no account): watch for trycloudflare.com URL"
     cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8778
   }
-} else {
-  Write-Host "Backend running. Press Ctrl+C to stop, then stop pid $($backend.Id) if it lingers."
+}
+if (-not $Tunnel) {
+  Write-Host "Backend running. Press Ctrl+C to stop."
   $backend.WaitForExit()
 }
