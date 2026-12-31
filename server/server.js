@@ -935,7 +935,7 @@ if (!SUPABASE_READY) {
   );
 }
 
-if (!FXSYNAPSE_API_KEY && !process.env.TWELVEDATA_API_KEY) {
+if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
   console.error(
     "\n[FATAL] No market-data key is set (FXSYNAPSE_API_KEY or TWELVEDATA_API_KEY).\n" +
     "Copy server/.env.example to server/.env and add a key, or set it in\n" +
@@ -2472,7 +2472,7 @@ const candleFetchTimes = new Map();
 const CANDLE_MIN_INTERVAL_MS = 20000;
 
 app.get("/api/market/candles", requireUser, async (req, res) => {
-  if (!FXSYNAPSE_API_KEY && !process.env.TWELVEDATA_API_KEY) {
+  if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
     return res.status(503).json({ error: "Market data is not configured on this server." });
   }
   const pair = String(req.query.pair || "").trim().slice(0, 40);
