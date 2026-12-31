@@ -87,11 +87,46 @@
       : fallback;
   }
 
+  // Cross-storage recovery: dualStorage only READS from the store selected
+  // by the Remember-me flag. If the flag and the stored session disagree
+  // (flag cleared, tab/sessionStorage quirks on mobile, login in another tab
+  // with Remember on), supabase-js sees nothing even though a valid session
+  // sits in the other store. Scan both stores for a stored session and let
+  // supabase-js adopt it via setSession (which also refreshes as needed).
+  async function recoverStoredSession() {
+    const stores = [];
+    try { stores.push(localStorage); } catch { /* ignore */ }
+    try { stores.push(sessionStorage); } catch { /* ignore */ }
+    for (const store of stores) {
+      let keys = [];
+      try { keys = Object.keys(store).filter((k) => /auth-token/i.test(k)); } catch { continue; }
+      for (const k of keys) {
+        let parsed = null;
+        try { parsed = JSON.parse(store.getItem(k) || ""); } catch { continue; }
+        const sess = Array.isArray(parsed) ? parsed[0] : parsed;
+        if (sess && sess.access_token && sess.refresh_token) {
+          try {
+            const { data } = await client.auth.setSession({ access_token: sess.access_token, refresh_token: sess.refresh_token });
+            if (data && data.session) return data.session;
+          } catch { /* try the next candidate */ }
+        }
+      }
+    }
+    return null;
+  }
+
   async function getSession() {
     if (!client) return null;
     try {
       const { data } = await client.auth.getSession();
-      return (data && data.session) || null;
+      if (data && data.session) return data.session;
+    } catch {
+      return null;
+    }
+    // No session in the active store: try recovering one from the other
+    // store before declaring the user logged out.
+    try {
+      return await recoverStoredSession();
     } catch {
       return null;
     }
@@ -158,6 +193,7 @@
     reason,
     problemMessage,
     getSession,
+    recoverStoredSession,
     safeNext,
     friendlyError,
     signOut,
