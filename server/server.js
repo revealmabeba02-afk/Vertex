@@ -2469,7 +2469,7 @@ const candleFetchTimes = new Map();
 const CANDLE_MIN_INTERVAL_MS = 20000;
 
 app.get("/api/market/candles", requireUser, async (req, res) => {
-  if (!FXSYNAPSE_API_KEY) {
+  if (!FXSYNAPSE_API_KEY && !process.env.TWELVEDATA_API_KEY) {
     return res.status(503).json({ error: "Market data is not configured on this server." });
   }
   const pair = String(req.query.pair || "").trim().slice(0, 40);
@@ -2502,6 +2502,13 @@ app.get("/api/market/candles", requireUser, async (req, res) => {
     });
     const data = await fxRes.json().catch(() => null);
     if (!fxRes.ok) {
+      // Zero-budget fallback: free TwelveData candles when FXSynapse is
+      // down/rate-limited. Labelled honestly in the response source.
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) {
+        return res.json({ symbol, timeframe, candles: fbCandles, digits: null, source: "twelvedata-fallback", at: new Date().toISOString() });
+      }
       return res.status(502).json({ error: (data && (data.detail || data.error)) || `Market data unavailable (${fxRes.status}).` });
     }
     const candles = extractCandles(data);
@@ -2518,6 +2525,11 @@ app.get("/api/market/candles", requireUser, async (req, res) => {
     });
   } catch (err) {
     console.error("Candles error:", err.message);
+    const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe).catch(() => null);
+    const fbCandles = fb ? extractCandles(fb) : [];
+    if (fbCandles.length >= 2) {
+      return res.json({ symbol, timeframe, candles: fbCandles, digits: null, source: "twelvedata-fallback", at: new Date().toISOString() });
+    }
     res.status(502).json({ error: "Could not reach the market feed." });
   }
 });
