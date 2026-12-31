@@ -48,6 +48,13 @@ foreach ($line in Get-Content $stagingEnv) {
 }
 Write-Host "Loaded staging keys (names only): $($loaded -join ', ')"
 
+# Isolation fix: dotenv in server.js fills MISSING vars from the production
+# .env file. Force these three to the staging file's values (possibly empty)
+# so production credentials can never leak into a staging run by fallback.
+foreach ($k in @("FXSYNAPSE_API_KEY", "GROQ_API_KEY", "SUPPORT_FULFILL_SECRET")) {
+  if ($loaded -notcontains $k) { [Environment]::SetEnvironmentVariable($k, "", "Process") }
+}
+
 # Safety rails: refuse anything that looks like production config.
 $url = [Environment]::GetEnvironmentVariable("SUPABASE_URL", "Process")
 if ($url -notmatch 'wdiiuuopujutpexbwvjm') {
