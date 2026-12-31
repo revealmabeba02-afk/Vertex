@@ -74,6 +74,100 @@ function persistState() {
   }
 }
 
+// === DATABASE PERSISTENCE (P1, opt-in) ===
+// Activated only when server.js calls configurePersistence() (env
+// AGENT_PERSISTENCE=db). Until the draft SQL (supabase/agent_persistence.sql)
+// is applied to a database, RPCs fail soft: hydration returns empty and
+// write-through errors are logged, never thrown into agent work.
+let DB = null;
+
+async function dbCall(fn, args) {
+  if (!DB) return null;
+  try {
+    const r = await fetch(`${DB.url}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { apikey: DB.anonKey, Authorization: `Bearer ${DB.anonKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...(args || {}), p_secret: DB.secret }),
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r.ok) {
+      console.error(`[AgentEngine] RPC ${fn} failed:`, r.status);
+      return null;
+    }
+    return await r.json().catch(() => null);
+  } catch (err) {
+    console.error(`[AgentEngine] RPC ${fn} error:`, err.message);
+    return null;
+  }
+}
+
+function dbWrite(fn, args) {
+  if (DB) dbCall(fn, args).catch(() => {});
+}
+
+async function hydrateFromDb() {
+  const counts = { memory: 0, tasks: 0, audit: 0 };
+  const memories = await dbCall("agent_memory_list", { p_scope: null, p_agent_id: null, p_limit: 500 });
+  if (Array.isArray(memories)) {
+    const have = new Set(SHARED_MEMORY.map((m) => m.id));
+    const mine = new Set();
+    for (const id of Object.keys(AGENT_MEMORY)) for (const m of AGENT_MEMORY[id]) mine.add(m.id);
+    const rows = memories.slice().reverse(); // oldest first for append order
+    for (const row of rows) {
+      const mem = { id: row.id, at: row.created_at, source: row.source, confidence: Number(row.confidence) || 0.5, content: row.content, tags: row.tags || [], verified: !!row.verified };
+      if (row.scope === "agent" && row.agent_id) {
+        if (mine.has(row.id)) continue;
+        if (!AGENT_MEMORY[row.agent_id]) AGENT_MEMORY[row.agent_id] = [];
+        AGENT_MEMORY[row.agent_id].push(mem);
+        counts.memory += 1;
+      } else if (!have.has(row.id)) {
+        SHARED_MEMORY.push(mem);
+        counts.memory += 1;
+      }
+    }
+    if (SHARED_MEMORY.length > MAX_SHARED_MEMORY) SHARED_MEMORY.splice(0, SHARED_MEMORY.length - MAX_SHARED_MEMORY);
+  }
+  const tasks = await dbCall("agent_task_list", { p_status: null, p_limit: 500 });
+  if (Array.isArray(tasks)) {
+    const have = new Set([...TASK_QUEUE, ...TASK_HISTORY].map((t) => t.id));
+    for (const row of tasks.slice().reverse()) {
+      if (have.has(row.id)) continue;
+      const t = { id: row.id, createdAt: row.created_at, status: row.status, assignedTo: row.assigned_to, createdBy: row.created_by, title: row.title, description: row.description, priority: row.priority, result: row.result_summary || null, completedAt: row.completed_at, failedAt: null, error: null, retries: 0, maxRetries: 2 };
+      if (row.status === "completed" || row.status === "failed") TASK_HISTORY.push(t);
+      else TASK_QUEUE.push(t);
+      counts.tasks += 1;
+    }
+  }
+  const audit = await dbCall("agent_audit_list", { p_limit: 500 });
+  if (Array.isArray(audit)) {
+    const have = new Set(AUDIT_LOG.map((a) => a.id));
+    for (const row of audit.slice().reverse()) {
+      if (have.has(row.id)) continue;
+      AUDIT_LOG.push({ id: row.id, at: row.created_at, action: row.action, actor: row.actor, detail: row.detail, ...(row.meta && typeof row.meta === "object" ? row.meta : {}) });
+      counts.audit += 1;
+    }
+    if (AUDIT_LOG.length > MAX_AUDIT) AUDIT_LOG.splice(0, AUDIT_LOG.length - MAX_AUDIT);
+  }
+  console.log(`[AgentEngine] Hydrated from database: ${counts.memory} memories, ${counts.tasks} tasks, ${counts.audit} audit entries`);
+  return counts;
+}
+
+function configurePersistence(cfg) {
+  if (!cfg || !cfg.url || !cfg.anonKey || !cfg.secret) return { ok: false, error: "url/anonKey/secret required" };
+  DB = { url: String(cfg.url).replace(/\/+$/, ""), anonKey: cfg.anonKey, secret: cfg.secret };
+  return hydrateFromDb().then((counts) => ({ ok: true, counts }));
+}
+
+function dbUpsertTask(t) {
+  if (!DB || !t) return;
+  dbWrite("agent_task_upsert", {
+    p_id: t.id, p_title: t.title, p_description: t.description || "", p_status: t.status,
+    p_priority: t.priority || "normal", p_created_by: t.createdBy || "system",
+    p_assigned_to: t.assignedTo || null,
+    p_result_summary: t.result ? (typeof t.result === "string" ? t.result.slice(0, 1000) : JSON.stringify(t.result).slice(0, 1000)) : (t.error ? String(t.error).slice(0, 1000) : null)
+  });
+}
+
 // === SHARED MEMORY API ===
 
 function addSharedMemory(entry) {
@@ -91,6 +185,7 @@ function addSharedMemory(entry) {
     SHARED_MEMORY.splice(0, SHARED_MEMORY.length - MAX_SHARED_MEMORY);
   }
   persistState();
+  dbWrite("agent_memory_append", { p_id: mem.id, p_scope: "shared", p_agent_id: null, p_source: mem.source, p_content: mem.content, p_tags: mem.tags, p_confidence: mem.confidence, p_verified: mem.verified });
   return mem;
 }
 
@@ -131,6 +226,7 @@ function addAgentMemory(agentId, entry) {
     AGENT_MEMORY[agentId].splice(0, AGENT_MEMORY[agentId].length - 100);
   }
   persistState();
+  dbWrite("agent_memory_append", { p_id: mem.id, p_scope: "agent", p_agent_id: agentId, p_source: mem.source, p_content: mem.content, p_tags: [], p_confidence: 0.5, p_verified: mem.verified });
   return mem;
 }
 
@@ -154,6 +250,7 @@ function createTask(task) {
     maxRetries: task.maxRetries || 2
   };
   TASK_QUEUE.push(t);
+  dbUpsertTask(t);
   logAudit("task_created", t.createdBy, `Task "${t.title}" created for ${t.assignedTo || "unassigned"}`);
   logAgentEvent(t.createdBy, true, `Created task: ${t.title}`, null);
   return t;
@@ -168,6 +265,7 @@ function assignTask(taskId, agentId) {
   task.assignedTo = agentId;
   task.status = "assigned";
   task.assignedAt = new Date().toISOString();
+  dbUpsertTask(task);
   logAudit("task_assigned", "system", `Task "${task.title}" assigned to ${agentId}`);
   logAgentEvent(agentId, true, `Task assigned: ${task.title}`, null);
   return { ok: true, task };
@@ -192,6 +290,7 @@ function completeTask(taskId, result) {
   logAgentEvent(task.assignedTo, true, `Task completed: ${task.title}`, null);
   updatePerfMetrics(task.assignedTo, true);
   persistState();
+  dbUpsertTask(task);
   return { ok: true, task };
 }
 
@@ -219,6 +318,7 @@ function failTask(taskId, error) {
     updatePerfMetrics(task.assignedTo || "system", false);
   }
   persistState();
+  dbUpsertTask(task);
   return { ok: true, task, willRetry: task.status === "pending" };
 }
 
@@ -355,6 +455,7 @@ function logAudit(action, actor, detail, meta) {
     AUDIT_LOG.splice(0, AUDIT_LOG.length - MAX_AUDIT);
   }
   persistState();
+  dbWrite("agent_audit_append", { p_id: entry.id, p_action: entry.action, p_actor: entry.actor, p_detail: entry.detail, p_meta: meta && typeof meta === "object" ? meta : {} });
   return entry;
 }
 
@@ -463,6 +564,7 @@ function consolidateMemories() {
 }
 
 module.exports = {
+  configurePersistence,
   // Shared memory
   addSharedMemory,
   searchSharedMemory,

@@ -126,4 +126,31 @@ end; $$;
 revoke all on function public.agent_audit_append(text, text, text, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.agent_audit_append(text, text, text, text, jsonb, text) to anon, authenticated;
 
+create or replace function public.agent_task_list(
+  p_status text, p_limit integer, p_secret text
+) returns setof public.agent_task_records language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if public.billing_secret_ok(p_secret) is not true then raise exception 'Not authorized'; end if;
+  return query
+    select * from public.agent_task_records
+    where (p_status is null or status = p_status)
+    order by created_at desc
+    limit greatest(1, least(coalesce(p_limit, 50), 500));
+end; $$;
+revoke all on function public.agent_task_list(text, integer, text) from public, anon, authenticated;
+grant execute on function public.agent_task_list(text, integer, text) to anon, authenticated;
+
+create or replace function public.agent_audit_list(
+  p_limit integer, p_secret text
+) returns setof public.agent_audit_entries language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if public.billing_secret_ok(p_secret) is not true then raise exception 'Not authorized'; end if;
+  return query
+    select * from public.agent_audit_entries
+    order by created_at desc
+    limit greatest(1, least(coalesce(p_limit, 50), 500));
+end; $$;
+revoke all on function public.agent_audit_list(integer, text) from public, anon, authenticated;
+grant execute on function public.agent_audit_list(integer, text) to anon, authenticated;
+
 commit;

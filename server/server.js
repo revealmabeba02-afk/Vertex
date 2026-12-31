@@ -7772,6 +7772,14 @@ app.listen(PORT, () => {
   // agent schedules or stop/start agents from the Command Agent Centre.
   if (!ISOLATED_TEST_MODE) {
     try {
+      // P1 persistence (opt-in): AGENT_PERSISTENCE=db hydrates agent memory/
+      // tasks/audit from Supabase RPCs and writes through on every change.
+      // Default off — memory-only behaviour is unchanged.
+      if (String(process.env.AGENT_PERSISTENCE || "").trim() === "db" && SUPABASE_READY && CREDIT_FULFILL_SECRET) {
+        require("./agentEngine")
+          .configurePersistence({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, secret: CREDIT_FULFILL_SECRET })
+          .catch((err) => console.error("Agent persistence hydration failed:", err.message));
+      }
       const agentConnector = require("./agentConnector");
       agentConnector.connectAllAgents();
       const agentScheduler = require("./agentScheduler");
