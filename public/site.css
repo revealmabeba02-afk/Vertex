@@ -212,6 +212,11 @@
   color: var(--text-faint);
 }
 
+/* Keep the hero note clear of the fixed WhatsApp button on small screens. */
+@media (max-width: 640px) {
+  .lhero__small { padding-right: 84px; }
+}
+
 /* ===========================================================
    Landing: sections
    =========================================================== */
