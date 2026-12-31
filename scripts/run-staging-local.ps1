@@ -55,7 +55,7 @@ Write-Host "Loaded staging keys (names only): $($loaded -join ', ')"
 # absent/empty staging values are forced to a single space instead - dotenv
 # sees the variable as present, and the server trims it to "" and fails
 # closed (FXSynapse FATAL) rather than borrowing production credentials.
-foreach ($k in @("FXSYNAPSE_API_KEY", "GROQ_API_KEY", "SUPPORT_FULFILL_SECRET")) {
+foreach ($k in @("FXSYNAPSE_API_KEY", "GROQ_API_KEY", "SUPPORT_FULFILL_SECRET", "TWELVEDATA_API_KEY")) {
   $v = [Environment]::GetEnvironmentVariable($k, "Process")
   if ($null -eq $v -or $v.Trim() -eq "") { [Environment]::SetEnvironmentVariable($k, " ", "Process") }
 }

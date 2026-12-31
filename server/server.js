@@ -935,14 +935,17 @@ if (!SUPABASE_READY) {
   );
 }
 
-if (!FXSYNAPSE_API_KEY) {
+if (!FXSYNAPSE_API_KEY && !process.env.TWELVEDATA_API_KEY) {
   console.error(
-    "\n[FATAL] FXSYNAPSE_API_KEY is not set.\n" +
-    "Copy server/.env.example to server/.env and add your key, or set it in\n" +
-    "your host's environment variables. Get one from the API Access section\n" +
-    "of https://fxsynapseai.com/dashboard.\n"
+    "\n[FATAL] No market-data key is set (FXSYNAPSE_API_KEY or TWELVEDATA_API_KEY).\n" +
+    "Copy server/.env.example to server/.env and add a key, or set it in\n" +
+    "your host's environment variables. FXSynapse: API Access section of\n" +
+    "https://fxsynapseai.com/dashboard. TwelveData (free tier): twelvedata.com.\n"
   );
   process.exit(1);
+}
+if (!FXSYNAPSE_API_KEY) {
+  console.warn("[WARN] FXSYNAPSE_API_KEY not set - running on TwelveData fallback candles only (no SMC plan enrichment).");
 }
 
 const app = express();
@@ -6200,10 +6203,24 @@ function brokerSymbolFromGuess(guess) {
 
 async function attachLiveChartCandles(analysis, timeframe) {
   if (ISOLATED_TEST_MODE) return;
-  if (!FXSYNAPSE_API_KEY || FXSYNAPSE_API_KEY === "isolation-disabled") return;
   const symbol = brokerSymbolFromGuess(analysis?.pair_guess);
   const tf = String(timeframe || "").trim().toUpperCase();
   if (!symbol || !isValidTimeframe(tf)) return;
+  if (!FXSYNAPSE_API_KEY || FXSYNAPSE_API_KEY === "isolation-disabled") {
+    // Zero-budget path: free TwelveData candles so the result chart still
+    // shows real candles when FXSynapse credits/key are unavailable.
+    try {
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, tf);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) {
+        analysis.candles = fbCandles;
+        analysis.chart_source = "twelvedata-fallback";
+      }
+    } catch (err) {
+      console.error("Live chart (TwelveData fallback) skipped:", err.message);
+    }
+    return;
+  }
   try {
     const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
       method: "POST",
@@ -6218,6 +6235,12 @@ async function attachLiveChartCandles(analysis, timeframe) {
     });
     if (!fxRes.ok) {
       console.error(`Live chart for image scan skipped: feed HTTP ${fxRes.status} for ${symbol} ${tf}`);
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, tf).catch(() => null);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) {
+        analysis.candles = fbCandles;
+        analysis.chart_source = "twelvedata-fallback";
+      }
       return;
     }
     const fxData = await fxRes.json().catch(() => null);
