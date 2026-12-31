@@ -428,11 +428,46 @@ function getEngineStatus() {
   };
 }
 
+// Memory consolidation (Elite upgrade): dedupe repeated entries keeping the
+// newest, per agent and in shared memory. Returns removal counts so callers
+// (Operator's daily plan) can report honestly instead of claiming cleanup.
+function consolidateMemories() {
+  let agentRemoved = 0;
+  for (const id of Object.keys(AGENT_MEMORY)) {
+    const seen = new Set();
+    const kept = [];
+    const arr = AGENT_MEMORY[id];
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+      const key = String(arr[i].content || "");
+      if (seen.has(key)) { agentRemoved += 1; continue; }
+      seen.add(key);
+      kept.unshift(arr[i]);
+    }
+    AGENT_MEMORY[id] = kept;
+  }
+  let sharedRemoved = 0;
+  {
+    const seen = new Set();
+    const kept = [];
+    for (let i = SHARED_MEMORY.length - 1; i >= 0; i -= 1) {
+      const key = `${SHARED_MEMORY[i].source || ""}|${SHARED_MEMORY[i].content || ""}`;
+      if (seen.has(key)) { sharedRemoved += 1; continue; }
+      seen.add(key);
+      kept.unshift(SHARED_MEMORY[i]);
+    }
+    SHARED_MEMORY.length = 0;
+    SHARED_MEMORY.push(...kept);
+  }
+  persistState();
+  return { agentRemoved, sharedRemoved };
+}
+
 module.exports = {
   // Shared memory
   addSharedMemory,
   searchSharedMemory,
   getSharedMemory,
+  consolidateMemories,
   // Agent memory
   getAgentMemory,
   addAgentMemory,

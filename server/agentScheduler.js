@@ -315,6 +315,73 @@ async function runWatchmanCheck() {
   });
 }
 
+// --- Operator daily planner (Elite upgrade) ---------------------------------
+// 001 Operator reviews the day's evidence (recent job failures, paused
+// schedules, perf metrics), consolidates duplicate memories, delegates the
+// useful follow-ups to the right agents, and records a daily report in its
+// own memory. Delegations go through engine.delegateTask (001 has "read"),
+// so every handoff is audited with a task id. The planner NEVER creates a
+// second copy of a task that is already open, and it only proposes work —
+// sensitive actions still need owner approval elsewhere.
+let _lastPlanDate = null;
+function planDailyWork() {
+  const today = new Date().toISOString().slice(0, 10);
+  const status = getSchedulerStatus();
+  const created = [];
+  const queue = typeof engine.getTaskQueue === "function" ? engine.getTaskQueue() : [];
+  const hasOpen = (needle) => queue.some((t) =>
+    String(t.title || "").toLowerCase().includes(needle) &&
+    ["assigned", "in_progress", "pending"].includes(String(t.status || "assigned").toLowerCase()));
+
+  // 1. Repeated failures -> Warden investigates (provider/permission lens).
+  const failedAgents = [...new Set((status.failures || []).map((f) => f.agent))].filter((a) => a && a !== "003" && a !== "system");
+  if (failedAgents.length && !hasOpen("investigate repeated failures")) {
+    const r = engine.delegateTask("001", "003", {
+      title: `Investigate repeated failures: ${failedAgents.join(", ")}`,
+      description: `Scheduler recorded failures for ${failedAgents.join(", ")}. Check provider status and permissions; report cause without changing production.`,
+      priority: "high"
+    });
+    if (r && !r.error) created.push(r.task);
+  }
+
+  // 2. Growth: Intel reviews the funnel drop-off (one open task at a time).
+  if (!hasOpen("growth funnel")) {
+    const r = engine.delegateTask("001", "002", {
+      title: "Review growth funnel drop-off and propose one improvement",
+      description: "Use /api/admin/growth/funnel evidence: identify the weakest stage and propose one concrete, measurable improvement for owner approval.",
+      priority: "normal"
+    });
+    if (r && !r.error) created.push(r.task);
+  }
+
+  // 3. Self-evaluation inputs: perf snapshot + memory consolidation.
+  const perf = typeof engine.getPerfMetrics === "function" ? engine.getPerfMetrics() : {};
+  const consolidated = typeof engine.consolidateMemories === "function"
+    ? engine.consolidateMemories()
+    : { agentRemoved: 0, sharedRemoved: 0 };
+  const duplicatesRemoved = (consolidated.agentRemoved || 0) + (consolidated.sharedRemoved || 0);
+
+  // 4. Daily report into Operator memory (visible in Command workforce).
+  const report = {
+    date: today,
+    failedAgents,
+    tasksCreated: created.length,
+    createdTaskIds: created.map((t) => t && t.id).filter(Boolean),
+    duplicatesRemoved,
+    perfAgentsMeasured: Object.keys(perf || {}).length,
+    paused: status.paused,
+    running: status.running,
+    pausePersisted: status.pausePersisted
+  };
+  engine.addAgentMemory("001", {
+    content: `Daily plan ${today}: failed=[${failedAgents.join(",") || "none"}] tasksCreated=${created.length} duplicatesRemoved=${duplicatesRemoved} perfAgents=${report.perfAgentsMeasured} paused=[${status.paused.join(",") || "none"}]`,
+    source: "operator-plan"
+  });
+  logAgentEvent("001", true, `Daily plan: ${created.length} task(s) delegated, ${duplicatesRemoved} duplicate memories removed, failed=[${failedAgents.join(",") || "none"}]`, null);
+  _lastPlanDate = today;
+  return { ok: true, date: today, report, created };
+}
+
 // Start all schedulers
 function startSchedulers() {
   if (_schedulerRunning) return { ok: true, running: true };
@@ -343,6 +410,16 @@ function startSchedulers() {
   // 004 Watchman: every 30 min during market hours
   SCHEDULERS["004"] = setInterval(() => tick("004", runWatchmanCheck), 30 * 60 * 1000);
   SCHEDULERS["004"].unref();
+
+  // Operator planning pass shortly after boot (once per process), then daily.
+  const planTimer = setTimeout(() => {
+    try { planDailyWork(); } catch (err) { console.error("[AgentScheduler] Daily plan failed:", err.message); }
+  }, 10000);
+  planTimer.unref();
+  SCHEDULERS["__plan"] = setInterval(() => {
+    try { planDailyWork(); } catch (err) { console.error("[AgentScheduler] Daily plan failed:", err.message); }
+  }, 24 * 60 * 60 * 1000);
+  SCHEDULERS["__plan"].unref();
 
   console.log("[AgentScheduler] Started: 001 (hourly), 002 (daily), 004 (30min)");
   // Recovery record for Operator/owner: say exactly what survived. With the
@@ -491,6 +568,7 @@ module.exports = {
   resumeAgent,
   runAgentManually,
   getSchedulerStatus,
+  planDailyWork,
   runScheduledWithRetry,
   runOperatorHealthCheck,
   runIntelBrief,
