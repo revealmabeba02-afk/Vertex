@@ -2440,27 +2440,41 @@ app.post("/api/admin/image-self-test", requireAdminPin, upload.single("chart"), 
 const { createWatcher } = require("./watch");
 
 async function fetchChartForWatcher(symbol, timeframe) {
-  if (!FXSYNAPSE_API_KEY) throw new Error("Market data is not configured on this server.");
-  const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ symbol, timeframe, top_down: true }),
-    signal: AbortSignal.timeout(55000)
-  });
-  const rawBody = await fxRes.text();
-  let data;
-  try {
-    data = JSON.parse(rawBody);
-  } catch {
-    throw new Error(`Unreadable market data for ${symbol}.`);
+  let fxError = null;
+  if (FXSYNAPSE_API_KEY) {
+    try {
+      const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ symbol, timeframe, top_down: true }),
+        signal: AbortSignal.timeout(55000)
+      });
+      const rawBody = await fxRes.text();
+      let data;
+      try {
+        data = JSON.parse(rawBody);
+      } catch {
+        throw new Error(`Unreadable market data for ${symbol}.`);
+      }
+      if (!fxRes.ok) {
+        throw new Error(data?.detail || data?.error || `Market data unavailable for ${symbol} (${fxRes.status}).`);
+      }
+      return data;
+    } catch (err) {
+      fxError = err;
+      console.error(`FXSynapse chart failed for ${symbol} (${err.message}); trying own SMC engine on TwelveData candles.`);
+    }
   }
-  if (!fxRes.ok) {
-    throw new Error(data?.detail || data?.error || `Market data unavailable for ${symbol} (${fxRes.status}).`);
+  // Zero-budget independence: own SMC engine over free TwelveData candles,
+  // shaped exactly like the FXSynapse response the mapper already handles.
+  const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe).catch(() => null);
+  if (fb && Array.isArray(fb.bars) && fb.bars.length >= 10) {
+    return require("./smcEngine").analyzeCandles(fb.bars);
   }
-  return data;
+  throw fxError || new Error("Market data is not configured on this server.");
 }
 
 // --- Live chart candles -----------------------------------------------------
@@ -2470,6 +2484,63 @@ async function fetchChartForWatcher(symbol, timeframe) {
 // the key never leaves the server.
 const candleFetchTimes = new Map();
 const CANDLE_MIN_INTERVAL_MS = 20000;
+
+// Public landing-chart feed: heavily cached + IP-rate-limited so anonymous
+// landing visitors can watch real candles without burning provider quota
+// per hit. Only whitelisted symbols; FXSynapse first, TwelveData fallback.
+// Failures are honest 502s — the widget then shows its static fallback art.
+const PUBLIC_CANDLE_CACHE = new Map();
+const PUBLIC_CANDLE_TTL_MS = 60000;
+const publicCandleHits = new Map();
+app.get("/api/market/public-candles", async (req, res) => {
+  const symbol = brokerSymbolFromGuess(String(req.query.pair || "XAUUSD"));
+  const timeframe = String(req.query.timeframe || "H1").trim().toUpperCase();
+  if (!["XAUUSD", "EURUSD", "GBPUSD", "US30"].includes(symbol) || !isValidTimeframe(timeframe)) {
+    return res.status(400).json({ error: "Unknown market." });
+  }
+  const ip = String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim() || "unknown";
+  const now = Date.now();
+  const hits = (publicCandleHits.get(ip) || []).filter((t) => now - t < 60000);
+  if (hits.length >= 6) return res.status(429).json({ error: "Too many requests. Give it a minute." });
+  hits.push(now);
+  publicCandleHits.set(ip, hits);
+  const cacheKey = `${symbol}|${timeframe}`;
+  const cached = PUBLIC_CANDLE_CACHE.get(cacheKey);
+  if (cached && now - cached.at < PUBLIC_CANDLE_TTL_MS) {
+    return res.json({ ...cached.body, cached: true });
+  }
+  try {
+    let candles = [];
+    let source = null;
+    let digits = null;
+    if (FXSYNAPSE_API_KEY) {
+      const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${FXSYNAPSE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, timeframe, top_down: false }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const data = await fxRes.json().catch(() => null);
+      if (fxRes.ok && data) {
+        candles = extractCandles(data);
+        digits = typeof data.digits === "number" ? data.digits : null;
+        if (candles.length >= 2) source = "fxsynapse";
+      }
+    }
+    if (!source) {
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe).catch(() => null);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) { candles = fbCandles; source = "twelvedata-fallback"; }
+    }
+    if (!source) return res.status(502).json({ error: "Live chart feed unavailable right now." });
+    const body = { symbol, timeframe, candles: candles.slice(-120), digits, source, at: new Date().toISOString() };
+    PUBLIC_CANDLE_CACHE.set(cacheKey, { at: now, body });
+    res.json(body);
+  } catch (err) {
+    console.error("Public candles error:", err.message);
+    res.status(502).json({ error: "Could not reach the live feed." });
+  }
+});
 
 app.get("/api/market/candles", requireUser, async (req, res) => {
   if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {

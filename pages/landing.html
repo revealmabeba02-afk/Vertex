@@ -144,7 +144,15 @@
       <p class="lhero__small">2 free scans daily &middot; no card required</p>
     </div>
     <div class="lhero__visual" aria-hidden="true">
-      <img src="/img/vertex-hero-read.png" alt="" width="1000" height="1000" loading="eager" />
+      <div class="live-chart" id="live-chart">
+        <div class="live-chart__head">
+          <span class="live-chart__pair">XAUUSD · H1</span>
+          <span class="live-chart__price" id="live-chart-price">Live chart</span>
+          <span class="live-chart__src" id="live-chart-src">loading feed…</span>
+        </div>
+        <canvas class="live-chart__canvas" id="live-chart-canvas" width="600" height="360"></canvas>
+        <img class="live-chart__fallback" src="/img/vertex-hero-read.png" alt="" width="1000" height="1000" loading="eager" />
+      </div>
     </div>
   </section>
 
@@ -360,6 +368,57 @@
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     });
   }
+</script>
+<script>
+  // Live hero chart: real candles from the cached public feed. Any failure
+  // leaves the static hero art visible — the widget never fakes a chart.
+  (function () {
+    var canvas = document.getElementById("live-chart-canvas");
+    var priceEl = document.getElementById("live-chart-price");
+    var srcEl = document.getElementById("live-chart-src");
+    var wrap = document.getElementById("live-chart");
+    if (!canvas || !wrap) return;
+    function draw(candles) {
+      var w = canvas.width, h = canvas.height;
+      var ctx = canvas.getContext("2d");
+      var data = candles.slice(-60);
+      var hi = -Infinity, lo = Infinity;
+      data.forEach(function (c) { hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); });
+      if (!isFinite(hi) || hi === lo) return false;
+      var pad = (hi - lo) * 0.08; hi += pad; lo -= pad;
+      var y = function (v) { return h - ((v - lo) / (hi - lo)) * h; };
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(232,213,183,0.10)"; ctx.lineWidth = 1;
+      for (var i = 1; i < 5; i++) { var gy = (h / 5) * i; ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+      var slot = w / data.length;
+      data.forEach(function (c, i) {
+        var x = i * slot + slot * 0.22, bw = Math.max(2, slot * 0.56);
+        var up = c.close >= c.open;
+        ctx.strokeStyle = up ? "#2ebd85" : "#f6465d";
+        ctx.fillStyle = up ? "#2ebd85" : "#f6465d";
+        ctx.beginPath(); ctx.moveTo(x + bw / 2, y(c.high)); ctx.lineTo(x + bw / 2, y(c.low)); ctx.stroke();
+        var top = y(Math.max(c.open, c.close));
+        ctx.fillRect(x, top, bw, Math.max(2, Math.abs(y(c.open) - y(c.close))));
+      });
+      return true;
+    }
+    function load() {
+      fetch("/api/market/public-candles?pair=XAUUSD&timeframe=H1")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !Array.isArray(d.candles) || d.candles.length < 2) { if (srcEl) srcEl.textContent = "feed unavailable"; return; }
+          if (draw(d.candles)) {
+            wrap.classList.add("is-live");
+            var last = d.candles[d.candles.length - 1];
+            if (priceEl && last && isFinite(last.close)) priceEl.textContent = Number(last.close).toFixed(d.digits || 2);
+            if (srcEl) srcEl.textContent = "live · " + (d.source || "feed");
+          }
+        })
+        .catch(function () { if (srcEl) srcEl.textContent = "feed unavailable"; /* static fallback art stays visible */ });
+    }
+    load();
+    setInterval(load, 60000);
+  })();
 </script>
 
 </body>

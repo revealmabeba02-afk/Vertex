@@ -872,13 +872,52 @@ async function callGroqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
   return text;
 }
 
+// Ollama local vision (zero-budget last resort / offline dev): runs a locally
+// pulled vision model (e.g. llava:7b) over loopback only. Enabled only when
+// OLLAMA_VISION_MODEL is set AND the model responds; never sends the image
+// anywhere external. Quality is below the cloud providers — it races them
+// via Promise.any, so it only wins when nothing else answers.
+const OLLAMA_VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || "").trim();
+const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+async function callOllamaVision({ buffer, mimeType, timeframe, timeoutMs = 180000, newsContext }) {
+  const prompt = `${buildSystemPrompt()}\n\n${buildUserPrompt(promptTimeframe(timeframe), newsContext)}`;
+  let response;
+  try {
+    response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: OLLAMA_VISION_MODEL,
+        stream: false,
+        options: { temperature: 0.2, num_predict: 1500 },
+        messages: [{ role: "user", content: prompt, images: [buffer.toString("base64")] }]
+      }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+  } catch (err) {
+    const e = new Error("Local Ollama vision took too long or could not be reached. Please try again.");
+    e.status = 502;
+    e.cause = err;
+    throw e;
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    console.error("Image analysis error (ollama):", response.status, data || "");
+    throw visionError("ollama", response.status, data || { message: "Ollama vision failed" });
+  }
+  const text = data && data.message && typeof data.message.content === "string" ? data.message.content : "";
+  if (!text.trim()) throw new Error("Ollama vision returned an empty read.");
+  parseJsonObject(text);
+  return text;
+}
+
 async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKey, newsContext }) {
   const anthropicKey = String(apiKey || "").trim();
   const googleKey = String(geminiKey || "").trim();
   const goKey = String(OPENCODE_GO_API_KEY || "").trim();
   const groqKey = String(GROQ_API_KEY || "").trim();
 
-  if (!goKey && !googleKey && !anthropicKey && !groqKey && !q4.readyCount()) {
+  if (!goKey && !googleKey && !anthropicKey && !groqKey && !OLLAMA_VISION_MODEL && !q4.readyCount()) {
     const err = new Error("Image analysis is not configured on this server.");
     err.status = 503;
     throw err;
@@ -954,6 +993,17 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         timeoutMs: 30000,
         newsContext
       }).then((value) => ({ provider: "Groq", value }))
+    );
+  }
+  if (!groqOnly && OLLAMA_VISION_MODEL) {
+    attempts.push(
+      callOllamaVision({
+        buffer: shrunk.buffer,
+        mimeType: shrunk.mimeType,
+        timeframe,
+        timeoutMs: 180000,
+        newsContext
+      }).then((value) => ({ provider: "Ollama local", value }))
     );
   }
 
