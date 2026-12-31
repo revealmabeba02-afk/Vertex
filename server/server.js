@@ -2440,27 +2440,41 @@ app.post("/api/admin/image-self-test", requireAdminPin, upload.single("chart"), 
 const { createWatcher } = require("./watch");
 
 async function fetchChartForWatcher(symbol, timeframe) {
-  if (!FXSYNAPSE_API_KEY) throw new Error("Market data is not configured on this server.");
-  const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ symbol, timeframe, top_down: true }),
-    signal: AbortSignal.timeout(55000)
-  });
-  const rawBody = await fxRes.text();
-  let data;
-  try {
-    data = JSON.parse(rawBody);
-  } catch {
-    throw new Error(`Unreadable market data for ${symbol}.`);
+  let fxError = null;
+  if (FXSYNAPSE_API_KEY) {
+    try {
+      const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${FXSYNAPSE_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ symbol, timeframe, top_down: true }),
+        signal: AbortSignal.timeout(55000)
+      });
+      const rawBody = await fxRes.text();
+      let data;
+      try {
+        data = JSON.parse(rawBody);
+      } catch {
+        throw new Error(`Unreadable market data for ${symbol}.`);
+      }
+      if (!fxRes.ok) {
+        throw new Error(data?.detail || data?.error || `Market data unavailable for ${symbol} (${fxRes.status}).`);
+      }
+      return data;
+    } catch (err) {
+      fxError = err;
+      console.error(`FXSynapse chart failed for ${symbol} (${err.message}); trying own SMC engine on TwelveData candles.`);
+    }
   }
-  if (!fxRes.ok) {
-    throw new Error(data?.detail || data?.error || `Market data unavailable for ${symbol} (${fxRes.status}).`);
+  // Zero-budget independence: own SMC engine over free TwelveData candles,
+  // shaped exactly like the FXSynapse response the mapper already handles.
+  const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe).catch(() => null);
+  if (fb && Array.isArray(fb.bars) && fb.bars.length >= 10) {
+    return require("./smcEngine").analyzeCandles(fb.bars);
   }
-  return data;
+  throw fxError || new Error("Market data is not configured on this server.");
 }
 
 // --- Live chart candles -----------------------------------------------------
