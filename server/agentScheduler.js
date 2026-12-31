@@ -73,6 +73,15 @@ function recordFailure(agentId, message, attempts, ms) {
   LAST_ERROR[agentId] = rec;
   FAILURES.unshift(rec);
   if (FAILURES.length > 50) FAILURES.length = 50;
+  // Learning: a retry-exhausted failure becomes a durable lesson in the
+  // agent's memory (consolidation dedupes repeats, keeping the newest).
+  try {
+    engine.addAgentMemory(agentId, {
+      content: `LESSON after ${attempts} attempt(s): ${rec.error}`,
+      source: "learning",
+      verified: false
+    });
+  } catch { /* memory is best-effort; the failure record above still stands */ }
   return rec;
 }
 
@@ -149,17 +158,23 @@ async function runAgentTask(agentId, taskName, taskFn) {
     if (result && result.partial === true) {
       const reason = String(result.partialReason || "partial completion").slice(0, 300);
       LAST_ERROR[agentId] = { message: reason, at: new Date().toISOString() };
+      engine.updatePerfMetrics(agentId, false);
+      engine.recordTaskDuration(agentId, ms);
       logAgentEvent(agentId, false, `${taskName} PARTIAL: ${reason}`, ms);
       engine.addAgentMemory(agentId, { content: `Task partially completed: ${taskName} — ${reason}`, source: "scheduler", verified: false });
       return { ok: false, partial: true, error: reason, result, ms };
     }
     LAST_SUCCESS[agentId] = new Date().toISOString();
     delete LAST_ERROR[agentId];
+    engine.updatePerfMetrics(agentId, true);
+    engine.recordTaskDuration(agentId, ms);
     logAgentEvent(agentId, true, `${taskName}: ${JSON.stringify(result).slice(0, 200)}`, ms);
     engine.addAgentMemory(agentId, { content: `${taskName} completed: ${JSON.stringify(result).slice(0, 500)}`, source: "scheduler" });
     return { ok: true, result, ms };
   } catch (err) {
     const ms = Date.now() - started;
+    engine.updatePerfMetrics(agentId, false);
+    engine.recordTaskDuration(agentId, ms);
     logAgentEvent(agentId, false, `${taskName} failed: ${err.message}`, ms);
     engine.addAgentMemory(agentId, { content: `Task failed: ${taskName} — ${err.message}`, source: "scheduler", verified: false });
     return { ok: false, error: err.message, ms };
@@ -395,8 +410,22 @@ function planDailyWork() {
     if (r && !r.error) created.push(r.task);
   }
 
-  // 3. Self-evaluation inputs: perf snapshot + memory consolidation.
+  // 3. Self-evaluation: weakest measured agent (enough samples) gets a
+  // focused review task — learning from track record, not guessing.
   const perf = typeof engine.getPerfMetrics === "function" ? engine.getPerfMetrics() : {};
+  let weakest = null;
+  for (const [id, m] of Object.entries(perf || {})) {
+    if (!m || !(m.tasks >= 3)) continue;
+    if (!weakest || m.successRate < weakest.successRate) weakest = { agent: id, successRate: m.successRate, tasks: m.tasks };
+  }
+  if (weakest && weakest.successRate < 50 && !hasOpen(`review low success rate: ${weakest.agent}`)) {
+    const r = engine.delegateTask("001", weakest.agent === "001" ? "003" : weakest.agent, {
+      title: `Review low success rate: ${weakest.agent} (${weakest.successRate}% of ${weakest.tasks})`,
+      description: `Measured success rate for ${weakest.agent} is ${weakest.successRate}% over ${weakest.tasks} recorded runs. Review recent LESSON memories and failures; report the likely cause and one fix. No production changes.`,
+      priority: "high"
+    });
+    if (r && !r.error) created.push(r.task);
+  }
   const consolidated = typeof engine.consolidateMemories === "function"
     ? engine.consolidateMemories()
     : { agentRemoved: 0, sharedRemoved: 0 };
@@ -410,12 +439,13 @@ function planDailyWork() {
     createdTaskIds: created.map((t) => t && t.id).filter(Boolean),
     duplicatesRemoved,
     perfAgentsMeasured: Object.keys(perf || {}).length,
+    weakestAgent: weakest,
     paused: status.paused,
     running: status.running,
     pausePersisted: status.pausePersisted
   };
   engine.addAgentMemory("001", {
-    content: `Daily plan ${today}: failed=[${failedAgents.join(",") || "none"}] tasksCreated=${created.length} duplicatesRemoved=${duplicatesRemoved} perfAgents=${report.perfAgentsMeasured} paused=[${status.paused.join(",") || "none"}]`,
+    content: `Daily plan ${today}: failed=[${failedAgents.join(",") || "none"}] tasksCreated=${created.length} duplicatesRemoved=${duplicatesRemoved} perfAgents=${report.perfAgentsMeasured} weakest=${weakest ? `${weakest.agent}@${weakest.successRate}%` : "none"} paused=[${status.paused.join(",") || "none"}]`,
     source: "operator-plan"
   });
   logAgentEvent("001", true, `Daily plan: ${created.length} task(s) delegated, ${duplicatesRemoved} duplicate memories removed, failed=[${failedAgents.join(",") || "none"}]`, null);
@@ -553,11 +583,15 @@ async function runSubAgent(agentId, taskName, taskFn) {
     const ms = Date.now() - started;
     LAST_SUCCESS[agentId] = new Date().toISOString();
     delete LAST_ERROR[agentId];
+    engine.updatePerfMetrics(agentId, true);
+    engine.recordTaskDuration(agentId, ms);
     logAgentEvent(agentId, true, `${taskName}: OK`, ms);
     engine.addAgentMemory(agentId, { content: `${taskName} completed`, source: "manual" });
     return { ok: true, result, ms };
   } catch (err) {
     const ms = Date.now() - started;
+    engine.updatePerfMetrics(agentId, false);
+    engine.recordTaskDuration(agentId, ms);
     logAgentEvent(agentId, false, `${taskName} failed: ${err.message}`, ms);
     return { ok: false, error: err.message, ms };
   } finally {
