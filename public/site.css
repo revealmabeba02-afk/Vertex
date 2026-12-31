@@ -212,6 +212,17 @@
   color: var(--text-faint);
 }
 
+/* Live hero chart: canvas draws over the static art once real candles load. */
+.live-chart { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: #0b0e14; box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9); }
+.live-chart__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 16px; font-family: var(--font-mono); font-size: 12px; }
+.live-chart__pair { color: var(--text); font-weight: 600; letter-spacing: 0.04em; }
+.live-chart__price { color: var(--accent); font-weight: 600; }
+.live-chart__src { color: var(--text-faint); }
+.live-chart__canvas { display: none; width: 100%; height: auto; aspect-ratio: 5 / 3; }
+.live-chart.is-live .live-chart__canvas { display: block; }
+.live-chart.is-live .live-chart__fallback { display: none; }
+.live-chart__fallback { display: block; width: 100%; height: auto; }
+
 /* Keep the hero note clear of the fixed WhatsApp button on small screens. */
 @media (max-width: 640px) {
   .lhero__small { padding-right: 84px; }
