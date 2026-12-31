@@ -309,6 +309,32 @@ function startMock(port) {
         note: "Live snapshot"
       });
       if (req.url === "/api/admin/briefing") return json(200, { text: "All systems nominal. 13 users.", source: "fallback" });
+      if (req.url === "/api/admin/growth/funnel") return json(200, {
+        ok: true, warnings: {},
+        funnel: {
+          at: "2026-12-27T08:00:00Z",
+          clicks: { total: 320, last24h: 60, byPlatform: { tiktok: { total: 200, last24h: 50 }, instagram: { total: 100, last24h: 10 }, direct: { total: 20, last24h: 0 } } },
+          platforms: [
+            { platform: "tiktok", total: 200, last24h: 50 },
+            { platform: "instagram", total: 100, last24h: 10 },
+            { platform: "youtube", total: null, last24h: null },
+            { platform: "facebook", total: null, last24h: null },
+            { platform: "direct", total: 20, last24h: 0 }
+          ],
+          registrations: { total: 40, newToday: 1, new7d: 2 },
+          scans: { windowScans: 4, activeUsers: 3, firstTimeUsers: 2, returningUsers: 1 },
+          purchases: { payingUsers: 2, orders: 3, paidScans: 160, revenueUsd: 24.98 },
+          payments: { pending: 2, pendingUsd: 13.98, failed: 1 },
+          stages: [],
+          conversions: [
+            { from: "clicks", to: "registrations", fromLabel: "Link clicks", toLabel: "Registrations", pct: 12.5 },
+            { from: "registrations", to: "firstScans", fromLabel: "Registrations", toLabel: "First scans (window)", pct: 5 },
+            { from: "firstScans", to: "payingUsers", fromLabel: "First scans (window)", toLabel: "Paying users", pct: 100 }
+          ],
+          biggestDrop: { from: "registrations", to: "firstScans", fromLabel: "Registrations", toLabel: "First scans (window)", pct: 5 },
+          unavailable: [], warnings: {}, notes: []
+        }
+      });
       if (req.url === "/api/growth/feed") return json(200, {
         ok: true, ready: true, runsToday: 1, maxRunsPerDay: 4, lastError: null,
         briefs: [{ id: 1, at: "2026-12-27T06:00:00Z", kind: "research", label: "Research brief", text: "London session range", sources: [{ title: "Example source", url: "https://example.test" }], searchQueries: ["x"], ungrounded: false }]
@@ -771,9 +797,12 @@ function startMock(port) {
     await waitEval(`((document.getElementById("growth-feed")||{}).innerText || "").indexOf("Research brief") >= 0`);
     const growth = await evaluate(`(function(){
       var t = function(id){ return (document.getElementById(id)||{}).innerText || ""; };
-      return { brief: t("brief"), feed: t("growth-feed"), watcher: t("watcher-feed") };
+      return { brief: t("brief"), feed: t("growth-feed"), watcher: t("watcher-feed"), funnel: t("funnel") };
     })()`);
     check("growth briefing shows real text + source label", growth.brief.includes("All systems nominal. 13 users.") && growth.brief.includes("fallback"), growth.brief);
+    check("growth funnel renders stages, conversions, platforms and biggest drop", growth.funnel.includes("Link clicks") && growth.funnel.includes("320") && growth.funnel.includes("Registrations") && growth.funnel.includes("40") && growth.funnel.includes("First scans") && growth.funnel.includes("Paying users") && growth.funnel.includes("12.5%") && growth.funnel.includes("Biggest drop-off") && growth.funnel.includes("tiktok") && growth.funnel.includes("200"), growth.funnel.slice(0, 400));
+    const growthShot = await shot("command-growth.png");
+    check("growth screenshot saved", growthShot > 5000, growthShot + " bytes");
     check("growth feed is structured (label, text, sources, run counters)", growth.feed.includes("Research brief") && growth.feed.includes("London session range") && growth.feed.includes("Runs today: 1 / 4") && growth.feed.includes("Example source"), growth.feed);
     check("growth watcher status + alerts render real fields", growth.watcher.includes("enabled") && growth.watcher.includes("closed") && growth.watcher.includes("1 symbols") && growth.watcher.includes("EURUSD") && growth.watcher.includes("Bias flipped bullish") && growth.watcher.includes("high"), growth.watcher);
 

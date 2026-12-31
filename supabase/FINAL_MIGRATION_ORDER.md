@@ -32,15 +32,23 @@ Fresh install:
 1. `credits_setup.sql` (credit tables and the `agent_config` table)
 2. `agent_money.sql` (seeds `agent_config.money_secret`/admin email; preserves
    an existing secret on rerun)
-3. `user_bans.sql`
+3. `admin_setup.sql` **before** `user_bans.sql` — CORRECTION (verified live on
+   staging 2026-12-31): `user_bans.sql` replaces `admin_list_users()` with a
+   wider return shape (adds `banned`), and Postgres forbids changing a
+   function's return type with CREATE OR REPLACE (42P13). Correct sequence:
+   run `admin_setup.sql` first, then `drop function if exists
+   public.admin_list_users();`, then `user_bans.sql`. (On an existing install
+   where `admin_list_users()` already returns the banned shape, skip the drop.)
 4. `low_credit_alert.sql`
 5. `free_scans.sql` (depends on `user_bans` and `low_alert_sent`)
 6. `feedback_setup.sql`
 7. `q2_autopilot.sql`
 8. `q3_insight.sql` (Q3 remains off)
 9. `support_setup.sql`
-10. `admin_audit_log.sql`
-11. `admin_setup.sql`
+10. `admin_audit_log.sql` (also satisfies `admin_adjust_credits`' audit insert)
+11. `scan_history.sql` — REQUIRED before `admin_recent_scans.sql` and
+    `admin_scan_analytics.sql` below (both query `scan_history`). This file
+    was missing from the original list; added after the staging audit.
 12. `admin_buyers.sql`, `admin_month_comparison.sql`, `admin_recent_scans.sql`,
     `admin_scan_analytics.sql`, `broker_accounts.sql`, `content_posts.sql`,
     `link_clicks.sql`, `purchase_day_pattern.sql`, `scan_failures.sql`

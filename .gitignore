@@ -12,3 +12,9 @@ annotated-preview.png
 
 # Staging secret (local only, never commit)
 server/.staging-secret
+
+# Local agent state (dev opt-in persistence)
+server/.agent-scheduler.local.json
+server/.support-cases.local.json
+server/.agent-engine.local.json
+server/.agent-events.local.json

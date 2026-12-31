@@ -935,14 +935,17 @@ if (!SUPABASE_READY) {
   );
 }
 
-if (!FXSYNAPSE_API_KEY) {
+if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
   console.error(
-    "\n[FATAL] FXSYNAPSE_API_KEY is not set.\n" +
-    "Copy server/.env.example to server/.env and add your key, or set it in\n" +
-    "your host's environment variables. Get one from the API Access section\n" +
-    "of https://fxsynapseai.com/dashboard.\n"
+    "\n[FATAL] No market-data key is set (FXSYNAPSE_API_KEY or TWELVEDATA_API_KEY).\n" +
+    "Copy server/.env.example to server/.env and add a key, or set it in\n" +
+    "your host's environment variables. FXSynapse: API Access section of\n" +
+    "https://fxsynapseai.com/dashboard. TwelveData (free tier): twelvedata.com.\n"
   );
   process.exit(1);
+}
+if (!FXSYNAPSE_API_KEY) {
+  console.warn("[WARN] FXSYNAPSE_API_KEY not set - running on TwelveData fallback candles only (no SMC plan enrichment).");
 }
 
 const app = express();
@@ -2469,7 +2472,7 @@ const candleFetchTimes = new Map();
 const CANDLE_MIN_INTERVAL_MS = 20000;
 
 app.get("/api/market/candles", requireUser, async (req, res) => {
-  if (!FXSYNAPSE_API_KEY) {
+  if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
     return res.status(503).json({ error: "Market data is not configured on this server." });
   }
   const pair = String(req.query.pair || "").trim().slice(0, 40);
@@ -2502,6 +2505,13 @@ app.get("/api/market/candles", requireUser, async (req, res) => {
     });
     const data = await fxRes.json().catch(() => null);
     if (!fxRes.ok) {
+      // Zero-budget fallback: free TwelveData candles when FXSynapse is
+      // down/rate-limited. Labelled honestly in the response source.
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) {
+        return res.json({ symbol, timeframe, candles: fbCandles, digits: null, source: "twelvedata-fallback", at: new Date().toISOString() });
+      }
       return res.status(502).json({ error: (data && (data.detail || data.error)) || `Market data unavailable (${fxRes.status}).` });
     }
     const candles = extractCandles(data);
@@ -2518,6 +2528,11 @@ app.get("/api/market/candles", requireUser, async (req, res) => {
     });
   } catch (err) {
     console.error("Candles error:", err.message);
+    const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, timeframe).catch(() => null);
+    const fbCandles = fb ? extractCandles(fb) : [];
+    if (fbCandles.length >= 2) {
+      return res.json({ symbol, timeframe, candles: fbCandles, digits: null, source: "twelvedata-fallback", at: new Date().toISOString() });
+    }
     res.status(502).json({ error: "Could not reach the market feed." });
   }
 });
@@ -4546,6 +4561,54 @@ app.get("/api/admin/analytics", requireUser, async (req, res) => {
   }
 });
 
+// Growth funnel (Intel): clicks -> registrations -> first scans -> paying
+// users, from the same admin RPCs the stats endpoint uses. Read-only; every
+// source fails soft into warnings so a missing migration shows as
+// "unavailable", never as invented numbers. See server/growthFunnel.js.
+app.get("/api/admin/growth/funnel", requireUser, async (req, res) => {
+  if (!SUPABASE_READY) {
+    return res.status(503).json({ error: "Accounts are not set up on this server yet." });
+  }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return res.status(403).json({ error: "Not authorized." });
+  }
+  const warnings = {};
+  const soft = async (label, fn) => {
+    try {
+      return await fn();
+    } catch (err) {
+      warnings[label] = "unavailable";
+      console.error(`Growth funnel ${label} failed:`, err.message);
+      return null;
+    }
+  };
+  try {
+    const { computeFunnel } = require("./growthFunnel");
+    const [clicks, totalUsers, users, recentScans, paidSummary, pendingOrders] = await Promise.all([
+      soft("link clicks", () => supabaseRpc("admin_link_click_summary", {}, req.user.token)),
+      soft("user count", () => supabaseRpc("admin_user_count", {}, req.user.token)),
+      soft("users list", () => adminReadRpc("admin_list_users_secure", {}, req)),
+      soft("recent scans", () => adminReadRpc("admin_recent_scans_secure", { p_limit: 500 }, req)),
+      soft("paid summary", () => adminReadRpc("admin_paid_summary_secure", {}, req)),
+      soft("pending orders", () => adminReadRpc("admin_list_pending_orders_secure", {}, req))
+    ]);
+    const funnel = computeFunnel({
+      clicksByPlatform: Array.isArray(clicks) ? clicks : null,
+      totalUsers: typeof totalUsers === "number" ? totalUsers : null,
+      usersList: Array.isArray(users) ? users : null,
+      recentScans: Array.isArray(recentScans) ? recentScans : null,
+      paidSummary: Array.isArray(paidSummary) ? paidSummary : null,
+      pendingOrders: Array.isArray(pendingOrders) ? pendingOrders : null,
+      warnings,
+      now: new Date()
+    });
+    res.json({ ok: true, funnel, warnings });
+  } catch (err) {
+    console.error("Growth funnel error:", err.message);
+    res.status(502).json({ error: "Could not load the growth funnel.", warnings });
+  }
+});
+
 // Which day of the week credits actually get bought on — a read-only report
 // off existing paid orders, no scheduled job needed: it's just grouped by
 // weekday fresh every time the admin page asks.
@@ -5473,6 +5536,53 @@ app.get("/api/admin/support", requireUser, async (req, res) => {
   }
 });
 
+// Support cases (P3): categorised workflow over the messages above. Case
+// state/history live in memory only (persisted:false — see supportCases.js);
+// refund recommendations record guidance for the owner and NEVER move money.
+const supportCaseStore = require("./supportCases").createCaseStore(
+  process.env.AGENT_EVENTS_PERSIST === "local"
+    ? { persistFile: process.env.SUPPORT_CASES_PERSIST_FILE || require("path").join(__dirname, ".support-cases.local.json") }
+    : {}
+);
+function supportOwnerGate(req, res) {
+  if (!SUPABASE_READY) { res.status(503).json({ error: "Accounts are not set up on this server yet." }); return false; }
+  if ((req.user.email || "").toLowerCase() !== ADMIN_EMAIL) { res.status(403).json({ error: "Not authorized." }); return false; }
+  return true;
+}
+app.get("/api/admin/support/cases", requireUser, async (req, res) => {
+  if (!supportOwnerGate(req, res)) return;
+  try {
+    const messages = await adminReadRpc("admin_list_support_messages_secure", {}, req);
+    const { buildCases, STATES } = require("./supportCases");
+    res.json({
+      ok: true,
+      persisted: supportCaseStore.persisted,
+      note: supportCaseStore.persisted ? "Case states/history are persisted to a local file (dev opt-in). Production database persistence (P1) still pending approval." : "Case states/history are held in memory and reset on restart until database persistence (P1) is approved and applied.",
+      states: STATES,
+      cases: buildCases(Array.isArray(messages) ? messages : [], supportCaseStore)
+    });
+  } catch (err) {
+    console.error("Admin support cases error:", err.message);
+    res.status(502).json({ error: "Could not load support cases. Has supabase/support_setup.sql been run?", persisted: supportCaseStore.persisted });
+  }
+});
+app.post("/api/admin/support/cases/:id/state", requireUser, async (req, res) => {
+  if (!supportOwnerGate(req, res)) return;
+  const result = supportCaseStore.setState(String(req.params.id || ""), String(req.body?.state || ""), req.body?.note || "");
+  if (result.error) return res.status(400).json({ error: result.error, persisted: supportCaseStore.persisted });
+  logAdminAction(req.user.token, "support_case_state", `${req.params.id} -> ${result.state}`);
+  res.json({ ok: true, persisted: supportCaseStore.persisted, ...result });
+});
+app.post("/api/admin/support/cases/:id/refund-recommendation", requireUser, async (req, res) => {
+  if (!supportOwnerGate(req, res)) return;
+  const recommendation = String(req.body?.recommendation || "").trim();
+  if (!recommendation) return res.status(400).json({ error: "Recommendation text is required.", persisted: supportCaseStore.persisted });
+  const result = supportCaseStore.setRefundRecommendation(String(req.params.id || ""), recommendation);
+  if (result.error) return res.status(400).json({ error: result.error, persisted: supportCaseStore.persisted });
+  logAdminAction(req.user.token, "support_refund_recommendation", `${req.params.id}: ${recommendation.slice(0, 120)}`);
+  res.json({ ok: true, persisted: supportCaseStore.persisted, movesMoney: false, requiresOwnerApproval: true });
+});
+
 // Q2 legacy autopilot is retired. GET is status-only and never reads the
 // dropped RPC; there is no write path. Both routes require the admin's own
 // session, same as every other /api/admin/* endpoint.
@@ -6093,10 +6203,24 @@ function brokerSymbolFromGuess(guess) {
 
 async function attachLiveChartCandles(analysis, timeframe) {
   if (ISOLATED_TEST_MODE) return;
-  if (!FXSYNAPSE_API_KEY || FXSYNAPSE_API_KEY === "isolation-disabled") return;
   const symbol = brokerSymbolFromGuess(analysis?.pair_guess);
   const tf = String(timeframe || "").trim().toUpperCase();
   if (!symbol || !isValidTimeframe(tf)) return;
+  if (!FXSYNAPSE_API_KEY || FXSYNAPSE_API_KEY === "isolation-disabled") {
+    // Zero-budget path: free TwelveData candles so the result chart still
+    // shows real candles when FXSynapse credits/key are unavailable.
+    try {
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, tf);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) {
+        analysis.candles = fbCandles;
+        analysis.chart_source = "twelvedata-fallback";
+      }
+    } catch (err) {
+      console.error("Live chart (TwelveData fallback) skipped:", err.message);
+    }
+    return;
+  }
   try {
     const fxRes = await fetch(`${FXSYNAPSE_BASE_URL}${FXSYNAPSE_CHART_PATH}`, {
       method: "POST",
@@ -6111,6 +6235,12 @@ async function attachLiveChartCandles(analysis, timeframe) {
     });
     if (!fxRes.ok) {
       console.error(`Live chart for image scan skipped: feed HTTP ${fxRes.status} for ${symbol} ${tf}`);
+      const fb = await require("./twelveData").fetchTwelveDataCandles(symbol, tf).catch(() => null);
+      const fbCandles = fb ? extractCandles(fb) : [];
+      if (fbCandles.length >= 2) {
+        analysis.candles = fbCandles;
+        analysis.chart_source = "twelvedata-fallback";
+      }
       return;
     }
     const fxData = await fxRes.json().catch(() => null);

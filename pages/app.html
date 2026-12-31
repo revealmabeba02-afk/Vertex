@@ -41,7 +41,7 @@
      timer and the noscript rule make sure the page can never stay blank. -->
 <style>.auth-check body { visibility: hidden; }</style>
 <noscript><style>.auth-check body { visibility: visible; }</style></noscript>
-<script>setTimeout(function () { document.documentElement.classList.remove("auth-check"); }, 4000);</script>
+<script>setTimeout(function () { document.documentElement.classList.remove("auth-check"); }, 2000);</script>
 <!-- Flat corners on the scan-result screen only, to match the admin page's
      new look — the rest of the app (landing, login, etc.) is untouched. -->
 <style>
@@ -327,7 +327,7 @@
 
     <div id="state-loading" class="state state--loading" hidden>
       <div class="scan-hud">
-        <img id="scan-hud-bg" class="scan-hud__bg" alt="" aria-hidden="true" hidden  src="images/img2.png"/>
+        <img id="scan-hud-bg" class="scan-hud__bg" alt="" aria-hidden="true" hidden loading="lazy" decoding="async" src="images/img2.png"/>
         <svg class="scan-hud__green-bg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
             <radialGradient id="hud-bg" cx="50%" cy="30%" r="80%">
@@ -599,7 +599,7 @@
               role="button"
               tabindex="0"
               aria-label="Open the marked chart full screen"
-             src="images/img3.png"/>
+              loading="lazy" decoding="async" src="images/img3.png"/>
             <figcaption class="marked-figure__hint">Tap the chart to open it full screen</figcaption>
           </figure>
           <ul class="marked-legend" aria-label="What the colours on the chart mean">
@@ -1283,7 +1283,7 @@
     </div>
   </div>
   <div class="chart-lightbox__stage" id="chart-lightbox-stage">
-    <img id="chart-lightbox-img" alt="Your chart, marked up, enlarged"  src="images/img4.png"/>
+    <img id="chart-lightbox-img" alt="Your chart, marked up, enlarged" loading="lazy" decoding="async" src="images/img4.png"/>
   </div>
 </div>
 
