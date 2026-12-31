@@ -935,7 +935,7 @@ if (!SUPABASE_READY) {
   );
 }
 
-if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
+if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim() && !(process.env.OLLAMA_VISION_MODEL || "").trim()) {
   console.error(
     "\n[FATAL] No market-data key is set (FXSYNAPSE_API_KEY or TWELVEDATA_API_KEY).\n" +
     "Copy server/.env.example to server/.env and add a key, or set it in\n" +
@@ -946,6 +946,9 @@ if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
 }
 if (!FXSYNAPSE_API_KEY) {
   console.warn("[WARN] FXSYNAPSE_API_KEY not set - running on TwelveData fallback candles only (no SMC plan enrichment).");
+}
+if ((process.env.OLLAMA_VISION_MODEL || "").trim() && !(process.env.GROQ_API_KEY || "").trim()) {
+  console.warn("[WARN] No Groq key: chart vision falls back to local Ollama (slow, last-resort only).");
 }
 
 const app = express();
@@ -1554,7 +1557,7 @@ app.get("/api/admin/truth", requireUser, async (req, res) => {
       opencodeGo: Boolean(OPENCODE_GO_API_KEY),
       notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
     },
-    imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY),
+    imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY || (process.env.OLLAMA_VISION_MODEL || "").trim()),
     limits: {
       freeScansPerUserPerDay: 2,
       scansPerNetworkPerHour: SCAN_NETWORK_HOUR_MAX,
@@ -2047,7 +2050,7 @@ app.get("/config.js", (req, res) => {
         ready: SUPABASE_READY,
         // Chart-photo scanning needs a vision model, so the app can hide /
         // explain the Upload tab instead of offering a button that 503s.
-        imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY),
+        imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY || (process.env.OLLAMA_VISION_MODEL || "").trim()),
         // Public PayPal.Me handle. It is a pay link, not a secret.
         paypalHandle: PAYPAL_ME_HANDLE || "",
         // Optional branded checkout links, one per bundle. Payment URLs are
