@@ -324,6 +324,35 @@ async function runWatchmanCheck() {
 // second copy of a task that is already open, and it only proposes work —
 // sensitive actions still need owner approval elsewhere.
 let _lastPlanDate = null;
+
+// Team split (Elite upgrade): one shared goal broken into per-agent parts.
+// Operator owns the split; each agent receives only its own part as a real
+// delegated task. Parts are evidence-based standing duties, not busywork:
+// growth evidence -> Intel, service health -> Watchman, security review ->
+// Warden, yesterday's digest -> P1, explain-anything -> Q3.
+function teamSplitParts() {
+  return [
+    { to: "002", title: "Daily team part: growth evidence review", description: "Intel: check the growth funnel and note the weakest stage with numbers. No invented traffic.", priority: "normal" },
+    { to: "004", title: "Daily team part: service health summary", description: "Watchman: summarise scanner/auth/payment health from recorded checks; report only measured results.", priority: "normal" },
+    { to: "003", title: "Daily team part: security review", description: "Warden: review provider status, permissions and any intrusion records; report findings, change nothing.", priority: "normal" },
+    { to: "p1", title: "Daily team part: digest of yesterday", description: "P1: digest recorded agent activity and failures from the last 24h into one short summary for Operator.", priority: "low" }
+  ];
+}
+
+// Split one goal across agents and delegate each part (001 must have read).
+function delegateSplit(goalTitle, parts) {
+  const created = [];
+  for (const part of parts || []) {
+    const r = engine.delegateTask("001", part.to, {
+      title: `${goalTitle} — ${part.title}`,
+      description: part.description || "",
+      priority: part.priority || "normal"
+    });
+    if (r && !r.error) created.push(r.task);
+  }
+  return created;
+}
+
 function planDailyWork() {
   const today = new Date().toISOString().slice(0, 10);
   const status = getSchedulerStatus();
@@ -340,6 +369,18 @@ function planDailyWork() {
       title: `Investigate repeated failures: ${failedAgents.join(", ")}`,
       description: `Scheduler recorded failures for ${failedAgents.join(", ")}. Check provider status and permissions; report cause without changing production.`,
       priority: "high"
+    });
+    if (r && !r.error) created.push(r.task);
+  }
+
+  // 1b. Team split: the daily review is shared work — each agent takes its
+  // own part instead of everyone doing everything. Dedupe by open title.
+  for (const part of teamSplitParts()) {
+    if (hasOpen(part.title.toLowerCase())) continue;
+    const r = engine.delegateTask("001", part.to, {
+      title: part.title,
+      description: part.description,
+      priority: part.priority || "normal"
     });
     if (r && !r.error) created.push(r.task);
   }
@@ -569,6 +610,8 @@ module.exports = {
   runAgentManually,
   getSchedulerStatus,
   planDailyWork,
+  delegateSplit,
+  teamSplitParts,
   runScheduledWithRetry,
   runOperatorHealthCheck,
   runIntelBrief,

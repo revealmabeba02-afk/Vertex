@@ -39,11 +39,22 @@ function check(name, cond, extra) {
   check("duplicates removed counted (2 dupes)", plan1.report.duplicatesRemoved >= 2, String(plan1.report.duplicatesRemoved));
 
   const dels = engine.getDelegations(10);
-  const toWarden = dels.find((d) => d.from === "001" && d.to === "003");
+  const toWarden = dels.find((d) => d.from === "001" && d.to === "003" && /Investigate repeated failures/.test(d.title));
   const toIntel = dels.find((d) => d.from === "001" && d.to === "002");
   check("Operator delegated failure investigation to Warden (003)", !!toWarden && /Investigate repeated failures/.test(toWarden.title), JSON.stringify(dels.map((d) => d.title)));
   check("Operator delegated funnel review to Intel (002)", !!toIntel && /growth funnel/i.test(toIntel.title), JSON.stringify(dels.map((d) => d.title)));
   check("delegations carry live task ids", !!(toWarden && toWarden.taskId && toIntel && toIntel.taskId));
+
+  // Team split: each agent owns its part of the daily review.
+  const parts = scheduler.teamSplitParts();
+  check("team split defines one part per relevant agent", parts.length === 4 && parts.map((p) => p.to).join(",") === "002,004,003,p1", parts.map((p) => p.to).join(","));
+  check("plan delegated the Watchman health part", dels.some((d) => d.to === "004" && /service health/i.test(d.title)), JSON.stringify(dels.map((d) => d.to + ":" + d.title)));
+  check("plan delegated the P1 digest part", dels.some((d) => d.to === "p1" && /digest/i.test(d.title)), JSON.stringify(dels.map((d) => d.to + ":" + d.title)));
+  const split = scheduler.delegateSplit("Launch readiness review", [
+    { to: "003", title: "check admin gates", description: "verify owner-only endpoints" },
+    { to: "support", title: "review open cases", description: "summarise case states" }
+  ]);
+  check("delegateSplit creates one audited task per part", split.length === 2 && split[0].assignedTo === "003" && split[1].assignedTo === "support", JSON.stringify(split.map((t) => t.assignedTo)));
 
   const mem = engine.getAgentMemory("001") || [];
   check("daily report recorded in Operator memory", mem.some((m) => /Daily plan/.test(m.content || "")), mem.slice(-2).map((m) => m.content).join(" | "));
