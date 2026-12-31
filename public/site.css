@@ -349,8 +349,8 @@
   font-weight: 700;
 }
 
-.footer__links { display: flex; gap: 20px; }
-.footer__links a { color: var(--text-dim); text-decoration: none; font-size: 14px; }
+.footer__links { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.footer__links a { color: var(--text-dim); text-decoration: none; font-size: 14px; white-space: nowrap; }
 .footer__links a:hover { color: var(--accent); }
 .footer__install {
   margin: 0 0 10px;
