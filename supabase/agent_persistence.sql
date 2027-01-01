@@ -1,9 +1,11 @@
 -- ============================================================================
--- Vertex P1 — agent persistence (DRAFT — NOT APPLIED)
+-- Vertex P1 — agent persistence
 -- ============================================================================
--- Status: design draft for owner review. Do NOT execute until the owner
--- approves and a staging-first rollout is agreed. Production: never without
--- a verified backup + maintenance window (see FINAL_MIGRATION_ORDER.md).
+-- Status: APPLIED TO STAGING on 2027-01-01 and activated with
+-- AGENT_PERSISTENCE=db (hydration + write-through verified in logs and the
+-- stub-RPC check). NOT APPLIED TO PRODUCTION. Production rollout still needs
+-- explicit owner approval, a verified backup + maintenance window, and the
+-- matching code deploy (see FINAL_MIGRATION_ORDER.md).
 --
 -- Purpose: replace in-memory-only agent state (agentEngine.js: SHARED_MEMORY,
 -- AGENT_MEMORY, TASK_QUEUE/TASK_HISTORY, AUDIT_LOG; agentEvents ring buffer)
