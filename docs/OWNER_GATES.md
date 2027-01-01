@@ -17,6 +17,23 @@ Expected: 3/3 steps ok, auth gate 401 session-expired, site crawl 24/24 ok.
 
 ---
 
+## 0. SQL verification (owner, read-only first)
+**Agents cannot execute production SQL:** this PC has no Supabase DB password,
+service-role key or `supabase`/`psql` CLI, and production SQL stays behind your
+dashboard login. Here is the exact safe check:
+
+1. Supabase dashboard → project `xeqxxyamqyocjjgbgjaj` → **SQL Editor**.
+2. Paste `supabase/READONLY_CATALOG_CHECK.sql` and run it. It is read-only and
+   prints only function/table/column names and missing lists — no secrets.
+3. Expected: `missing = 0` in every section. If anything is missing, take a
+   verified backup first (gate 3), then follow `supabase/FINAL_MIGRATION_ORDER.md`
+   (existing-install upgrade: F-19 security, F-19 billing, F-20, F-21, F-22,
+   F-23, F-24). Do **not** apply `agent_persistence.sql` to production without a
+   separate decision; production currently runs memory-only by design.
+4. Staging-only regression tests live in `supabase/tests/*.sql`.
+
+---
+
 ## 1. Real production phone scan (most important)
 **Why:** staging proof exists, but no authenticated production chart scan has
 been recorded yet.
