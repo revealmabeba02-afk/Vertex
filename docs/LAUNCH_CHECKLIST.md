@@ -6,12 +6,15 @@
 [`PRODUCTION_AUTH_HOTFIX.md`](PRODUCTION_AUTH_HOTFIX.md) and
 [`STAGING_SCAN_PROOF_2027-01-01.md`](STAGING_SCAN_PROOF_2027-01-01.md).
 
-**Live production:** `https://vertex-9s4c.onrender.com`, commit **`0f0f6e5`**.
-`main` = `0f0f6e5`. Work branch `fix/scanner-session-bounce` carries reviewed
-launch hardening that has **not** been deployed yet. Production Supabase ref
-`xeqxxyamqyocjjgbgjaj`; staging ref `wdiiuuopujutpexbwvjm` (never cross-connect).
+**Live production:** `https://vertex-9s4c.onrender.com`, commit **`4027de2`**
+(deployed 2027-01-01; `main` = `4027de2`). The reviewed launch hardening on
+`fix/scanner-session-bounce` was merged and verified live: `/support` returns
+200, `/config.js` has no blank PayPal links, auth gate passes, and
+`node scripts/site-crawl.js` reports 24/24 ok, 0 broken.
+Production Supabase ref `xeqxxyamqyocjjgbgjaj`; staging ref
+`wdiiuuopujutpexbwvjm` (never cross-connect).
 
-## Safe work completed (branch, not yet deployed)
+## Safe work completed and deployed (`4027de2`)
 - [x] Production auth outage fixed: `/^Bearer\s+(.+)$/i` in `server/server.js`;
       verified with `node scripts/verify-auth-gate.js` (401 session-expired).
 - [x] Dead-session chart rescue: IndexedDB `vertex-scan-drafts` + `/login?stay=1`,
@@ -21,8 +24,7 @@ launch hardening that has **not** been deployed yet. Production Supabase ref
 - [x] `/api/status` chart-scanning check now checks vision configuration, not
       optional market-data keys; `/config.js` filters blank PayPal checkout URLs.
 - [x] Public Support & Refunds page (`pages/support.html`, `/support` route,
-      footer/auth/legal links, sitemap entry) — **route is on the branch only**
-      until deployed.
+      footer/auth/legal links, sitemap entry) — **live, HTTP 200**.
 - [x] PayPal claim duplicate-notification guard; dead duplicate `/customer`
       route block and stale `README.md`/`customer/README.md` cleaned up;
       `public/app.js.bak-scannerfix` moved to `backups/`.
@@ -57,9 +59,9 @@ Ordered by launch impact:
         PayPal → Mark as paid → credits → receipt (refund afterwards if test).
 7. [ ] **Admin Overview with real data** — open `/admin` (door → PIN → owner
         login) and confirm briefing, pending orders, buyers, support rows load.
-8. [ ] **Approve deploy of the branch hardening** — merge to `main`, push,
-        watch Render, then verify `/api/health` commit, `/api/status`,
-        `scripts/verify-auth-gate.js`, and `/support` returns 200.
+8. [x] **Deploy of branch hardening** — owner approved; merged to `main` as
+        `4027de2`, deployed and verified with `node scripts/verify-deploy.js`
+        (3/3 steps ok, site crawl 24/24 ok).
 9. [ ] **Optional/post-launch:** production P1 agent persistence (separate
         approval + backup), Command hosting decision, GitHub `workflow` scope
         for `.github/workflows/vertex-cloud-agent.yml`, login-events table.
@@ -68,5 +70,9 @@ Ordered by launch impact:
 - `node scripts/school-readiness-check.js` — public HTTP checks, auth-gate
   probe, backup/task state; writes `C:\Users\respo\Vertex-Backups\readiness\latest.md`.
   Never deploys, runs SQL, touches money, or prints secrets.
+- `node scripts/site-crawl.js` — read-only internal link/asset audit; exits 1
+  on broken routes or blank PayPal checkout links.
+- `node scripts/verify-deploy.js` — runs auth-gate probe, readiness sentinel and
+  site crawl in one command.
 - `powershell -File scripts\backup\install-backup-task.ps1` — daily file backup
   at 18:30 with checksum verification.

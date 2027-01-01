@@ -28,17 +28,13 @@ from `docs/MORNING_REPORT_2027-01-01.md`,
 |---|---|
 | Production site | <https://vertex-9s4c.onrender.com> |
 | Production Render service | `vertex-9s4c` (free plan, Node 22, root dir `server/`) |
-| **Live production commit** | **`0f0f6e5`** ("Deploy scan plan safety guard and local vision timeout hardening") |
+| **Live production commit** | **`4027de2`** ("Deploy tested launch hardening and school-hours readiness") |
 | Production Supabase project ref | `xeqxxyamqyocjjgbgjaj` |
 | Staging Supabase project ref | `wdiiuuopujutpexbwvjm` |
-| Working branch | `fix/scanner-session-bounce` |
-| Branch HEAD at time of writing | `1e85992` (four docs/verification commits ahead of `0f0f6e5`; no code differences in those commits) |
-| `main` / `origin/main` | `0f0f6e5` |
+| Merged feature branch | `fix/scanner-session-bounce` |
+| `main` / `origin/main` | `4027de2` |
 
-**Expect drift.** During this documentation pass the local working tree
-contained additional **uncommitted** launch hardening (see section 12 and the
-launch checklist). Another session may commit or deploy it after this file was
-written. Before any incident action, check what is actually live:
+**Expect drift.** Check what is actually live before any incident action:
 
 ```powershell
 # 1) What commit does the live site report?
@@ -51,9 +47,8 @@ git log --oneline -5
 git status --short
 ```
 
-If the live `commit` is newer than `0f0f6e5`, use the live code and its
-`git show <commit>:...` contents as the source of truth; this runbook may lag by
-one hardening batch.
+If the live `commit` is newer than `4027de2`, use the live code and its
+`git show <commit>:...` contents as the source of truth.
 
 ---
 
@@ -75,7 +70,7 @@ Example shape:
   "provider": "vertex-feed",
   "accounts": true,
   "credits": true,
-  "commit": "0f0f6e5",
+  "commit": "4027de2",
   "nodeVersion": "v22.x",
   "uptimeSec": 1234
 }
@@ -115,15 +110,13 @@ and runs four checks in parallel:
 `allOk: true` means all four report OK. The public payload deliberately omits
 detail strings; the owner-only `/api/admin/health` endpoint includes them.
 
-> **Important caveat about "Chart scanning" on production `0f0f6e5`.**
-> In the `0f0f6e5` code this check pinged **FXSynapse market-data reachability**,
-> not the vision provider. So on the current production build the status page
-> can show **Chart scanning: green even when Groq/vision is broken**. A
-> post-`0f0f6e5` uncommitted hardening change replaces this with a
-> vision-*configuration* check (Groq/OpenCode-Go/Gemini/Anthropic/Ollama key
-> present) and reports whether candle enrichment has a market-data key. Even
-> that newer check only verifies configuration — **no status check proves a
-> real chart scan succeeds**. Proof is one of:
+> **Important caveat about "Chart scanning" on production.**
+> As of `4027de2`, this check verifies **vision provider configuration**
+> (Groq/OpenCode-Go/Gemini/Anthropic/Ollama key present) and reports whether a
+> market-data key exists for candle enrichment. It does **not** ping an external
+> vision API, so **no status check proves a real chart scan succeeds**. (Older
+> `0f0f6e5` pinged FXSynapse reachability instead, which could show green while
+> vision was broken.) Proof is one of:
 > - a real scan in the app,
 > - admin **Test API / key check** (`/api/admin/key-check`),
 > - admin **image self-test** (`/api/admin/image-self-test`, optionally
@@ -317,9 +310,9 @@ disabled in the customer UI/API.
    - creates a **support ticket** titled `PAYPAL PAYMENT CLAIM` with the
      account email, order id, amount hint and buyer note, so a missed push
      can't lose the sale.
-   - A post-`0f0f6e5` uncommitted change adds an in-memory duplicate-claim
-     guard (one notification/ticket per order/key/hour). The database order
-     reuse already prevented duplicate pending orders.
+   - As of `4027de2`, an in-memory duplicate-claim guard limits notifications
+     and tickets to one per order/key/hour. The database order reuse already
+     prevented duplicate pending orders.
 5. **The claim never credits anything.** The amount shown in the claim is a
    hint from the order record, not proof of payment.
 
@@ -565,8 +558,10 @@ Two local Windows scheduled tasks are installed under the owner's profile
 | `Vertex-School-Readiness` | 07:15 and 15:30 daily | Runs `scripts/school-readiness-check.js` (read-only production HTTP + auth-gate + backup checks) and writes `C:\Users\respo\Vertex-Backups\readiness\latest.md`. |
 
 Install/remove with `scripts\backup\install-backup-task.ps1` and
-`scripts\install-school-sentinel.ps1` (`-Remove`). A `/support` WARN in the
-sentinel simply means the public support route has not been deployed yet.
+`scripts\install-school-sentinel.ps1` (`-Remove`). A `Local staging backend: Not running (optional)` WARN is expected when no
+staging server is running on this PC; a `/support` WARN would mean the public
+support route was not deployed. Run `node scripts/verify-deploy.js` for the
+full post-deploy sweep (auth gate, readiness, site link/asset crawl).
 
 ### 10.2 Restore (never overwrites the live folder directly)
 
