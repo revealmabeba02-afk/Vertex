@@ -89,6 +89,11 @@ PAGES /, /login, /signup, /pay, /status: no horizontal overflow, 0 console error
 
 The dummy-token probe now reaches Supabase validation, proving the regex outage is gone.
 
+A second owner-approved production deploy followed at `0f0f6e5` with the
+wrong-side trade-plan safety guard and local-Ollama HTTP timeout hardening.
+Post-deploy verification again reported `ok=true`, the expected auth-gate 401,
+and `allOk=true` for accounts, chart scanning, payments and Q2.
+
 Production database notes remain unchanged:
 
 - F23 (`f23_support_suggestion_restore.sql`) is applied to staging but **not** production. A read-only production grant check shows `system_set_ai_reply` currently has EXECUTE only for `postgres`/`service_role`, not `anon`/`authenticated`, so support AI suggestions remain broken until F23 is applied.
