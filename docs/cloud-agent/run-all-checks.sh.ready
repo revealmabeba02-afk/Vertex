@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs every offline Vertex check suite with real exit codes.
+# Used by .github/workflows/vertex-cloud-agent.yml; also works in Git Bash.
+set -u
+
+passed=0
+failed=0
+for script in scripts/*-check.js; do
+  echo "=== $script ==="
+  if node "$script"; then
+    passed=$((passed + 1))
+  else
+    echo "FAILED: $script (exit $?)"
+    failed=$((failed + 1))
+  fi
+done
+echo "Offline checks: $passed passed, $failed failed"
+[ "$failed" -eq 0 ]

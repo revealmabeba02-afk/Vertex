@@ -1,0 +1,136 @@
+name: Vertex Cloud Agent
+
+on:
+  push:
+    branches: [main, "fix/**"]
+  pull_request:
+    branches: [main, "fix/**"]
+  workflow_dispatch:
+    inputs:
+      mission:
+        description: "Mission prompt for the cloud agent"
+        required: true
+        default: "Continue safe Vertex completion work. Inspect, implement, test, fix and report. Never deploy, run production SQL, move money, change secrets or contact customers."
+      branch:
+        description: "Non-main branch for the agent to work on"
+        required: false
+        default: "cloud-dev"
+
+concurrency:
+  group: vertex-checks-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Offline check gate (real exit codes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: cd server && npm install --no-audit --no-fund
+
+      - name: Run all offline check suites
+        run: bash scripts/run-all-checks.sh
+
+      - name: Syntax check server
+        run: node --check server/server.js
+
+      - name: Save check metadata
+        if: always()
+        run: |
+          mkdir -p .vertex-reports
+          {
+            echo "Date: $(date -u)"
+            echo "Branch: ${{ github.ref_name }}"
+            echo "Commit: $(git rev-parse HEAD)"
+          } > .vertex-reports/check-meta.txt
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertex-check-report
+          path: .vertex-reports/
+          retention-days: 30
+
+  cloud-agent:
+    name: Mission agent (dispatch only, non-main branches)
+    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Safety gate - refuse main
+        env:
+          TARGET_BRANCH: ${{ github.event.inputs.branch || 'cloud-dev' }}
+        run: |
+          if [ "$TARGET_BRANCH" = "main" ] || [ "$TARGET_BRANCH" = "master" ]; then
+            echo "Refusing autonomous agent run on $TARGET_BRANCH (main auto-deploys production)."
+            exit 1
+          fi
+
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || 'cloud-dev' }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: cd server && npm install --no-audit --no-fund
+
+      - name: Install OpenCode CLI
+        run: |
+          curl -fsSL https://opencode.ai/install | bash
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      # To enable real cloud-agent missions, add a free-tier GEMINI_API_KEY
+      # (or other provider key) as a GitHub Actions secret. Without it, the
+      # job skips the model run instead of faking agent activity; the checks
+      # gate above still runs and enforces every suite.
+      - name: Run mission
+        env:
+          MISSION: ${{ github.event.inputs.mission }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "No GEMINI_API_KEY Actions secret configured - skipping model run."
+            echo "The checks gate has already verified all offline suites."
+            exit 0
+          fi
+          opencode run "$MISSION"
+
+      - name: Re-run check gate after agent edits
+        run: bash scripts/run-all-checks.sh
+
+      - name: Commit only safe paths
+        env:
+          TARGET_BRANCH: ${{ github.event.inputs.branch || 'cloud-dev' }}
+        run: |
+          git config user.name "Vertex Cloud Agent"
+          git config user.email "vertex-cloud@users.noreply.github.com"
+          # Never commit workflows, secrets/env files or production SQL from CI.
+          git add -A -- ':!.github/workflows' ':!*.env*' ':!server/.env*' ':!supabase/*.sql'
+          if git diff --cached --quiet; then
+            echo "No safe changes to commit."
+            exit 0
+          fi
+          git commit -m "cloud: safe agent progress $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push origin "$TARGET_BRANCH"
