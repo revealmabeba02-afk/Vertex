@@ -144,6 +144,22 @@ function taskState(name) {
     }
   }
 
+  // 6b. Full internal link/asset crawl (read-only, no auth).
+  try {
+    const crawl = execFileSync(process.execPath, [path.join(__dirname, "site-crawl.js"), PROD], {
+      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 180000
+    });
+    const m = crawl.match(/Checked (\d+) paths: (\d+) ok, (\d+) broken/);
+    record("site-crawl", "Internal links and assets", m && Number(m[3]) === 0 ? "pass" : "warn",
+      m ? `${m[2]}/${m[1]} paths ok, ${m[3]} broken` : "crawl did not report totals");
+  } catch (e) {
+    const out = `${e.stdout || ""}\n${e.stderr || ""}`;
+    const m = out.match(/Checked (\d+) paths: (\d+) ok, (\d+) broken/);
+    const brokenList = (out.match(/^  - .+$/gm) || []).join("; ").slice(0, 300);
+    record("site-crawl", "Internal links and assets", "warn",
+      m ? `${m[3]} broken of ${m[1]}: ${brokenList}` : "crawl failed");
+  }
+
   // 7. Local staging is optional and only meaningful on this PC.
   try {
     const st = await getJson(`${STAGING}/api/health`);
