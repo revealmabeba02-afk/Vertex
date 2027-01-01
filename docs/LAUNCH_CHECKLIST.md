@@ -6,15 +6,16 @@
 [`PRODUCTION_AUTH_HOTFIX.md`](PRODUCTION_AUTH_HOTFIX.md) and
 [`STAGING_SCAN_PROOF_2027-01-01.md`](STAGING_SCAN_PROOF_2027-01-01.md).
 
-**Live production:** `https://vertex-9s4c.onrender.com`, commit **`4027de2`**
-(deployed 2027-01-01; `main` = `4027de2`). The reviewed launch hardening on
-`fix/scanner-session-bounce` was merged and verified live: `/support` returns
-200, `/config.js` has no blank PayPal links, auth gate passes, and
-`node scripts/site-crawl.js` reports 24/24 ok, 0 broken.
+**Live production:** `https://vertex-9s4c.onrender.com`, commit **`44745ce`**
+(deployed 2027-01-01 by owner Manual Deploy; `main` = `44745ce`). Includes the
+reviewed launch hardening + branch polish from `fix/scanner-session-bounce`:
+`/support` returns 200, `/config.js` has no blank PayPal links, first-run
+scanner guidance card is live, auth gate passes, and the school sentinel includes
+the full site crawl.
 Production Supabase ref `xeqxxyamqyocjjgbgjaj`; staging ref
 `wdiiuuopujutpexbwvjm` (never cross-connect).
 
-## Safe work completed and deployed (`4027de2`)
+## Safe work completed and deployed (`44745ce`)
 - [x] Production auth outage fixed: `/^Bearer\s+(.+)$/i` in `server/server.js`;
       verified with `node scripts/verify-auth-gate.js` (401 session-expired).
 - [x] Dead-session chart rescue: IndexedDB `vertex-scan-drafts` + `/login?stay=1`,

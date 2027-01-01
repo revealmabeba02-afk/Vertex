@@ -1,11 +1,10 @@
 # Vertex Owner-Only Gates
 
-**Live production:** `https://vertex-9s4c.onrender.com` (commit `4027de2`).
-`main` is at `c428029` (approved branch polish: first-run scanner guidance +
-site crawl in the school sentinel), but Render has **not** auto-deployed it yet.
-To make it live: Render Dashboard → `vertex-9s4c` → **Manual Deploy → Deploy
-latest commit**, then run `node scripts/verify-deploy.js`. (Also consider
-enabling Auto Deploy so future `main` merges go live automatically.)
+**Live production:** `https://vertex-9s4c.onrender.com` (commit `44745ce`,
+deployed by owner Manual Deploy on 2027-01-01). This includes the approved
+branch polish: first-run scanner guidance and full site crawl in the school
+sentinel. Consider enabling Render Auto Deploy so future `main` merges go live
+automatically.
 
 These gates require your login, your phone, or your money approval. Do them in
 this order. Never paste secret values into chat.
