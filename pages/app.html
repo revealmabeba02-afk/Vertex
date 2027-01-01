@@ -1055,13 +1055,13 @@
       <div id="settings-delete-account-confirm" class="settings-inline-form" hidden>
         <p class="settings-row__desc">Type <strong>DELETE</strong> below to confirm. This is permanent.</p>
         <div class="journal-form__row">
-          <input type="text" id="settings-delete-account-input" class="input" placeholder="Type DELETE" />
+          <input type="text" id="settings-delete-account-input" class="input" placeholder="Type DELETE" aria-label="Type DELETE to confirm account deletion" />
           <button type="button" class="btn btn--ghost btn--danger" id="settings-delete-account-confirm-btn">Permanently delete</button>
         </div>
         <p id="settings-delete-account-status" class="credits-status" hidden></p>
       </div>
 
-      <p class="settings-note"><a href="/terms" target="_blank" class="error-link">Terms of Service</a> · <a href="/privacy" target="_blank" class="error-link">Privacy Policy</a></p>
+      <p class="settings-note"><a href="/terms" class="error-link">Terms of Service</a> · <a href="/privacy" class="error-link">Privacy Policy</a></p>
     </div>
   </section>
 
@@ -1164,10 +1164,10 @@
             <option value="mt5">MT5</option>
             <option value="mt4">MT4</option>
           </select>
-          <input type="text" id="broker-login" class="input" placeholder="Account number" required inputmode="numeric">
+          <input type="text" id="broker-login" class="input" placeholder="Account number" aria-label="Broker account number" required inputmode="numeric">
         </div>
         <div style="margin-top: 10px;">
-          <input type="text" id="broker-server" class="input" placeholder="Broker server (e.g. Exness-MT5Real8)" required list="broker-server-suggestions" autocomplete="off">
+          <input type="text" id="broker-server" class="input" placeholder="Broker server (e.g. Exness-MT5Real8)" aria-label="Broker server name" required list="broker-server-suggestions" autocomplete="off">
           <datalist id="broker-server-suggestions">
             <option value="Exness-MT5Real8">
             <option value="Exness-MT5Real">
@@ -1188,7 +1188,7 @@
           </p>
         </div>
         <div style="position: relative; margin-top: 10px;">
-          <input type="password" id="broker-password" class="input" placeholder="Broker password" required autocomplete="off" style="width: 100%;">
+          <input type="password" id="broker-password" class="input" placeholder="Broker password" aria-label="Broker password" required autocomplete="off" style="width: 100%;">
           <button type="button" id="broker-password-toggle" class="error-link" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; padding: 0; font-size: 12px; cursor: pointer;">Show</button>
         </div>
         <p class="settings-row__desc" style="margin-top: 8px; font-size: 12px;">This is your broker's trading password (not your MT4/MT5 investor/read-only password) — it's sent once to connect and we never store it.</p>
@@ -1239,12 +1239,12 @@
 
     <form id="journal-form" class="settings-card" style="padding: 20px 22px; margin-top: 16px;">
       <div class="journal-form__row">
-        <input type="text" id="journal-pair" class="input" placeholder="Pair (e.g. XAUUSD)" maxlength="20" required>
+        <input type="text" id="journal-pair" class="input" placeholder="Pair (e.g. XAUUSD)" aria-label="Journal trading pair" maxlength="20" required>
         <select id="journal-direction" class="input" required>
           <option value="buy">Buy</option>
           <option value="sell">Sell</option>
         </select>
-        <input type="number" id="journal-entry" class="input" placeholder="Entry price" step="any">
+        <input type="number" id="journal-entry" class="input" placeholder="Entry price" aria-label="Journal entry price" step="any">
       </div>
       <textarea id="journal-notes" class="input" rows="2" maxlength="1000" placeholder="Notes (optional)" style="margin-top: 10px; resize: vertical; font-family: inherit;"></textarea>
       <button type="submit" id="journal-submit-btn" class="scan-btn" style="margin-top: 12px;">

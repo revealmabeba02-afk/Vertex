@@ -1790,7 +1790,7 @@
     </div>
     <div class="q2-chat-log" id="q2-chat-log"></div>
     <form class="q2-chat-form" id="q2-chat-form">
-      <input type="text" id="q2-chat-input" placeholder="Say something to Q2…" autocomplete="off" />
+      <input type="text" id="q2-chat-input" placeholder="Say something to Q2…" autocomplete="off" / aria-label="Message Q2 assistant">
       <button type="submit" class="btn btn--primary" id="q2-chat-send">Send</button>
     </form>
   </div>
@@ -1994,7 +1994,7 @@
       </div>
       <button type="button" id="maintenance-toggle-btn" class="ghost-btn" disabled>Unavailable</button>
     </div>
-    <input type="text" id="maintenance-message-input" class="input" placeholder="Maintenance message (disabled)" style="margin-top: 12px; width: 100%;" disabled>
+    <input type="text" id="maintenance-message-input" class="input" placeholder="Maintenance message (disabled)" aria-label="Maintenance message" style="margin-top: 12px; width: 100%;" disabled>
     <p class="admin-status" id="maintenance-status" hidden></p>
   </div>
 </div>
@@ -2099,7 +2099,7 @@
     </div>
 
     <form class="q2-chat-form" id="ops-form">
-      <input type="text" id="ops-input" placeholder="Ask 001 anything — money, the site, what to do next" autocomplete="off" />
+      <input type="text" id="ops-input" placeholder="Ask 001 anything - money, the site, what to do next" aria-label="Message Operator 001" autocomplete="off" />
       <button type="submit" class="btn btn--primary" id="ops-send">Ask</button>
     </form>
   </div>
@@ -2119,12 +2119,12 @@
       For EFT or cash you already received. It records a paid order and adds the credits.
     </p>
     <form id="manual-sale-form" style="display:flex; flex-wrap:wrap; gap:10px; padding:0 22px 16px;">
-      <input id="manual-sale-email" class="input" type="email" placeholder="Buyer email" required style="flex:1 1 220px; margin-bottom:0;" />
+      <input id="manual-sale-email" class="input" type="email" placeholder="Buyer email" aria-label="Manual sale buyer email" required style="flex:1 1 220px; margin-bottom:0;" />
       <select id="manual-sale-bundle" class="input" style="flex:0 1 200px; margin-bottom:0;">
         <option value="quick">Taster — 10 scans</option>
         <option value="starter">Starter — 20 scans</option>
       </select>
-      <input id="manual-sale-note" class="input" placeholder="Reference / note (optional)" style="flex:1 1 220px; margin-bottom:0;" />
+      <input id="manual-sale-note" class="input" placeholder="Reference / note (optional)" aria-label="Manual sale reference or note" style="flex:1 1 220px; margin-bottom:0;" />
       <button type="submit" class="btn btn--primary" id="manual-sale-btn">Record sale</button>
     </form>
     <p id="manual-sale-status" class="credits-status" style="padding:0 22px 16px;" hidden></p>
@@ -2259,7 +2259,7 @@
       <div class="cc-card cc-stat"><div class="cc-stat__label">YouTube</div><div class="cc-stat__value" id="cc-source-youtube">—</div><div class="cc-stat__hint" id="cc-source-youtube-hint">bio visits · 0 users</div></div>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
-      <input type="text" id="users-filter" class="input" placeholder="Filter by name or email…" style="flex: 1 1 220px; margin-bottom: 0;">
+      <input type="text" id="users-filter" class="input" placeholder="Filter by name or email…" style="flex: 1 1 220px; margin-bottom: 0;" aria-label="Filter users by name or email">
       <select id="users-activity-filter" class="input" style="flex: 0 1 200px; margin-bottom: 0;">
         <option value="">All users</option>
         <option value="7">Inactive 7+ days</option>
@@ -2326,7 +2326,7 @@
 <div class="command-panel" data-panel="broker">
   <div class="users-card" id="sec-broker">
     <div class="users-card__head">MT4/MT5 broker accounts</div>
-    <input type="text" id="broker-filter" class="input" placeholder="Filter by email or login…" style="margin-bottom: 14px;">
+    <input type="text" id="broker-filter" class="input" placeholder="Filter by email or login…" style="margin-bottom: 14px;" aria-label="Filter brokers by email or login">
     <div class="users-table-wrap">
       <table class="users-table" id="broker-table" hidden>
         <thead>
@@ -2364,7 +2364,7 @@
         <option value="youtube">YouTube</option>
         <option value="facebook">Facebook</option>
       </select>
-      <input type="date" id="planner-date">
+      <input type="date" id="planner-date" aria-label="Planner date">
       <textarea id="planner-caption" placeholder="Caption / idea (optional)"></textarea>
       <button type="submit" class="btn btn--primary">Add post</button>
     </form>
@@ -2377,7 +2377,7 @@
   <div class="support-card" id="sec-support">
     <div class="users-card__head">Support messages</div>
     <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-      <input type="text" id="support-filter" class="input" placeholder="Filter by email or message…" style="flex:1 1 220px; margin-bottom:0;">
+      <input type="text" id="support-filter" class="input" placeholder="Filter by email or message…" style="flex:1 1 220px; margin-bottom:0;" aria-label="Filter support cases">
       <button type="button" class="btn btn--ghost" id="support-reload-btn" style="flex:0 0 auto;">Reload</button>
     </div>
     <div id="support-list"></div>
@@ -2388,7 +2388,7 @@
 <div class="command-panel" data-panel="feedback">
   <div class="support-card" id="sec-feedback">
     <div class="users-card__head">Feature requests &amp; feedback</div>
-    <input type="text" id="feedback-filter" class="input" placeholder="Filter by email or message…" style="margin-bottom: 14px;">
+    <input type="text" id="feedback-filter" class="input" placeholder="Filter by email or message…" style="margin-bottom: 14px;" aria-label="Filter feedback">
     <div id="feedback-list"></div>
     <div class="users-empty" id="feedback-empty">Loading…</div>
   </div>
@@ -2398,7 +2398,7 @@
   <div class="support-card" id="sec-audit">
     <div class="users-card__head">Admin audit log</div>
     <p class="users-empty" style="padding: 4px 0 12px;">Every maintenance toggle, support reply and feedback status change, most recent first.</p>
-    <input type="text" id="audit-filter" class="input" placeholder="Filter by action or detail…" style="margin-bottom: 14px;">
+    <input type="text" id="audit-filter" class="input" placeholder="Filter by action or detail…" style="margin-bottom: 14px;" aria-label="Filter audit log">
     <div id="audit-list"></div>
     <div class="users-empty" id="audit-empty">Loading…</div>
   </div>
