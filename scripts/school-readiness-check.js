@@ -183,7 +183,7 @@ function taskState(name) {
     "",
     `**Result:** ${failed.length ? "FAIL" : warned.length ? "PASS WITH WARNINGS" : "ALL GREEN"}`,
     `**Production:** ${PROD}`,
-    `**Checks:** ${summary.totals.pass} pass · ${summary.totals.warn} warn · ${summary.totals.fail} fail`,
+    `**Checks:** ${summary.totals.pass} pass | ${summary.totals.warn} warn | ${summary.totals.fail} fail`,
     "",
     "| Status | Check | Detail |",
     "|---|---|---|",
