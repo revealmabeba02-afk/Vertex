@@ -60,14 +60,22 @@ Fresh install:
 17. `f21_final_blocker_corrections.sql`
 18. `f22_whop_removal.sql` (creates the neutral fulfilment function, recreates
     the optional manual/Peach wrappers and drops the retired Whop function)
-19. Run the staging SQL tests and the read-only catalog audit.
+19. `f23_support_suggestion_restore.sql` (re-grants EXECUTE on the secret-gated
+    AI support-suggestion writer that the F-21 sweep accidentally removed;
+    applied to staging 2027-01-01, production pending)
+20. Optional P1 agent persistence: `agent_persistence.sql` (agent memory, task
+    and audit tables/RPCs). Applied to staging 2027-01-01 and activated only
+    with `AGENT_PERSISTENCE=db`; leave the env flag off unless this migration
+    has been applied. Production still requires separate owner approval.
+21. Run the staging SQL tests and the read-only catalog audit.
 
 Existing-install upgrade: take the verified backup/PITR first, then apply
-F-19 security, F-19 billing, F-20, F-21 and F-22 in one reviewed window with
-the matching code deploy. Do not re-run an old setup file unless it has been
-audited; several historical files are not the current source of truth. The
-retired `whop_setup.sql` file is intentionally absent from this branch; do not
-restore or re-run it.
+F-19 security, F-19 billing, F-20, F-21, F-22 and F-23 in one reviewed window
+with the matching code deploy. Apply `agent_persistence.sql` only when enabling
+`AGENT_PERSISTENCE=db`; the code remains memory-only when that flag is absent.
+Do not re-run an old setup file unless it has been audited; several historical
+files are not the current source of truth. The retired `whop_setup.sql` file is
+intentionally absent from this branch; do not restore or re-run it.
 
 ## Code and SQL sequencing
 

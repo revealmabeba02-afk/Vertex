@@ -935,7 +935,7 @@ if (!SUPABASE_READY) {
   );
 }
 
-if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
+if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim() && !(process.env.OLLAMA_VISION_MODEL || "").trim()) {
   console.error(
     "\n[FATAL] No market-data key is set (FXSYNAPSE_API_KEY or TWELVEDATA_API_KEY).\n" +
     "Copy server/.env.example to server/.env and add a key, or set it in\n" +
@@ -946,6 +946,9 @@ if (!FXSYNAPSE_API_KEY && !(process.env.TWELVEDATA_API_KEY || "").trim()) {
 }
 if (!FXSYNAPSE_API_KEY) {
   console.warn("[WARN] FXSYNAPSE_API_KEY not set - running on TwelveData fallback candles only (no SMC plan enrichment).");
+}
+if ((process.env.OLLAMA_VISION_MODEL || "").trim() && !(process.env.GROQ_API_KEY || "").trim()) {
+  console.warn("[WARN] No Groq key: chart vision falls back to local Ollama (slow, last-resort only).");
 }
 
 const app = express();
@@ -1554,7 +1557,7 @@ app.get("/api/admin/truth", requireUser, async (req, res) => {
       opencodeGo: Boolean(OPENCODE_GO_API_KEY),
       notrack: Boolean((process.env.NOTRACK_API_KEY || "").trim())
     },
-    imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY),
+    imageScan: Boolean(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY || (process.env.OLLAMA_VISION_MODEL || "").trim()),
     limits: {
       freeScansPerUserPerDay: 2,
       scansPerNetworkPerHour: SCAN_NETWORK_HOUR_MAX,
@@ -2047,7 +2050,7 @@ app.get("/config.js", (req, res) => {
         ready: SUPABASE_READY,
         // Chart-photo scanning needs a vision model, so the app can hide /
         // explain the Upload tab instead of offering a button that 503s.
-        imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY),
+        imageScan: !!(OPENCODE_GO_API_KEY || GEMINI_API_KEY || ANTHROPIC_API_KEY || GROQ_API_KEY || (process.env.OLLAMA_VISION_MODEL || "").trim()),
         // Public PayPal.Me handle. It is a pay link, not a secret.
         paypalHandle: PAYPAL_ME_HANDLE || "",
         // Optional branded checkout links, one per bundle. Payment URLs are
@@ -2116,7 +2119,7 @@ function clientIp(req) {
 function intrusionUser(req) {
   if (req.user && req.user.email) return String(req.user.email);
   if (req.user && req.user.id) return String(req.user.id);
-  if (!/^Bearer\\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
+  if (!/^Bearer\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
   return "invalid-token";
 }
 
@@ -2170,7 +2173,7 @@ async function requireUser(req, res, next) {
   }
   const onAdmin = String(req.path || "").startsWith("/api/admin/");
   const onScan = isScanRoute(req);
-  const match = /^Bearer\\s+(.+)$/i.exec(req.headers.authorization || "");
+  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) {
     if (onAdmin) detectIntrusion(req, "admin route hit without auth");
     else if (onScan) detectIntrusion(req, "scan without auth token");
@@ -6427,9 +6430,10 @@ setInterval(() => {
 // One scan is charged up front, a failure refunds it, and the job saves history.
 // If no vision key is present the route answers 503 before charging anything.
 app.post(["/api/analyze-image", "/api/scan"], requireUser, scanBanCheck, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
-  if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
+  const ollamaVisionEnabled = Boolean((process.env.OLLAMA_VISION_MODEL || "").trim());
+  if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY && !ollamaVisionEnabled) {
     return res.status(503).json({
-      error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or try again later.",
+      error: "Chart-photo reading isn't switched on yet. Add a vision provider (GROQ_API_KEY, OPENCODE_GO_API_KEY or local Ollama vision) on the server, or try again later.",
       code: "image_scan_unavailable"
     });
   }
@@ -7772,6 +7776,14 @@ app.listen(PORT, () => {
   // agent schedules or stop/start agents from the Command Agent Centre.
   if (!ISOLATED_TEST_MODE) {
     try {
+      // P1 persistence (opt-in): AGENT_PERSISTENCE=db hydrates agent memory/
+      // tasks/audit from Supabase RPCs and writes through on every change.
+      // Default off — memory-only behaviour is unchanged.
+      if (String(process.env.AGENT_PERSISTENCE || "").trim() === "db" && SUPABASE_READY && CREDIT_FULFILL_SECRET) {
+        require("./agentEngine")
+          .configurePersistence({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY, secret: CREDIT_FULFILL_SECRET })
+          .catch((err) => console.error("Agent persistence hydration failed:", err.message));
+      }
       const agentConnector = require("./agentConnector");
       agentConnector.connectAllAgents();
       const agentScheduler = require("./agentScheduler");

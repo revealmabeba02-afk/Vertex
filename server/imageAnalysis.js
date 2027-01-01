@@ -879,7 +879,11 @@ async function callGroqVision({ buffer, mimeType, timeframe, apiKey, timeoutMs =
 // via Promise.any, so it only wins when nothing else answers.
 const OLLAMA_VISION_MODEL = (process.env.OLLAMA_VISION_MODEL || "").trim();
 const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
-async function callOllamaVision({ buffer, mimeType, timeframe, timeoutMs = 180000, newsContext }) {
+// CPU vision models can need much longer than cloud APIs. Keep the product
+// default conservative, but let a local/self-hosted runner raise the cap.
+const OLLAMA_VISION_TIMEOUT_MS = Math.max(30000, Number(process.env.OLLAMA_VISION_TIMEOUT_MS) || 180000);
+const OLLAMA_VISION_NUM_PREDICT = Math.max(200, Math.min(2000, Number(process.env.OLLAMA_VISION_NUM_PREDICT) || 1500));
+async function callOllamaVision({ buffer, mimeType, timeframe, timeoutMs = OLLAMA_VISION_TIMEOUT_MS, newsContext }) {
   const prompt = `${buildSystemPrompt()}\n\n${buildUserPrompt(promptTimeframe(timeframe), newsContext)}`;
   let response;
   try {
@@ -889,7 +893,7 @@ async function callOllamaVision({ buffer, mimeType, timeframe, timeoutMs = 18000
       body: JSON.stringify({
         model: OLLAMA_VISION_MODEL,
         stream: false,
-        options: { temperature: 0.2, num_predict: 1500 },
+        options: { temperature: 0.2, num_predict: OLLAMA_VISION_NUM_PREDICT },
         messages: [{ role: "user", content: prompt, images: [buffer.toString("base64")] }]
       }),
       signal: AbortSignal.timeout(timeoutMs)
@@ -1001,7 +1005,7 @@ async function analyzeChartImage({ buffer, mimeType, timeframe, apiKey, geminiKe
         buffer: shrunk.buffer,
         mimeType: shrunk.mimeType,
         timeframe,
-        timeoutMs: 180000,
+        timeoutMs: OLLAMA_VISION_TIMEOUT_MS,
         newsContext
       }).then((value) => ({ provider: "Ollama local", value }))
     );
