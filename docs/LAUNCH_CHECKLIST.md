@@ -6,12 +6,11 @@
 [`PRODUCTION_AUTH_HOTFIX.md`](PRODUCTION_AUTH_HOTFIX.md) and
 [`STAGING_SCAN_PROOF_2027-01-01.md`](STAGING_SCAN_PROOF_2027-01-01.md).
 
-**Live production:** `https://vertex-9s4c.onrender.com`, commit **`44745ce`**
-(deployed 2027-01-01 by owner Manual Deploy; `main` = `44745ce`). Includes the
-reviewed launch hardening + branch polish from `fix/scanner-session-bounce`:
-`/support` returns 200, `/config.js` has no blank PayPal links, first-run
-scanner guidance card is live, auth gate passes, and the school sentinel includes
-the full site crawl.
+**Live production:** `https://vertex-9s4c.onrender.com`, commit **`e85097f`**
+(deployed 2027-01-01; `main` = `accfca8` pending Render pickup). Includes launch
+hardening, first-run scanner guidance, full site crawl in the school sentinel,
+and UI accessibility/mobile polish (78/78 UI checks). Verified: 3/3 deploy steps,
+24/24 paths ok, auth gate passes.
 Production Supabase ref `xeqxxyamqyocjjgbgjaj`; staging ref
 `wdiiuuopujutpexbwvjm` (never cross-connect).
 
