@@ -91,8 +91,12 @@ The dummy-token probe now reaches Supabase validation, proving the regex outage 
 
 Production database notes remain unchanged:
 
-- F23 (`f23_support_suggestion_restore.sql`) is applied to staging but **not** production.
-- P1 `agent_persistence.sql` is applied to staging but **not** production; production code stays memory-only unless `AGENT_PERSISTENCE=db` is explicitly set and the SQL is applied.
+- F23 (`f23_support_suggestion_restore.sql`) is applied to staging but **not** production. A read-only production grant check shows `system_set_ai_reply` currently has EXECUTE only for `postgres`/`service_role`, not `anon`/`authenticated`, so support AI suggestions remain broken until F23 is applied.
+- F24 (`f24_scan_history_source_starred.sql`) was needed on staging and is applied there. A read-only production check shows production already has `scan_history.source` and `scan_history.starred`, so F24 is not required there.
+- P1 `agent_persistence.sql` is applied to staging but **not** production; production has none of the three agent persistence tables and code stays memory-only unless `AGENT_PERSISTENCE=db` is explicitly set and the SQL is applied.
+
+The full authenticated staging scan, refund and history evidence is recorded in
+`docs/STAGING_SCAN_PROOF_2027-01-01.md`.
 
 ## Post-deploy verification command
 

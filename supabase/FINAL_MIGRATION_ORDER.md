@@ -63,16 +63,22 @@ Fresh install:
 19. `f23_support_suggestion_restore.sql` (re-grants EXECUTE on the secret-gated
     AI support-suggestion writer that the F-21 sweep accidentally removed;
     applied to staging 2027-01-01, production pending)
-20. Optional P1 agent persistence: `agent_persistence.sql` (agent memory, task
+20. `f24_scan_history_source_starred.sql` (adds the `scan_history.source` and
+    `starred` columns the current History API and admin usage RPC expect;
+    applied to staging 2027-01-01 after a real scan exposed the missing source
+    column. Production was read-only verified to already have both columns, so
+    this is for staging/older installs and fresh migration completeness.)
+21. Optional P1 agent persistence: `agent_persistence.sql` (agent memory, task
     and audit tables/RPCs). Applied to staging 2027-01-01 and activated only
     with `AGENT_PERSISTENCE=db`; leave the env flag off unless this migration
     has been applied. Production still requires separate owner approval.
-21. Run the staging SQL tests and the read-only catalog audit.
+22. Run the staging SQL tests and the read-only catalog audit.
 
 Existing-install upgrade: take the verified backup/PITR first, then apply
-F-19 security, F-19 billing, F-20, F-21, F-22 and F-23 in one reviewed window
-with the matching code deploy. Apply `agent_persistence.sql` only when enabling
-`AGENT_PERSISTENCE=db`; the code remains memory-only when that flag is absent.
+F-19 security, F-19 billing, F-20, F-21, F-22, F-23 and F-24 in one reviewed
+window with the matching code deploy. Apply `agent_persistence.sql` only when
+enabling `AGENT_PERSISTENCE=db`; the code remains memory-only when that flag is
+absent.
 Do not re-run an old setup file unless it has been audited; several historical
 files are not the current source of truth. The retired `whop_setup.sql` file is
 intentionally absent from this branch; do not restore or re-run it.

@@ -4,7 +4,7 @@
 
 const assert = require("assert");
 const { mapFxSynapseToAnalysis } = require("../server/analysisMapper");
-const { prepareImage } = require("../server/imageAnalysis");
+const { prepareImage, validateImageTradePlan } = require("../server/imageAnalysis");
 
 const tests = [];
 function test(name, fn) {
@@ -66,6 +66,44 @@ async function main() {
     const out = await prepareImage(png, "image/png");
     assert(out.buffer.length > 0);
     assert(out.mimeType);
+  });
+
+  test("a correctly sided Long plan passes the safety check", () => {
+    assert.doesNotThrow(() => validateImageTradePlan({
+      potential_entries: [{ type: "Long", entry_zone: "100" }],
+      stop_loss: { suggestion: "99" },
+      take_profit: [{ target: "102" }]
+    }));
+  });
+
+  test("a Long stop above entry is rejected instead of shown", () => {
+    assert.throws(
+      () => validateImageTradePlan({
+        potential_entries: [{ type: "Long", entry_zone: "100" }],
+        stop_loss: { suggestion: "101" },
+        take_profit: [{ target: "102" }]
+      }),
+      /wrong side/
+    );
+  });
+
+  test("the observed bad Short plan (stop below entry) is rejected", () => {
+    assert.throws(
+      () => validateImageTradePlan({
+        potential_entries: [{ type: "Short", entry_zone: "50395.11" }],
+        stop_loss: { suggestion: "50387.85" },
+        take_profit: [{ target: "50380.59" }]
+      }),
+      /wrong side/
+    );
+  });
+
+  test("a result without numeric entry/stop is not treated as a trade plan", () => {
+    assert.doesNotThrow(() => validateImageTradePlan({
+      potential_entries: [],
+      stop_loss: { suggestion: "—" },
+      take_profit: []
+    }));
   });
 
   const failed = tests.filter((t) => !t.ok);
