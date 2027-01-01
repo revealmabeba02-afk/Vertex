@@ -62,7 +62,7 @@ Fresh install:
     the optional manual/Peach wrappers and drops the retired Whop function)
 19. `f23_support_suggestion_restore.sql` (re-grants EXECUTE on the secret-gated
     AI support-suggestion writer that the F-21 sweep accidentally removed;
-    applied to staging 2027-01-01, production pending)
+    applied to staging and production on 2027-01-01, production grant verified)
 20. `f24_scan_history_source_starred.sql` (adds the `scan_history.source` and
     `starred` columns the current History API and admin usage RPC expect;
     applied to staging 2027-01-01 after a real scan exposed the missing source

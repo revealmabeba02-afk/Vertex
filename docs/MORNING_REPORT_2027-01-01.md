@@ -5,9 +5,9 @@
 The production login/scan outage was found, fixed, tested and deployed. A real
 authenticated staging chart scan completed end-to-end, including charge,
 vision result, refund-on-failure and history verification. Production is live
-and healthy. The remaining production database item is the optional F23
-support-suggestion grant, which the owner chose not to apply during the
-overnight guard-only deploy.
+and healthy. The F23 support-suggestion grant was subsequently applied to production after
+the owner said “do it”; the remaining items are owner-only credential/phone
+checks and optional P1 persistence.
 
 ## Production state
 
@@ -123,10 +123,11 @@ Read-only checks showed:
 - `scan_history` SELECT/INSERT/UPDATE/DELETE policies exist.
 - P1 agent persistence tables are absent, as expected; production code remains
   memory-only because `AGENT_PERSISTENCE` is not enabled.
-- F23 is **not** effectively applied: `system_set_ai_reply` currently has
-  EXECUTE only for `postgres` and `service_role`, not `anon`/`authenticated`.
-  Support AI suggestion saving remains broken until
-  `supabase/f23_support_suggestion_restore.sql` is applied.
+- F23 **was applied to production after the owner's “do it” approval**.
+  `system_set_ai_reply(uuid, text, text, text)` now has EXECUTE for `anon`,
+  `authenticated`, `postgres` and `service_role`. The function body and its
+  internal `support_secret` gate were not changed; an end-to-end support draft
+  still requires the matching `SUPPORT_FULFILL_SECRET` in Render.
 
 ## Tests
 
@@ -162,9 +163,8 @@ Highlights:
 2. If the production scan reports a vision/provider error, check the Groq key
    in Render. A Groq key was present in local production env, but the key
    exposed in chat history should be rotated and replaced.
-3. Approve/apply F23 in the production Supabase SQL editor when ready:
-   `supabase/f23_support_suggestion_restore.sql`. It only restores EXECUTE on
-   the secret-gated support suggestion writer.
+3. F23 is already applied. If support AI drafts still fail, verify
+   `SUPPORT_FULFILL_SECRET` in Render matches `support_config.support_secret`.
 4. Do **not** apply F24 to production as a required fix; the columns already
    exist.
 5. P1 production persistence remains optional and separate: backup first,
