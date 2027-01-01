@@ -89,6 +89,24 @@ test("large admin uploads require the PIN before multer parses them", () => {
   assert(server.includes('app.post("/api/admin/image-self-test", requireAdminPin, upload.single'));
 });
 
+test("Bearer auth regex recognizes a normal Authorization header", () => {
+  // Regression: /^Bearer\\s+/ in a regex literal matches a literal backslash
+  // followed by 's', not whitespace. That made requireUser reject every real
+  // Bearer token with the generic login error.
+  assert(!/Bearer\\\\s/.test(server), "double-escaped Bearer whitespace regex remains");
+  const authHeader = "Bearer abc.def.ghi";
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
+  assert(match && match[1] === "abc.def.ghi");
+  assert(server.includes('const match = /^Bearer\\s+(.+)$/i.exec(req.headers.authorization || "");'));
+  assert(server.includes('if (!/^Bearer\\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";'));
+});
+
+test("image scan availability gate counts local Ollama vision", () => {
+  assert(server.includes('const ollamaVisionEnabled = Boolean((process.env.OLLAMA_VISION_MODEL || "").trim());'));
+  assert(server.includes("!GROQ_API_KEY && !ollamaVisionEnabled"));
+  assert(!/if \(!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY\) \{/.test(server));
+});
+
 test("multer is on the patched 2.x line", () => {
   const pkg = JSON.parse(read("server/package.json"));
   assert(pkg.dependencies.multer.startsWith("^2."));

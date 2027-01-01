@@ -2119,7 +2119,7 @@ function clientIp(req) {
 function intrusionUser(req) {
   if (req.user && req.user.email) return String(req.user.email);
   if (req.user && req.user.id) return String(req.user.id);
-  if (!/^Bearer\\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
+  if (!/^Bearer\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
   return "invalid-token";
 }
 
@@ -2173,7 +2173,7 @@ async function requireUser(req, res, next) {
   }
   const onAdmin = String(req.path || "").startsWith("/api/admin/");
   const onScan = isScanRoute(req);
-  const match = /^Bearer\\s+(.+)$/i.exec(req.headers.authorization || "");
+  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) {
     if (onAdmin) detectIntrusion(req, "admin route hit without auth");
     else if (onScan) detectIntrusion(req, "scan without auth token");
@@ -6430,9 +6430,10 @@ setInterval(() => {
 // One scan is charged up front, a failure refunds it, and the job saves history.
 // If no vision key is present the route answers 503 before charging anything.
 app.post(["/api/analyze-image", "/api/scan"], requireUser, scanBanCheck, scanNetworkHourLimiter, scanNetworkDayLimiter, analyzeLimiter, upload.single("chart"), async (req, res) => {
-  if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY) {
+  const ollamaVisionEnabled = Boolean((process.env.OLLAMA_VISION_MODEL || "").trim());
+  if (!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY && !ollamaVisionEnabled) {
     return res.status(503).json({
-      error: "Chart-photo reading isn't switched on yet. Add a vision key (GROQ_API_KEY or OPENCODE_GO_API_KEY) on the server, or try again later.",
+      error: "Chart-photo reading isn't switched on yet. Add a vision provider (GROQ_API_KEY, OPENCODE_GO_API_KEY or local Ollama vision) on the server, or try again later.",
       code: "image_scan_unavailable"
     });
   }
