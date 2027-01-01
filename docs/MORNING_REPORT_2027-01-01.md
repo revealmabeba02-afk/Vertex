@@ -126,8 +126,10 @@ Read-only checks showed:
 - F23 **was applied to production after the owner's “do it” approval**.
   `system_set_ai_reply(uuid, text, text, text)` now has EXECUTE for `anon`,
   `authenticated`, `postgres` and `service_role`. The function body and its
-  internal `support_secret` gate were not changed; an end-to-end support draft
-  still requires the matching `SUPPORT_FULFILL_SECRET` in Render.
+  internal `support_secret` gate were not changed. Read-only production check
+  shows `support_config.support_secret` is present with length 64; an
+  end-to-end support draft still requires the matching
+  `SUPPORT_FULFILL_SECRET` environment variable in Render.
 
 ## Tests
 
