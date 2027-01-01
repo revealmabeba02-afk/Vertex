@@ -28,11 +28,11 @@ from `docs/MORNING_REPORT_2027-01-01.md`,
 |---|---|
 | Production site | <https://vertex-9s4c.onrender.com> |
 | Production Render service | `vertex-9s4c` (free plan, Node 22, root dir `server/`) |
-| **Live production commit** | **`44745ce`** (owner Manual Deploy of `c428029` + docs note) |
+| **Live production commit** | **`e85097f`** (verified 2027-01-01; UI accessibility/mobile polish) |
 | Production Supabase project ref | `xeqxxyamqyocjjgbgjaj` |
 | Staging Supabase project ref | `wdiiuuopujutpexbwvjm` |
-| Merged feature branch | `fix/scanner-session-bounce` |
-| `main` / `origin/main` | `44745ce` |
+| Merged feature branches | `fix/scanner-session-bounce`, `fix/ui-polish`, `fix/aria-refs` |
+| `main` / `origin/main` | `fccfe03` (code = `accfca8`; ARIA fix pending Render pickup) |
 
 **Expect drift.** Check what is actually live before any incident action:
 
@@ -47,7 +47,7 @@ git log --oneline -5
 git status --short
 ```
 
-If the live `commit` is newer than `44745ce`, use the live code and its
+If the live `commit` is newer than `e85097f`, use the live code and its
 `git show <commit>:...` contents as the source of truth.
 
 ---
@@ -70,7 +70,7 @@ Example shape:
   "provider": "vertex-feed",
   "accounts": true,
   "credits": true,
-  "commit": "44745ce",
+  "commit": "e85097f",
   "nodeVersion": "v22.x",
   "uptimeSec": 1234
 }

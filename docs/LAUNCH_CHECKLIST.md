@@ -14,7 +14,7 @@ and UI accessibility/mobile polish (78/78 UI checks). Verified: 3/3 deploy steps
 Production Supabase ref `xeqxxyamqyocjjgbgjaj`; staging ref
 `wdiiuuopujutpexbwvjm` (never cross-connect).
 
-## Safe work completed and deployed (`44745ce`)
+## Safe work completed and deployed (`e85097f`)
 - [x] Production auth outage fixed: `/^Bearer\s+(.+)$/i` in `server/server.js`;
       verified with `node scripts/verify-auth-gate.js` (401 session-expired).
 - [x] Dead-session chart rescue: IndexedDB `vertex-scan-drafts` + `/login?stay=1`,
