@@ -35,6 +35,17 @@ for (const f of pages) {
     assert(/<title[^>]*>\s*\S[^<]*<\/title>/i.test(h), "missing title");
     assert(/<meta\s+name=["']theme-color["']/i.test(h), "missing theme-color");
   });
+  test(`${f}: all aria/label references resolve to real IDs`, () => {
+    const ids = new Set([...h.matchAll(/\bid=["']([^"']+)["']/gi)].map((m) => m[1]));
+    for (const m of h.matchAll(/\baria-(?:labelledby|controls|describedby)=["']([^"']+)["']/gi)) {
+      for (const ref of m[1].split(/\s+/)) {
+        if (ref) assert(ids.has(ref), `${m[0]} points to missing #${ref}`);
+      }
+    }
+    for (const m of h.matchAll(/<label[^>]*\bfor=["']([^"']+)["']/gi)) {
+      assert(ids.has(m[1]), `label[for] points to missing #${m[1]}`);
+    }
+  });
   test(`${f}: no unsafe target=_blank links`, () => {
     for (const m of h.matchAll(/<a\b[^>]*target=["']_blank["'][^>]*>/gi)) {
       assert(/rel=["'][^"']*noopener/i.test(m[0]), "target=_blank without rel=noopener");
