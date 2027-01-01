@@ -13,6 +13,8 @@
 // feature that needs a vision model; when neither key is present the route
 // answers 503 before spending anything, before any credit is touched.
 
+const http = require("http");
+const https = require("https");
 const sharp = require("sharp");
 
 // Reject decompression bombs before they can exhaust the 512 MB instance.
@@ -295,6 +297,44 @@ function refineStopLoss(result) {
   }
 }
 
+// Last-line safety check for model-generated trade levels. A vision model can
+// read the correct bias but place a stop on the wrong side (observed with a
+// local CPU model: Short entry 50395, stop 50387). Showing that as a trade
+// plan is dangerous; the job fails and the existing refund path returns the
+// scan instead of presenting an invalid risk definition.
+function validateImageTradePlan(result) {
+  const first = Array.isArray(result.potential_entries) ? result.potential_entries[0] : null;
+  if (!first) return { actionable: false };
+
+  const entry = parsePrice(first.entry_zone);
+  const stop = parsePrice(result.stop_loss && result.stop_loss.suggestion);
+  if (entry == null || stop == null) return { actionable: false };
+
+  const isShort = /short|sell/i.test(String(first.type || ""));
+  const stopOnWrongSide = isShort ? stop <= entry : stop >= entry;
+  if (stopOnWrongSide) {
+    const err = new Error("The reader placed the stop on the wrong side of the entry. Please rescan a clearer chart or use H1/H4.");
+    err.code = "invalid_trade_plan";
+    err.status = 502;
+    throw err;
+  }
+
+  const targets = (Array.isArray(result.take_profit) ? result.take_profit : [])
+    .map((t) => parsePrice(t && t.target))
+    .filter((n) => n != null);
+  if (targets.length) {
+    const hasSaneTarget = targets.some((target) => (isShort ? target < entry : target > entry));
+    if (!hasSaneTarget) {
+      const err = new Error("The reader returned targets on the wrong side of the entry. Please rescan a clearer chart or use H1/H4.");
+      err.code = "invalid_trade_plan";
+      err.status = 502;
+      throw err;
+    }
+  }
+
+  return { actionable: true, entry, stop };
+}
+
 function mapImageAnalysis(payload, timeframe) {
   const bias = BIASES.includes(payload.market_bias) ? payload.market_bias : "Neutral / Ranging";
   const confidence = pickConfidence(payload.confidence);
@@ -404,6 +444,7 @@ function mapImageAnalysis(payload, timeframe) {
   };
 
   refineStopLoss(result);
+  validateImageTradePlan(result);
   return result;
 }
 
@@ -883,22 +924,61 @@ const OLLAMA_BASE_URL = (process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434"
 // default conservative, but let a local/self-hosted runner raise the cap.
 const OLLAMA_VISION_TIMEOUT_MS = Math.max(30000, Number(process.env.OLLAMA_VISION_TIMEOUT_MS) || 180000);
 const OLLAMA_VISION_NUM_PREDICT = Math.max(200, Math.min(2000, Number(process.env.OLLAMA_VISION_NUM_PREDICT) || 1500));
+
+// Node's global fetch/undici applies a ~300s body timeout even when the caller
+// passes a longer AbortSignal. CPU vision can exceed that while still making
+// progress, so the loopback Ollama call uses http(s) directly and honors the
+// configured timeout.
+function ollamaHttpRequest(urlString, payload, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let url;
+    try { url = new URL(urlString); } catch (err) { reject(err); return; }
+    const body = JSON.stringify(payload);
+    const transport = url.protocol === "https:" ? https : http;
+    const req = transport.request({
+      hostname: url.hostname,
+      port: url.port || (url.protocol === "https:" ? 443 : 80),
+      path: `${url.pathname}${url.search}`,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": Buffer.byteLength(body)
+      }
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => {
+        const text = Buffer.concat(chunks).toString("utf8");
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+        resolve({
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          status: res.statusCode,
+          data,
+          text: async () => text,
+          json: async () => data
+        });
+      });
+    });
+    req.on("error", reject);
+    req.setTimeout(timeoutMs, () => req.destroy(new Error(`Ollama request timed out after ${timeoutMs}ms`)));
+    req.write(body);
+    req.end();
+  });
+}
+
 async function callOllamaVision({ buffer, mimeType, timeframe, timeoutMs = OLLAMA_VISION_TIMEOUT_MS, newsContext }) {
   const prompt = `${buildSystemPrompt()}\n\n${buildUserPrompt(promptTimeframe(timeframe), newsContext)}`;
   let response;
   try {
-    response = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: OLLAMA_VISION_MODEL,
-        stream: false,
-        options: { temperature: 0.2, num_predict: OLLAMA_VISION_NUM_PREDICT },
-        messages: [{ role: "user", content: prompt, images: [buffer.toString("base64")] }]
-      }),
-      signal: AbortSignal.timeout(timeoutMs)
-    });
+    response = await ollamaHttpRequest(`${OLLAMA_BASE_URL}/api/chat`, {
+      model: OLLAMA_VISION_MODEL,
+      stream: false,
+      options: { temperature: 0.2, num_predict: OLLAMA_VISION_NUM_PREDICT },
+      messages: [{ role: "user", content: prompt, images: [buffer.toString("base64")] }]
+    }, timeoutMs);
   } catch (err) {
+    console.error("Ollama vision request failed:", err && err.message ? err.message : err);
     const e = new Error("Local Ollama vision took too long or could not be reached. Please try again.");
     e.status = 502;
     e.cause = err;
@@ -1101,4 +1181,4 @@ async function prepareImage(buffer, mimeType) {
   }
 }
 
-module.exports = { analyzeChartImage, mapImageAnalysis, prepareImage };
+module.exports = { analyzeChartImage, mapImageAnalysis, prepareImage, validateImageTradePlan };
