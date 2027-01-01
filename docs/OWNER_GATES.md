@@ -63,8 +63,15 @@ only — it does **not** back up Supabase production data (`xeqxxyamqyocjjgbgjaj
 
 1. In Supabase dashboard → project `xeqxxyamqyocjjgbgjaj` → **Backups**, enable
    Point-in-Time Recovery / scheduled backups if available on your plan.
-2. Or take a verified logical export (`supabase db dump` / `pg_dump`) and store
-   it **outside** the repo (e.g. `C:\Users\respo\Vertex-Backups\db\`).
+2. Or take a verified logical export and store it **outside** the repo
+   (`C:\Users\respo\Vertex-Backups\db\`). A guarded helper is ready:
+   ```powershell
+   # One-time interactive setup (owner only):
+   supabase login
+   supabase link --project-ref xeqxxyamqyocjjgbgjaj
+   # Then export + verify (refuses to cross-connect staging/prod):
+   powershell -ExecutionPolicy Bypass -File .\scripts\backup\vertex-prod-db-dump.ps1 -ConfirmProductionRef xeqxxyamqyocjjgbgjaj
+   ```
 3. Do one restore drill into a disposable staging project before trusting it.
 
 **Done when:** at least one verified production database recovery point exists
@@ -126,6 +133,7 @@ outside the repository.
 ---
 
 ## Quick reference
+- Gate readiness check (read-only, honest status): `node scripts/owner-gates-check.js`
 - Full ops/incident procedures: `docs/RUNBOOK.md`
 - Full launch checklist: `docs/LAUNCH_CHECKLIST.md`
 - Deploy + verification wrapper: `node scripts/verify-deploy.js`
