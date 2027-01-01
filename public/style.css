@@ -1257,8 +1257,9 @@ body.page-app::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='h
   scroll-margin-top: 96px;
 }
 
-/* Nothing to show until a scan starts, so the card is not drawn at all. */
-.output.is-idle { display: none; }
+/* Before the first scan, show a compact guidance card instead of an empty box. */
+.output.is-idle { margin-top: 22px; padding: 18px 22px; }
+.output.is-idle .state--empty { min-height: 0; padding: 4px 0; }
 
 /* Image analysis is a dedicated page, not a result card below the form. */
 .view-scan--result .hero { display: none; }
@@ -1583,6 +1584,44 @@ body.scanning .mobile-topbar {
   color: var(--bear);
   background: color-mix(in srgb, var(--bear) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--bear) 35%, transparent);
+}
+
+.state--empty {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 30px 20px;
+}
+
+.state-empty__icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  font-size: 20px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.state-empty__title {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--text);
+}
+
+.state-empty__text {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 14px;
+  max-width: 42ch;
+  line-height: 1.6;
 }
 
 .state--error .ghost-btn { align-self: center; margin-top: 4px; }

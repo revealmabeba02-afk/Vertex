@@ -323,7 +323,11 @@
   <!-- ============ OUTPUT ============ -->
   <section class="output is-idle" id="output" aria-label="Analysis results" aria-live="polite">
 
-    <div id="state-empty" class="state state--empty"></div>
+    <div id="state-empty" class="state state--empty">
+      <span class="state-empty__icon" aria-hidden="true">◈</span>
+      <p class="state-empty__title">Your read appears here</p>
+      <p class="state-empty__text">Upload a clear chart screenshot, pick its timeframe, then tap <strong>Scan chart</strong>. H1 and H4 charts usually read best.</p>
+    </div>
 
     <div id="state-loading" class="state state--loading" hidden>
       <div class="scan-hud">
