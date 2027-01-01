@@ -18,3 +18,6 @@ server/.agent-scheduler.local.json
 server/.support-cases.local.json
 server/.agent-engine.local.json
 server/.agent-events.local.json
+
+# Local moved backups / archived files (never commit)
+backups/

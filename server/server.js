@@ -1230,6 +1230,7 @@ app.get("/signup", (req, res) => sendFreshPage(res, "signup.html"));
 app.get("/forgot-password", (req, res) => sendFreshPage(res, "forgot-password.html"));
 app.get("/privacy", (req, res) => sendFreshPage(res, "privacy.html"));
 app.get("/terms", (req, res) => sendFreshPage(res, "terms.html"));
+app.get("/support", (req, res) => sendFreshPage(res, "support.html"));
 app.get("/update-password", (req, res) => sendFreshPage(res, "update-password.html"));
 app.get("/app", (req, res) => sendFreshPage(res, "app.html"));
 app.get("/status", (req, res) => sendFreshPage(res, "status.html"));
@@ -2055,7 +2056,7 @@ app.get("/config.js", (req, res) => {
         paypalHandle: PAYPAL_ME_HANDLE || "",
         // Optional branded checkout links, one per bundle. Payment URLs are
         // meant to be public; the buyer is sent straight to PayPal.
-        paypalCheckout: PAYPAL_CHECKOUT_LINKS,
+        paypalCheckout: Object.fromEntries(Object.entries(PAYPAL_CHECKOUT_LINKS).filter(([, url]) => Boolean(url))),
         // PayPal is the only payment method. Flag makes that explicit so the
         // UI never falls through to a disabled provider.
         paypalEnabled: PAYPAL_READY,
@@ -2091,17 +2092,14 @@ app.use(
 app.use("/customer", express.static(path.join(__dirname, "..", "customer", "public"), {
   setHeaders: (res) => res.set("Cache-Control", "no-cache")
 }));
-// Serve customer landing page at root
-app.get("/", (req, res, next) => {
-  // Only serve customer landing if not an API or admin request
-  if (req.path.startsWith("/api") || req.path.startsWith("/admin")) return next();
-  res.sendFile(path.join(__dirname, "..", "customer", "pages", "landing.html"));
+// The active scanner/auth/landing pages live in /pages and are registered
+// earlier. The /customer tree is the separate Phase-2 rebuild; only its
+// standalone /pay page is currently routed. Do not re-register /, /login,
+// /signup or /app here: Express uses the first matching route, so those
+// customer/ pages were unreachable and editing them would not change production.
+app.get("/pay", (req, res) => {
+  res.sendFile(path.join(__dirname, "..", "customer", "pages", "pay.html"));
 });
-for (const page of ["signup", "login", "app", "pay"]) {
-  app.get("/" + page, (req, res) => {
-    res.sendFile(path.join(__dirname, "..", "customer", "pages", page + ".html"));
-  });
-}
 
 // --- Auth gate ---------------------------------------------------------------
 // The browser sends its Supabase access token; Supabase confirms who it
@@ -3326,6 +3324,29 @@ function claimIdempotencyKey(req) {
   return /^[A-Za-z0-9._:-]{8,100}$/.test(key) ? key : null;
 }
 
+// Best-effort duplicate-notification guard for manual PayPal claims. The
+// database already reuses one pending order per user/bundle/window; this keeps
+// a double-tap or retry from ringing the owner's push + support ticket twice.
+// In-memory only: a restart can forget the guard, but order reuse still stops
+// duplicate pending orders and Mark-as-paid remains a human action.
+const RECENT_PAYPAL_CLAIMS = new Map();
+const PAYPAL_CLAIM_DEDUPE_MS = 60 * 60 * 1000;
+function paypalClaimDedupeKey(req, claimOrder, bundle) {
+  const explicit = claimIdempotencyKey(req);
+  if (explicit) return `key:${req.user.id}:${explicit}`;
+  if (claimOrder?.id) return `order:${req.user.id}:${claimOrder.id}`;
+  return `bundle:${req.user.id}:${String(bundle || "").toLowerCase()}`;
+}
+function rememberPaypalClaimIfNew(key) {
+  const now = Date.now();
+  for (const [existingKey, at] of RECENT_PAYPAL_CLAIMS) {
+    if (now - at > PAYPAL_CLAIM_DEDUPE_MS) RECENT_PAYPAL_CLAIMS.delete(existingKey);
+  }
+  if (RECENT_PAYPAL_CLAIMS.has(key)) return false;
+  RECENT_PAYPAL_CLAIMS.set(key, now);
+  return true;
+}
+
 async function createCreditOrder(req, bundle) {
   // One open order per bundle is enough: a second click on Buy, or the
   // "I've paid" claim that follows opening checkout, reuses the pending order
@@ -3473,6 +3494,17 @@ app.post("/api/credits/paypal-claim", requireUser, async (req, res) => {
       : Number.isFinite(shownAmount) && shownAmount > 0
       ? shownAmount
       : null;
+
+  const claimDedupeKey = paypalClaimDedupeKey(req, claimOrder, bundle);
+  if (!rememberPaypalClaimIfNew(claimDedupeKey)) {
+    return res.json({
+      ok: true,
+      duplicate: true,
+      orderId: orderRef || null,
+      message: "Claim already received. The owner will confirm the PayPal payment and add credits after verification."
+    });
+  }
+
   try {
     notify({
       title: "001: PayPal payment claimed",
@@ -5180,15 +5212,30 @@ async function checkScanProvider() {
   if (ISOLATED_TEST_MODE) {
     return { ok: true, detail: "Not probed — isolation mode.", skipped: true };
   }
-  if (!FXSYNAPSE_API_KEY) return { ok: false, detail: "FXSYNAPSE_API_KEY not configured." };
-  try {
-    // Network reachability only — this does not spend a scan or confirm the
-    // account has an active plan, just that the provider's server answers.
-    const r = await fetch(FXSYNAPSE_BASE_URL, { method: "GET", signal: AbortSignal.timeout(6000) });
-    return { ok: true, detail: `Reachable (HTTP ${r.status}). This does not confirm an active API plan.` };
-  } catch (err) {
-    return { ok: false, detail: `Could not reach ${FXSYNAPSE_BASE_URL}: ${err.message}` };
+  // "Chart scanning" means the uploaded-screenshot vision path. FXSynapse and
+  // TwelveData only enrich candles/SMC; the scanner can still read a chart
+  // without them via the built-in SMC fallback. Checking FX alone could show
+  // green while every image scan was 503, so the vision keys are the gate.
+  const visionConfigured = Boolean(
+    OPENCODE_GO_API_KEY ||
+    GEMINI_API_KEY ||
+    ANTHROPIC_API_KEY ||
+    GROQ_API_KEY ||
+    (process.env.OLLAMA_VISION_MODEL || "").trim()
+  );
+  if (!visionConfigured) {
+    return {
+      ok: false,
+      detail: "No chart vision provider configured (GROQ_API_KEY, OPENCODE_GO_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY or OLLAMA_VISION_MODEL)."
+    };
   }
+  const marketDataConfigured = Boolean(FXSYNAPSE_API_KEY || (process.env.TWELVEDATA_API_KEY || "").trim());
+  return {
+    ok: true,
+    detail: marketDataConfigured
+      ? "Chart vision provider configured; live candle enrichment key present."
+      : "Chart vision provider configured; candle enrichment uses the built-in fallback."
+  };
 }
 
 async function checkPaymentsConfigured() {

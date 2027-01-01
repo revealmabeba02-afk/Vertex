@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+  try {
+    if (localStorage.getItem("vertex-theme") === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+    var savedAccent = localStorage.getItem("vertex-accent-v2");
+    if (savedAccent) document.documentElement.setAttribute("data-accent", savedAccent);
+  } catch (e) {}
+</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0B0908" />
+<title>Support &amp; Refunds · Vertex Chart Scanner</title>
+<meta name="description" content="Get help with Vertex scans, PayPal credits, failed reads and refunds." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://vertex-9s4c.onrender.com/support" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/style.css" />
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="stylesheet" href="/site.css" />
+<style>
+  .legal-wrap { max-width: 820px; margin: 0 auto; padding: 48px 20px 80px; }
+  .legal-wrap h1 { font-size: clamp(28px, 4vw, 38px); margin-bottom: 6px; }
+  .legal-wrap .legal-updated { color: var(--text-faint); font-size: 13px; margin-bottom: 30px; }
+  .legal-wrap h2 { font-size: 19px; margin: 30px 0 10px; }
+  .legal-wrap p, .legal-wrap li { color: var(--text-dim); font-size: 14.5px; line-height: 1.7; }
+  .legal-wrap ul, .legal-wrap ol { padding-left: 20px; margin: 8px 0 16px; }
+  .legal-wrap a { color: var(--accent); }
+  .support-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 22px 0 8px; }
+  .support-card { border: 1px solid var(--border); border-radius: 16px; padding: 18px; background: color-mix(in srgb, var(--surface, #14100c) 72%, transparent); }
+  .support-card h3 { margin: 0 0 8px; font-size: 16px; color: var(--text); }
+  .support-card p { margin: 0 0 14px; font-size: 14px; }
+  .support-card .btn { width: 100%; justify-content: center; }
+  .legal-callout { border: 1px solid color-mix(in srgb, var(--bull, #2DAE78) 35%, var(--border)); border-radius: 14px; padding: 15px 17px; margin: 20px 0; background: color-mix(in srgb, var(--bull, #2DAE78) 8%, transparent); font-size: 14px; color: var(--text); }
+  .steps { counter-reset: step; list-style: none; padding-left: 0; }
+  .steps li { counter-increment: step; position: relative; padding-left: 42px; margin: 12px 0; }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 800; font-size: 13px; }
+  .muted { color: var(--text-faint); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar__pill">
+    <a class="brand" href="/" aria-label="Vertex Scanner home">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 200 200" width="20" height="20">
+          <defs>
+            <linearGradient id="vb-ring-sup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFF3E2"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="70%" stop-color="#7A4A1F"/><stop offset="100%" stop-color="#E8A24A"/></linearGradient>
+            <linearGradient id="vb-silver-sup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="45%" stop-color="#D7DEE0"/><stop offset="60%" stop-color="#8E9A9D"/><stop offset="100%" stop-color="#C7D1D3"/></linearGradient>
+            <linearGradient id="vb-green-sup" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFD9A0"/><stop offset="35%" stop-color="#E8A24A"/><stop offset="75%" stop-color="#C9822F"/><stop offset="100%" stop-color="#8A5320"/></linearGradient>
+            <linearGradient id="vb-sheen-sup" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.8"/><stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <radialGradient id="vb-bg-sup" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#1A120C"/><stop offset="100%" stop-color="#050302"/></radialGradient>
+            <clipPath id="vb-clip-sup"><rect x="6" y="6" width="188" height="188" rx="42"/></clipPath>
+          </defs>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="url(#vb-bg-sup)"/>
+          <rect x="6" y="6" width="188" height="188" rx="42" fill="none" stroke="url(#vb-ring-sup)" stroke-width="6"/>
+          <g clip-path="url(#vb-clip-sup)">
+            <path d="M -10 40 L 90 -10 L 220 -10 L 20 120 Z" fill="url(#vb-sheen-sup)" opacity="0.55"/>
+            <path d="M56,50 L100,152" fill="none" stroke="url(#vb-silver-sup)" stroke-width="24" stroke-linecap="round"/>
+            <path d="M100,152 L144,50" fill="none" stroke="url(#vb-green-sup)" stroke-width="24" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </span>
+      <span class="brand__name">Vertex Scanner</span>
+    </a>
+    <div class="topbar__actions">
+      <a class="btn btn--ghost" href="/app">Open app</a>
+      <a class="btn btn--ghost" href="/">Home</a>
+    </div>
+  </div>
+</header>
+
+<main class="legal-wrap">
+  <h1>Support &amp; refunds</h1>
+  <p class="legal-updated">We reply as soon as we can, usually the same day.</p>
+
+  <p>Need help with a scan, PayPal payment, credits, login or your account? Use one of the channels below. The fastest useful message includes the email address on your Vertex account, the approximate time, and a screenshot or scan ID if you have it.</p>
+
+  <div class="support-grid">
+    <section class="support-card">
+      <h3>WhatsApp</h3>
+      <p>Best for quick questions and payment confirmation.</p>
+      <a class="btn btn--primary" target="_blank" rel="noopener" href="https://wa.me/27679146550?text=Hi%20Vertex%20%E2%80%94%20I%20need%20help%20with%20my%20account">Message on WhatsApp</a>
+    </section>
+    <section class="support-card">
+      <h3>Email</h3>
+      <p>Best for account-specific payment, refund or deletion requests.</p>
+      <a class="btn btn--ghost" href="mailto:revealmabeba02@gmail.com?subject=Vertex%20Support%20Request">revealmabeba02@gmail.com</a>
+    </section>
+    <section class="support-card">
+      <h3>In the app</h3>
+      <p>Log in, open <strong>Help</strong>, and send the support form. Your account details are included securely.</p>
+      <a class="btn btn--ghost" href="/app#help">Open Help in Vertex</a>
+    </section>
+  </div>
+
+  <div class="legal-callout">
+    <strong>Failed scans are refunded automatically.</strong> If the image reader fails after a credit or free scan was used, Vertex refunds that scan. You do not need to request a refund for an ordinary failed read.
+  </div>
+
+  <h2>PayPal payment did not add credits</h2>
+  <ol class="steps">
+    <li>Open <strong>Credits</strong> in the app and tap <strong>I’ve paid</strong> after completing PayPal. This creates a pending order for the owner to check.</li>
+    <li>Make sure your <strong>Vertex account email</strong> was included in the PayPal note or is visible on the PayPal receipt.</li>
+    <li>Message WhatsApp or email with your Vertex email, PayPal receipt/transaction ID, bundle name and approximate payment time.</li>
+    <li>The owner verifies the payment in PayPal and marks the order paid. Credits are added manually, usually the same day.</li>
+  </ol>
+
+  <h2>Refunds</h2>
+  <ul>
+    <li><strong>Failed scan:</strong> automatic refund of the free scan or credit used.</li>
+    <li><strong>Duplicate payment or payment not credited:</strong> contact support with the receipt; verified errors are corrected with credits or a PayPal refund.</li>
+    <li><strong>Changed mind after successful scans:</strong> credit bundles are digital products and successful scans are consumed immediately, so refunds are decided case by case.</li>
+    <li><strong>Trading losses:</strong> Vertex is educational technical analysis, not financial advice; trading decisions and risk remain yours.</li>
+  </ul>
+
+  <h2>Before reporting a scan problem</h2>
+  <ul>
+    <li>Use a clear screenshot with the chart symbol, timeframe and price axis visible.</li>
+    <li>H1 or H4 charts usually read more cleanly than very crowded M1 charts.</li>
+    <li>If your session expires mid-scan, use <strong>Log in again</strong> on the error card — Vertex restores your chart and timeframe from this browser after sign-in, without submitting the scan automatically.</li>
+  </ul>
+
+  <h2>Account and data requests</h2>
+  <p>You can export your data or delete your account from <strong>Settings</strong> inside the app. For help, email <a href="mailto:revealmabeba02@gmail.com?subject=Vertex%20Account%20Request">revealmabeba02@gmail.com</a>. Payment records may be retained where required for accounting/tax records.</p>
+
+  <p class="muted">Vertex Chart Scanner provides technical analysis for education only. It is not financial advice.</p>
+</main>
+
+</body>
+</html>
