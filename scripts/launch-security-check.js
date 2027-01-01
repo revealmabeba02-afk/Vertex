@@ -107,6 +107,12 @@ test("image scan availability gate counts local Ollama vision", () => {
   assert(!/if \(!OPENCODE_GO_API_KEY && !GEMINI_API_KEY && !ANTHROPIC_API_KEY && !GROQ_API_KEY\) \{/.test(server));
 });
 
+test("status chart-scanning check measures vision, not optional FX candles", () => {
+  assert(server.includes("No chart vision provider configured"));
+  assert(server.includes("Chart vision provider configured"));
+  assert(!/if \(!FXSYNAPSE_API_KEY\) return \{ ok: false, detail: "FXSYNAPSE_API_KEY not configured\." \}/.test(server));
+});
+
 test("multer is on the patched 2.x line", () => {
   const pkg = JSON.parse(read("server/package.json"));
   assert(pkg.dependencies.multer.startsWith("^2."));

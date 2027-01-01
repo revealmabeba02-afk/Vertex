@@ -89,9 +89,14 @@ PAGES /, /login, /signup, /pay, /status: no horizontal overflow, 0 console error
 
 The dummy-token probe now reaches Supabase validation, proving the regex outage is gone.
 
+A second owner-approved production deploy followed at `0f0f6e5` with the
+wrong-side trade-plan safety guard and local-Ollama HTTP timeout hardening.
+Post-deploy verification again reported `ok=true`, the expected auth-gate 401,
+and `allOk=true` for accounts, chart scanning, payments and Q2.
+
 Production database notes remain unchanged:
 
-- F23 (`f23_support_suggestion_restore.sql`) is applied to staging but **not** production. A read-only production grant check shows `system_set_ai_reply` currently has EXECUTE only for `postgres`/`service_role`, not `anon`/`authenticated`, so support AI suggestions remain broken until F23 is applied.
+- F23 (`f23_support_suggestion_restore.sql`) was applied to staging and later to production after the owner's “do it” approval. Production grant verification shows EXECUTE for `anon`, `authenticated`, `postgres` and `service_role`; the internal support-secret gate remains unchanged.
 - F24 (`f24_scan_history_source_starred.sql`) was needed on staging and is applied there. A read-only production check shows production already has `scan_history.source` and `scan_history.starred`, so F24 is not required there.
 - P1 `agent_persistence.sql` is applied to staging but **not** production; production has none of the three agent persistence tables and code stays memory-only unless `AGENT_PERSISTENCE=db` is explicitly set and the SQL is applied.
 
