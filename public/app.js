@@ -81,6 +81,122 @@
     }
   }
 
+  // --------------------------------------------------------------
+  // Scan-draft rescue across the login redirect. A truly dead refresh token
+  // can only be fixed with a fresh login (a full navigation), which would
+  // otherwise lose the chosen chart. Store the image Blob + timeframe in
+  // IndexedDB — phone photos are too large for localStorage — and restore it
+  // once after returning from /login?stay=1. Restore never auto-submits: the
+  // customer presses Scan, so no scan/credit can happen by surprise.
+  // --------------------------------------------------------------
+  const SCAN_DRAFT_DB_NAME = "vertex-scan-drafts";
+  const SCAN_DRAFT_STORE = "drafts";
+  const SCAN_DRAFT_ID = "current";
+  const SCAN_DRAFT_RESTORE_KEY = "vertex_restore_scan_draft";
+  let restoredScanRequestId = null;
+  let authDraftSavePromise = null;
+
+  function scanDraftDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("IndexedDB unavailable"));
+        return;
+      }
+      const req = indexedDB.open(SCAN_DRAFT_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(SCAN_DRAFT_STORE)) db.createObjectStore(SCAN_DRAFT_STORE, { keyPath: "id" });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Could not open draft store"));
+    });
+  }
+
+  function draftStoreRequest(mode, fn) {
+    return scanDraftDb().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction(SCAN_DRAFT_STORE, mode);
+      const store = tx.objectStore(SCAN_DRAFT_STORE);
+      let result;
+      try { result = fn(store); } catch (err) { reject(err); return; }
+      tx.oncomplete = () => { db.close(); resolve(result && "result" in result ? result.result : result); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error("Draft transaction failed")); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error("Draft transaction aborted")); };
+    }));
+  }
+
+  async function saveScanDraft(file, timeframe, requestId) {
+    if (!file) return false;
+    try {
+      await draftStoreRequest("readwrite", (store) => store.put({
+        id: SCAN_DRAFT_ID,
+        blob: file,
+        name: file.name || "chart",
+        type: file.type || "image/jpeg",
+        size: file.size || 0,
+        lastModified: file.lastModified || Date.now(),
+        timeframe: timeframe || "",
+        requestId: requestId || null,
+        savedAt: Date.now()
+      }));
+      try { sessionStorage.setItem(SCAN_DRAFT_RESTORE_KEY, "1"); } catch { /* private mode */ }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function readScanDraft() {
+    try {
+      return await draftStoreRequest("readonly", (store) => store.get(SCAN_DRAFT_ID));
+    } catch {
+      return null;
+    }
+  }
+
+  async function clearScanDraft() {
+    restoredScanRequestId = null;
+    try { sessionStorage.removeItem(SCAN_DRAFT_RESTORE_KEY); } catch { /* ignore */ }
+    try { await draftStoreRequest("readwrite", (store) => store.delete(SCAN_DRAFT_ID)); } catch { /* ignore */ }
+  }
+
+  function draftToFile(draft) {
+    if (!draft || !draft.blob) return null;
+    const type = draft.type || draft.blob.type || "image/jpeg";
+    try {
+      return new File([draft.blob], draft.name || "chart", { type, lastModified: draft.lastModified || Date.now() });
+    } catch {
+      // Older browsers without File constructor still accept a Blob in FormData.
+      return draft.blob;
+    }
+  }
+
+  async function restoreScanDraftIfRequested() {
+    let requested = false;
+    try { requested = sessionStorage.getItem(SCAN_DRAFT_RESTORE_KEY) === "1"; } catch { /* ignore */ }
+    if (!requested) return false;
+
+    const draft = await readScanDraft();
+    const file = draftToFile(draft);
+    if (!file || !/^image\/(png|jpeg|webp)$/i.test(file.type || "")) {
+      await clearScanDraft();
+      return false;
+    }
+
+    restoredScanRequestId = draft.requestId || null;
+    if (draft.timeframe) {
+      const radio = document.querySelector(`input[name="tf"][value="${String(draft.timeframe).replace(/"/g, "")}"]`);
+      if (radio) radio.checked = true;
+      if (timeframeSelect) timeframeSelect.value = draft.timeframe;
+    }
+    setChartFile(file);
+    if (scanFallbackNote) {
+      scanFallbackNote.textContent = "Your chart and timeframe were restored. Press Scan when you’re ready.";
+      scanFallbackNote.hidden = false;
+    }
+    try { sessionStorage.removeItem(SCAN_DRAFT_RESTORE_KEY); } catch { /* ignore */ }
+    return true;
+  }
+
   // app.html hides the page (class "auth-check") until the session has been
   // checked, so a logged out visitor never sees the scanner flash up before
   // the redirect. It is revealed here, or by a timeout in app.html.
@@ -237,6 +353,7 @@
           }
           document.getElementById("account").hidden = false;
           revealPage();
+          restoreScanDraftIfRequested().catch(() => {});
           maybeStartOnboardTour();
           loadStreak(session);
         })
@@ -379,6 +496,7 @@
   const backToScannerBtn = document.getElementById("result-back-to-scanner");
   const errorText = document.getElementById("error-text");
   const retryBtn = document.getElementById("retry-btn");
+  const authReloginBtn = document.getElementById("auth-relogin-btn");
   const imageFallbackBtn = document.getElementById("image-fallback-btn");
   const scanAgainBtn = document.getElementById("scan-again-btn");
 
@@ -789,6 +907,7 @@
       if (chartFilename) chartFilename.textContent = "";
       if (chartFilesize) chartFilesize.textContent = "";
       updateScanBtnState();
+      clearScanDraft();
       return;
     }
     if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
@@ -1079,6 +1198,27 @@
       showState("empty");
     }
   });
+
+  if (authReloginBtn) {
+    authReloginBtn.addEventListener("click", async () => {
+      if (authReloginBtn.disabled || scanInFlight) return;
+      const originalLabel = authReloginBtn.textContent;
+      authReloginBtn.disabled = true;
+      authReloginBtn.textContent = "Saving chart…";
+      try {
+        if (authDraftSavePromise) await authDraftSavePromise;
+        else if (chartFile) await saveScanDraft(chartFile, timeframeSelect.value, restoredScanRequestId);
+        try { sessionStorage.setItem(SCAN_DRAFT_RESTORE_KEY, "1"); } catch { /* login still works */ }
+        // stay=1 forces the password form even if a stale local token looks
+        // unexpired; next returns to the scanner tab.
+        location.assign("/login?stay=1&next=" + encodeURIComponent("/app#scan"));
+      } catch {
+        authReloginBtn.disabled = false;
+        authReloginBtn.textContent = originalLabel;
+        location.assign("/login?stay=1&next=" + encodeURIComponent("/app#scan"));
+      }
+    });
+  }
 
   if (backToScannerBtn) {
     backToScannerBtn.addEventListener("click", () => {
@@ -1851,15 +1991,16 @@
   }
 
   function authScanError() {
-    const err = new Error("Your session has expired. Please log in again, then press Scan — your chart and timeframe are still here.");
+    const err = new Error("Your session expired. Use “Log in again” — your chart and timeframe will be restored after sign-in.");
     err.code = "auth";
     return err;
   }
 
   async function runScan(timeframe, imageFile) {
-    const requestId = getScanRequestId(timeframe, imageFile);
+    const requestId = restoredScanRequestId || getScanRequestId(timeframe, imageFile);
     scanInFlight = true;
     if (imageFallbackBtn) imageFallbackBtn.hidden = true;
+    if (authReloginBtn) authReloginBtn.hidden = true;
     if (scanFallbackNote) scanFallbackNote.hidden = true;
     setLoadingUI(true);
     if (scanHudBg) scanHudBg.hidden = true;
@@ -1992,6 +2133,7 @@
       historyLoaded = false; // the server just saved this scan; refetch next time History is opened
       renderResult(data.analysis, data.timeframe);
       clearScanRequestId(timeframe, imageFile);
+      clearScanDraft();
       if (scanView) scanView.classList.add("view-scan--result");
       showState("result");
       if (typeof window.__vertexRefreshCredits === "function") window.__vertexRefreshCredits();
@@ -1999,6 +2141,17 @@
       finishScanHud(false);
       const bundleSuggestionEl = document.getElementById("bundle-suggestion");
       if (bundleSuggestionEl) bundleSuggestionEl.hidden = true;
+
+      // A terminal auth failure needs a fresh login. Persist the chosen chart
+      // before navigation so the login round-trip does not lose the customer's
+      // screenshot. The retry button still works if the session recovers by
+      // itself; the login button is the explicit dead-session path.
+      if (err.code === "auth") {
+        authDraftSavePromise = imageFile
+          ? saveScanDraft(imageFile, timeframe, requestId)
+          : Promise.resolve(false);
+        if (authReloginBtn) authReloginBtn.hidden = false;
+      }
 
       // Image reading is the fragile path. Keep the uploaded screenshot so the
       // trader can retry the exact same chart. The failed scan was refunded

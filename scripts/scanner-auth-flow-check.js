@@ -25,12 +25,22 @@ function check(name, cond, extra) {
 
 // --- Static assertions on the shipped code ---------------------------------
 const src = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+const appHtml = fs.readFileSync(path.join(__dirname, "..", "pages", "app.html"), "utf8");
 check("freshAccessToken helper exists", /async function freshAccessToken\(forceRefresh\)/.test(src));
 check("poll fetches a fresh token each iteration", /const token = await freshAccessToken\(authFailures > 0\)/.test(src));
 check("POST refresh-retry exists", /const retryToken = await freshAccessToken\(true\)/.test(src));
 check("scan path never sends a tokenless POST", /if \(!token\) throw authScanError\(\)/.test(src));
 check("no clearSession left in the scan flow", !/pollRes\.status === 401\) \{[^}]*clearSession/.test(src) && !/res\.status === 401\) \{[^}]*clearSession/.test(src));
 check("no /login redirect left in the scan flow", !/pollImageScan[\s\S]*?location\.replace\("\/login/.test(src.split("async function runScan")[1] || ""));
+
+// Terminal-auth rescue: the chart survives the explicit login round-trip.
+check("error card has an explicit login-rescue button", /id="auth-relogin-btn"[^>]*hidden/.test(appHtml));
+check("draft store uses IndexedDB for chart Blobs", /indexedDB\.open\(SCAN_DRAFT_DB_NAME/.test(src) && /store\.put\(\{[\s\S]*?blob: file/.test(src));
+check("terminal auth error saves chart/timeframe/requestId", /if \(err\.code === "auth"\) \{[\s\S]*saveScanDraft\(imageFile, timeframe, requestId\)/.test(src));
+check("login rescue forces the form and returns to #scan", /\/login\?stay=1&next=" \+ encodeURIComponent\("\/app#scan"\)/.test(src));
+check("authenticated boot offers one-time draft restore", /restoreScanDraftIfRequested\(\)\.catch\(\(\) => \{\}\)/.test(src));
+check("draft restore sets the file but never auto-runs a scan", /async function restoreScanDraftIfRequested[\s\S]*?setChartFile\(file\)[\s\S]*?return true;/.test(src) && !/restoreScanDraftIfRequested[\s\S]{0,1200}runScan\(/.test(src));
+check("successful scan clears the saved draft", /clearScanRequestId\(timeframe, imageFile\);\s*clearScanDraft\(\);/.test(src));
 
 // --- Behavioural test with stubbed Auth + fetch ----------------------------
 let state;
