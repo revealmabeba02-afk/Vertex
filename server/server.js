@@ -2116,7 +2116,7 @@ function clientIp(req) {
 function intrusionUser(req) {
   if (req.user && req.user.email) return String(req.user.email);
   if (req.user && req.user.id) return String(req.user.id);
-  if (!/^Bearer\\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
+  if (!/^Bearer\s+(.+)$/i.test(req.headers.authorization || "")) return "anonymous";
   return "invalid-token";
 }
 
@@ -2170,7 +2170,7 @@ async function requireUser(req, res, next) {
   }
   const onAdmin = String(req.path || "").startsWith("/api/admin/");
   const onScan = isScanRoute(req);
-  const match = /^Bearer\\s+(.+)$/i.exec(req.headers.authorization || "");
+  const match = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || "");
   if (!match) {
     if (onAdmin) detectIntrusion(req, "admin route hit without auth");
     else if (onScan) detectIntrusion(req, "scan without auth token");
