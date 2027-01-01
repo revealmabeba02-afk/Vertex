@@ -107,9 +107,10 @@ const allowedHistorical = new Set([
   "scripts/final-security-corrections-check.js",
   "scripts/whop-removal-check.js",
   "docs/SANDBOX_SETUP.md",
-  // Staging/zero-budget docs name Whop only to record its removal.
+  // Staging/zero-budget/runbook docs name Whop only to record its removal.
   "docs/STAGING_NO_CARD_PLAN.md",
   "docs/ZERO_BUDGET_STACK.md",
+  "docs/RUNBOOK.md",
   "scripts/staging-verification-check.js",
   "supabase/STAGING_VERIFICATION_QUERIES.sql",
   "docs/archive/SUPABASE_RESEARCH.md",  "docs/VERTEX_REBUILD_ARCHITECTURE.md",

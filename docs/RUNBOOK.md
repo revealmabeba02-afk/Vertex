@@ -556,6 +556,18 @@ powershell -ExecutionPolicy Bypass -File scripts\backup\vertex-verify.ps1 `
   -BackupPath "C:\Users\respo\Vertex-Backups\Vertex-Reconcile_2027-01-01_..."
 ```
 
+Two local Windows scheduled tasks are installed under the owner's profile
+(interactive logon only, no stored password):
+
+| Task | Schedule | What it does |
+|---|---|---|
+| `Vertex-Daily-File-Backup` | 18:30 daily | Runs `vertex-backup.ps1 -Label scheduled-daily -Verify` (section 10.1). |
+| `Vertex-School-Readiness` | 07:15 and 15:30 daily | Runs `scripts/school-readiness-check.js` (read-only production HTTP + auth-gate + backup checks) and writes `C:\Users\respo\Vertex-Backups\readiness\latest.md`. |
+
+Install/remove with `scripts\backup\install-backup-task.ps1` and
+`scripts\install-school-sentinel.ps1` (`-Remove`). A `/support` WARN in the
+sentinel simply means the public support route has not been deployed yet.
+
 ### 10.2 Restore (never overwrites the live folder directly)
 
 ```powershell
