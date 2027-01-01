@@ -71,34 +71,33 @@ status: refunded
 
 The failed local-provider scan therefore did not consume the test account's free scan. This proves authentication, upload, charging, job execution, failure handling and refund. It does **not** prove a successful vision result; the local CPU Ollama model remains too slow for the full chart prompt. A free Groq key remains the intended production-quality vision path.
 
-## Deploy choices
+## Deployment record
 
-### Fastest minimal hotfix
+The owner approved the **full tested branch**. It was merged to `main` as
+`8c9502f` and production updated to that commit.
 
-Merge `hotfix/bearer-auth-regex` to `main` and deploy. This changes only the auth regex and its regression check.
+Post-deploy verification on 2027-01-01:
 
-### Full tested branch
+```text
+HEALTH ok=True commit=8c9502f accounts=True credits=True
+STATUS allOk=True: Vertex accounts, Chart scanning, Payments, Q2 assistant
+CONFIG production Supabase ref=True, staging ref=False, imageScan=true
+AUTH PROBE 401 {"error":"Your session has expired. Please log in again."}
+PASS: Bearer auth gate reaches token validation.
+PAGES /, /login, /signup, /pay, /status: no horizontal overflow, 0 console errors
+```
 
-Merge `fix/scanner-session-bounce` to `main` and deploy. This includes the auth fix plus:
+The dummy-token probe now reaches Supabase validation, proving the regex outage is gone.
 
-- dead-session chart draft rescue,
-- Ollama-only staging boot/gating and configurable timeout,
-- P1 agent persistence code (off unless `AGENT_PERSISTENCE=db`),
-- funnel/support/scheduler/learning work already tested.
+Production database notes remain unchanged:
 
-Production database notes:
+- F23 (`f23_support_suggestion_restore.sql`) is applied to staging but **not** production.
+- P1 `agent_persistence.sql` is applied to staging but **not** production; production code stays memory-only unless `AGENT_PERSISTENCE=db` is explicitly set and the SQL is applied.
 
-- F23 (`f23_support_suggestion_restore.sql`) is applied to staging but not production.
-- P1 `agent_persistence.sql` is applied to staging but not production; production code stays memory-only unless the env flag is enabled.
-
-## Post-deploy verification
-
-Run:
+## Post-deploy verification command
 
 ```bash
 node scripts/verify-auth-gate.js https://vertex-9s4c.onrender.com
 ```
-
-Expected: health OK and the dummy-token probe returns `Your session has expired...`, not `Please log in...`.
 
 Then run one real authenticated chart scan with an account that has a free scan or credit.
