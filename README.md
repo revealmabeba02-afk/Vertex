@@ -68,6 +68,8 @@ Get-ChildItem scripts\*-check.js | Sort-Object Name | ForEach-Object {
 # Safe production probes (dummy token only, no account or money action)
 node scripts/verify-auth-gate.js https://vertex-9s4c.onrender.com
 node scripts/school-readiness-check.js
+# Read-only internal link/asset crawl (exits 1 on broken routes or blank PayPal links)
+node scripts/site-crawl.js https://vertex-9s4c.onrender.com
 ```
 
 Read-only school-hours automation installed on this PC:
